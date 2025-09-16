@@ -1,0 +1,228 @@
+import {
+  Table,
+  Column,
+  DataType,
+  ForeignKey,
+  BelongsTo,
+  HasMany,
+  UpdatedAt,
+  CreatedAt,
+  Model,
+  DeletedAt,
+} from 'sequelize-typescript';
+import { ApiProperty } from '@nestjs/swagger';
+import { Exclude } from 'class-transformer';
+import { Role } from 'src/role/entities/role.entity';
+import { GenderEnum, OnboardingStatusEnum, ProviderEnum } from 'src/shared/enums';
+import { Match } from 'src/matches/entities/match.entity';
+import { MessageTemplate } from 'src/message-templates/entities/message-template.entity';
+import { Message } from 'src/messages/entities/message.entity';
+import { AiConversation } from 'src/ai-conversations/entities/ai-conversation.entity';
+import { UserActivityLog } from 'src/user-activity-log/entities/user-activity-log.entity';
+import { UserDocument } from 'src/user-document/entities/user-document.entity';
+import { UserOnboardingAnswer } from 'src/user-on-boarding-answers/entities/user-on-boarding-answer.entity';
+import { VerificationCode } from 'src/verification-code/entities/verification-code.entity';
+
+@Table({
+  tableName: 'users',
+  paranoid: true,
+  timestamps: true,
+})
+@Exclude()
+export class User extends Model {
+  @ApiProperty({ description: 'ID' })
+  @Column({
+    type: DataType.UUID,
+    primaryKey: true,
+    defaultValue: DataType.UUIDV4,
+    field: 'id',
+  })
+  declare id: string;
+
+  @ApiProperty({ description: 'Foreign key to role id' })
+  @ForeignKey(() => Role)
+  @Column({
+    type: DataType.UUID,
+    allowNull: false,
+  })
+  declare role_id: string;
+
+  @BelongsTo(() => Role)
+  declare role: Role;
+
+  @ApiProperty({ enum: ProviderEnum, description: 'Auth provider' })
+  @Column({
+    type: DataType.ENUM(...Object.values(ProviderEnum)),
+    allowNull: false,
+    defaultValue: ProviderEnum.PASSWORD,
+  })
+  declare provider: ProviderEnum;
+
+  @ApiProperty()
+  @Column({
+    type: DataType.STRING(100),
+    allowNull: false,
+  })
+  declare first_name: string;
+
+  @ApiProperty()
+  @Column({
+    type: DataType.STRING(100),
+    allowNull: false,
+  })
+  declare last_name: string;
+
+  @ApiProperty()
+  @Column({
+    type: DataType.STRING(255),
+    allowNull: false,
+    unique: true,
+  })
+  declare email: string;
+
+  @Exclude()
+  @Column({
+    type: DataType.STRING(255),
+    allowNull: true,
+  })
+  declare password: string;
+
+  @ApiProperty({ enum: GenderEnum })
+  @Column({
+    type: DataType.ENUM(...Object.values(GenderEnum)),
+    allowNull: true,
+  })
+  declare gender: GenderEnum;
+
+  @ApiProperty()
+  @Column({
+    type: DataType.INTEGER,
+    allowNull: true,
+  })
+  declare age: number;
+
+  @ApiProperty()
+  @Column({
+    type: DataType.DATE,
+    allowNull: true,
+  })
+  declare date_of_birth: Date;
+
+  @ApiProperty()
+  @Column({
+    type: DataType.BOOLEAN,
+    defaultValue: false,
+  })
+  declare is_email_verified: boolean;
+
+  @ApiProperty()
+  @Column({
+    type: DataType.BOOLEAN,
+    defaultValue: true,
+  })
+  declare email_notifications: boolean;
+
+  @ApiProperty()
+  @Column({
+    type: DataType.STRING(100),
+    allowNull: true,
+  })
+  declare timezone: string;
+
+  @ApiProperty({ enum: OnboardingStatusEnum })
+  @Column({
+    type: DataType.ENUM(...Object.values(OnboardingStatusEnum)),
+    defaultValue: OnboardingStatusEnum.NOT_STARTED,
+  })
+  declare onboarding_status: OnboardingStatusEnum;
+
+  @ApiProperty()
+  @Column({
+    type: DataType.BOOLEAN,
+    defaultValue: true,
+  })
+  declare is_active: boolean;
+
+  @ApiProperty()
+  @Column({
+    type: DataType.BOOLEAN,
+    defaultValue: true,
+  })
+  declare allow_matching: boolean;
+
+  @ApiProperty()
+  @Column({
+    type: DataType.DATE,
+    allowNull: true,
+  })
+  declare last_login_at: Date;
+
+  @HasMany(() => Match, {
+    foreignKey: 'user_a_id',
+    as: 'matches_as_user_a',
+  })
+  declare matches_as_user_a: Match[];
+
+  @HasMany(() => Match, {
+    foreignKey: 'user_b_id',
+    as: 'matches_as_user_b',
+  })
+  declare matches_as_user_b: Match[];
+
+  @HasMany(() => MessageTemplate, {
+    foreignKey: 'user_id',
+    as: 'message_templates',
+  })
+  declare message_templates: MessageTemplate[];
+
+  @HasMany(() => Message, {
+    foreignKey: 'sender_id',
+    as: 'messages',
+  })
+  declare messages: Message[];
+
+  @HasMany(() => AiConversation, { foreignKey: 'user_a_id', as: 'ai_conversations_as_user_a' })
+  declare ai_conversations_as_user_a: AiConversation[];
+
+  @HasMany(() => AiConversation, { foreignKey: 'user_b_id', as: 'ai_conversations_as_user_b' })
+  declare ai_conversations_as_user_b: AiConversation[];
+
+  @HasMany(() => UserActivityLog, {
+    foreignKey: 'user_id',
+    as: 'user_activity_logs',
+  })
+  declare user_activity_logs: UserActivityLog[];
+
+  @HasMany(() => UserDocument, {
+    foreignKey: 'user_id',
+    as: 'user_documents',
+  })
+  declare user_documents: UserDocument[];
+
+  @HasMany(() => UserOnboardingAnswer, {
+    foreignKey: 'user_id',
+    as: 'user_onboarding_answers',
+  })
+  declare user_onboarding_answers: UserOnboardingAnswer[];
+
+  @HasMany(() => VerificationCode, {
+    foreignKey: 'user_id',
+    as: 'verification_codes',
+  })
+  declare verification_codes: VerificationCode[];
+
+  @ApiProperty()
+  @CreatedAt
+  @Column({ field: 'created_at', type: DataType.DATE })
+  declare created_at: Date;
+
+  @ApiProperty()
+  @UpdatedAt
+  @Column({ field: 'updated_at', type: DataType.DATE })
+  declare updated_at: Date;
+
+  @ApiProperty()
+  @DeletedAt
+  @Column({ field: 'deleted_at', type: DataType.DATE })
+  declare deleted_at: Date;
+}
