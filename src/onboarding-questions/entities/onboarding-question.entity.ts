@@ -11,7 +11,7 @@ import {
 } from 'sequelize-typescript';
 import { ApiProperty } from '@nestjs/swagger';
 import { OnboardingSection } from 'src/onboarding-sections/entities/onboarding-section.entity';
-import { UserOnboardingAnswer } from 'src/user-on-boarding-answers/entities/user-on-boarding-answer.entity';
+import { UserOnboardingAnswer } from 'src/user-onboarding-answers/entities/user-onboarding-answer.entity';
 
 @Table({
   tableName: 'onboarding_questions',

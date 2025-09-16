@@ -17,10 +17,10 @@ import { UserDocumentModule } from './user-document/user-document.module';
 import { MatchesModule } from './matches/matches.module';
 import { MessagesModule } from './messages/messages.module';
 import { AiConversationsModule } from './ai-conversations/ai-conversations.module';
-import { OnBoardingQuestionsModule } from './on-boarding-questions/on-boarding-questions.module';
+import { OnBoardingQuestionsModule } from './onboarding-questions/onboarding-questions.module';
 import { MessageTemplatesModule } from './message-templates/message-templates.module';
 import { MatchBatchesModule } from './match-batches/match-batches.module';
-import { UserOnBoardingAnswersModule } from './user-on-boarding-answers/user-on-boarding-answers.module';
+import { UserOnBoardingAnswersModule } from './user-onboarding-answers/user-onboarding-answers.module';
 import { OnboardingSectionsModule } from './onboarding-sections/onboarding-sections.module';
 import { DailyAnalyticsModule } from './daily-analytics/daily-analytics.module';
 

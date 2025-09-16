@@ -1,7 +1,7 @@
 import { Controller, Get, Post, Body, Patch, Param, Delete } from '@nestjs/common';
-import { UserOnBoardingAnswersService } from './user-on-boarding-answers.service';
-import { CreateUserOnBoardingAnswerDto } from './dto/create-user-on-boarding-answer.dto';
-import { UpdateUserOnBoardingAnswerDto } from './dto/update-user-on-boarding-answer.dto';
+import { UserOnBoardingAnswersService } from './user-onboarding-answers.service';
+import { CreateUserOnBoardingAnswerDto } from './dto/create-user-onboarding-answer.dto';
+import { UpdateUserOnBoardingAnswerDto } from './dto/update-user-onboarding-answer.dto';
 
 @Controller('user-on-boarding-answers')
 export class UserOnBoardingAnswersController {

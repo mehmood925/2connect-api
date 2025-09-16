@@ -1,8 +1,6 @@
 import {
   BadRequestException,
   Injectable,
-  NotFoundException,
-  UnauthorizedException,
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { JwtService } from '@nestjs/jwt';
@@ -31,13 +29,6 @@ export class AuthService {
     this.googleClient = new OAuth2Client(this.configService.get('GOOGLE_CLIENT_ID'));
   }
 
-  /**
-   * Registers a new user in the system.
-   * - Creates user record
-   * - Generates and saves an email verification code
-   * - Sends (logs) OTP for email verification
-   * - Returns user without access token until email verification
-   */
   async register(
     signupDto: SignupDto,
   ): Promise<{ user: any; email_verification_code: string; expires_at: Date }> {
@@ -47,8 +38,7 @@ export class AuthService {
       user.id,
       CodeTypeEnum.EMAIL_VERIFICATION,
     );
-    console.log({ verificationCode });
-    console.log(`Send email to ${user.email} with OTP: ${verificationCode.code}`);
+    // sendEmail();
 
     return {
       user,
@@ -57,13 +47,6 @@ export class AuthService {
     };
   }
 
-  /**
-   * Verifies a user's email with the given OTP code.
-   * - Validates user existence
-   * - Validates OTP code
-   * - Marks email as verified
-   * - Issues JWT access token
-   */
   async verifyEmail(
     email: string,
     code: string,
@@ -85,7 +68,6 @@ export class AuthService {
       raw: true,
       nest: true,
     });
-    // console.log({user})
     if (!user) {
       throw new BadRequestException('Invalid or expired code');
     }
@@ -95,7 +77,6 @@ export class AuthService {
       code,
       CodeTypeEnum.EMAIL_VERIFICATION,
     );
-    // console.log({verificationCode})
     await this.verificationCodeService.consumeCode(verificationCode);
 
     user.is_email_verified = true;
@@ -110,8 +91,6 @@ export class AuthService {
       },
     );
 
-    console.log(`Email ${email} successfully verified.`);
-
     const accessToken = this.generateToken(user);
 
     return {
@@ -120,13 +99,6 @@ export class AuthService {
     };
   }
 
-  /**
-   * Resends verification code to the given email.
-   * - Checks if user exists
-   * - Invalidates old codes
-   * - Creates new OTP
-   * - Logs/sends code email
-   */
   async resendVerificationCode(email: string) {
     const user = await this.userService.findOne({
       where: {
@@ -158,8 +130,6 @@ export class AuthService {
       user.id,
       CodeTypeEnum.EMAIL_VERIFICATION,
     );
-    console.log({ verificationCode });
-    console.log(`Resent code to ${user.email}: ${verificationCode.code}`);
 
     return {
       email_verification_code: verificationCode.code,
@@ -167,16 +137,8 @@ export class AuthService {
     };
   }
 
-  /**
-   * Logs user into the system with email & password.
-   * - Validates user existence and account active status
-   * - Validates password
-   * - Updates last login timestamp
-   * - Issues JWT access token
-   */
   async signin(signinDto: SigninDto) {
     const user = await this.userService.signin(signinDto.email);
-    console.log({ user });
     if (!user) {
       throw new BadRequestException('Incorrect email or password!');
     }
@@ -189,7 +151,6 @@ export class AuthService {
       signinDto.password,
       user.password,
     );
-    console.log({ isPasswordValid });
     if (!isPasswordValid) {
       throw new BadRequestException('Incorrect email or password!');
     }
@@ -210,14 +171,6 @@ export class AuthService {
     return { user, access_token };
   }
 
-  /**
-   * Logs user into the system using Google OAuth.
-   * - Verifies Google ID token
-   * - Finds or creates user with Google provider
-   * - Validates account active status
-   * - Updates last login timestamp
-   * - Issues JWT access token
-   */
   async googleSignIn(googleSignInDto: GoogleSignInDto) {
     const ticket = await this.googleClient.verifyIdToken({
       idToken: googleSignInDto.token,
@@ -270,12 +223,6 @@ export class AuthService {
     return { user, access_token };
   }
 
-  /**
-   * Sends OTP for forgot password flow.
-   * - Validates user existence
-   * - Invalidates old reset codes
-   * - Creates and sends new password reset OTP
-   */
   async forgotPassword(email: string) {
     let user = await this.userService.findOne({
       where: {
@@ -294,26 +241,17 @@ export class AuthService {
     if (!user) {
       return { password_reset_code: '8888', expires_at: new Date() };
     }
-    console.log({ user });
+
     await this.verificationCodeService.invalidateOldCodes(user.id, CodeTypeEnum.PASSWORD_RESET);
 
     const verificationCode = await this.verificationCodeService.createCode(
       user.id,
       CodeTypeEnum.PASSWORD_RESET,
     );
-    console.log({ verificationCode });
-    console.log(`Sending forgot password OTP ${verificationCode.code} to ${email}`);
 
     return { password_reset_code: verificationCode.code, expires_at: verificationCode.expires_at };
   }
 
-  /**
-   * Resets password using OTP.
-   * - Validates user existence
-   * - Validates OTP code
-   * - Consumes OTP
-   * - Updates user password
-   */
   async resetPassword(email: string, code: string, newPassword: string) {
     let user = await this.userService.findOne({
       where: {
@@ -346,11 +284,6 @@ export class AuthService {
     return true;
   }
 
-  /**
-   * Updates user password by validating old password.
-   * - Validates old password
-   * - Updates with new password
-   */
   async updatePassword(userId: string, oldPassword: string, newPassword: string) {
     let user: any = await this.userService.findOne({
       where: {
@@ -366,11 +299,8 @@ export class AuthService {
       raw: true,
       nest: true,
     });
-    console.log({ user });
     const isMatch = await this.userService.validatePassword(oldPassword, user.password);
-    console.log({ isMatch });
     if (!isMatch) throw new BadRequestException('Incorrect password!');
-
     await this.userService.updatePassword(user.id, newPassword);
     return true;
   }

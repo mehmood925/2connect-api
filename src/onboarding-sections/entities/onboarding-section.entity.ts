@@ -8,7 +8,7 @@ import {
   HasMany,
 } from 'sequelize-typescript';
 import { ApiProperty } from '@nestjs/swagger';
-import { OnboardingQuestion } from 'src/on-boarding-questions/entities/on-boarding-question.entity';
+import { OnboardingQuestion } from 'src/onboarding-questions/entities/onboarding-question.entity';
 
 @Table({
   tableName: 'onboarding_sections',

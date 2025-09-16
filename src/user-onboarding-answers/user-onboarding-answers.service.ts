@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
-import { CreateUserOnBoardingAnswerDto } from './dto/create-user-on-boarding-answer.dto';
-import { UpdateUserOnBoardingAnswerDto } from './dto/update-user-on-boarding-answer.dto';
+import { CreateUserOnBoardingAnswerDto } from './dto/create-user-onboarding-answer.dto';
+import { UpdateUserOnBoardingAnswerDto } from './dto/update-user-onboarding-answer.dto';
 
 @Injectable()
 export class UserOnBoardingAnswersService {

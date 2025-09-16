@@ -20,7 +20,7 @@ import { Message } from 'src/messages/entities/message.entity';
 import { AiConversation } from 'src/ai-conversations/entities/ai-conversation.entity';
 import { UserActivityLog } from 'src/user-activity-log/entities/user-activity-log.entity';
 import { UserDocument } from 'src/user-document/entities/user-document.entity';
-import { UserOnboardingAnswer } from 'src/user-on-boarding-answers/entities/user-on-boarding-answer.entity';
+import { UserOnboardingAnswer } from 'src/user-onboarding-answers/entities/user-onboarding-answer.entity';
 import { VerificationCode } from 'src/verification-code/entities/verification-code.entity';
 
 @Table({

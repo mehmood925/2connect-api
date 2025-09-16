@@ -101,9 +101,6 @@ export class AuthController {
       sameSite: 'strict',
       maxAge: 96 * 60 * 60 * 1000,
     });
-
-    console.log(user, 'User from SignIn Controller');
-
     return {
       user: {
         id: user.id,
@@ -179,11 +176,11 @@ export class AuthController {
   @ApiResponse({ status: 500, description: 'Internal server error' })
   async updatePassword(@Request() req, @Body() dto: UpdatePasswordDto) {
     const userId = req.user.id;
-    console.log('userId::::', userId);
     return this.authService.updatePassword(userId, dto.current_password, dto.new_password);
   }
 
   @Post('logout')
+  @HttpCode(200)
   @UseGuards(AuthGuard('jwt'))
   @ApiOperation({ summary: 'User logout' })
   @ApiResponse({
@@ -201,11 +198,7 @@ export class AuthController {
         secure: process.env.NODE_ENV === 'production',
         sameSite: 'strict',
       });
-
-      return {
-        message: 'Successfully logged out',
-        success: true,
-      };
+      return true
     } catch (error) {
       res.clearCookie('access_token', {
         httpOnly: true,

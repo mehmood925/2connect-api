@@ -1,8 +1,8 @@
 import { Module } from '@nestjs/common';
-import { OnBoardingQuestionsService } from './on-boarding-questions.service';
-import { OnBoardingQuestionsController } from './on-boarding-questions.controller';
+import { OnBoardingQuestionsService } from './onboarding-questions.service';
+import { OnBoardingQuestionsController } from './onboarding-questions.controller';
 import { SequelizeModule } from '@nestjs/sequelize';
-import { OnboardingQuestion } from './entities/on-boarding-question.entity';
+import { OnboardingQuestion } from './entities/onboarding-question.entity';
 
 @Module({
   imports: [SequelizeModule.forFeature([OnboardingQuestion])],

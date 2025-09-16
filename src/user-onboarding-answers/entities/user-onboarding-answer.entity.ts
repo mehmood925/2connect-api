@@ -10,7 +10,7 @@ import {
 } from 'sequelize-typescript';
 import { ApiProperty } from '@nestjs/swagger';
 import { User } from 'src/user/entities/user.entity';
-import { OnboardingQuestion } from 'src/on-boarding-questions/entities/on-boarding-question.entity';
+import { OnboardingQuestion } from 'src/onboarding-questions/entities/onboarding-question.entity';
 
 @Table({
   tableName: 'user_onboarding_answers',

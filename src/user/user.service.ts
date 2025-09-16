@@ -3,7 +3,6 @@ import {
   ConflictException,
   InternalServerErrorException,
   NotFoundException,
-  BadRequestException,
   HttpException,
   Logger,
 } from '@nestjs/common';
@@ -66,20 +65,18 @@ export class UserService {
   async registerWithGoogle(registerUserWithGoogleDto: RegisterUserWithGoogleDto): Promise<User> {
     try {
       const userRole = await this.roleService.findOne({ where: { title: 'user' }, raw: true });
-      console.log({ userRole });
       if (!userRole)
         throw new InternalServerErrorException(
           'Failed to acquire necessary information at the moment.',
         );
+   
       const userObject = {
         ...registerUserWithGoogleDto,
         role_id: userRole.id,
       };
-      console.log({ userObject });
+      
       const insertedRecord = await this.userModel.create(userObject);
-      console.log({ insertedRecord });
       const registeredUser = insertedRecord.get({ plain: true });
-      console.log({ registeredUser });
       return registeredUser;
     } catch (error) {
       this.logger.error(
@@ -177,11 +174,6 @@ export class UserService {
     }
   }
 
-  /**
-   * Finds a user by their email.
-   * - Optionally includes role relationship
-   * - Throws NotFound if user does not exist
-   */
   async findByEmail(email: string, withRole = false): Promise<User | null> {
     try {
       const user = await this.userModel.findOne({
@@ -204,9 +196,6 @@ export class UserService {
     }
   }
 
-  /**
-   * Fetches all users from the database.
-   */
   async findAll(): Promise<User[]> {
     try {
       return await this.userModel.findAll();
@@ -216,10 +205,6 @@ export class UserService {
     }
   }
 
-  /**
-   * Validates user password against stored hash.
-   * - Returns true if passwords match
-   */
   async validatePassword(password: string, hash: string): Promise<boolean> {
     try {
       return await bcrypt.compare(password, hash);
@@ -229,12 +214,6 @@ export class UserService {
     }
   }
 
-  /**
-   * Updates a user's password.
-   * - Finds user by ID
-   * - Hashes new password
-   * - Updates password in DB
-   */
   async updatePassword(userId: string, newPassword: string): Promise<void> {
     try {
       const saltRounds = parseInt(this.configService.get('BCRYPT_SALT_ROUNDS', '12'));
@@ -250,18 +229,12 @@ export class UserService {
     }
   }
 
-  /**
-   * Updates the last login timestamp for a user.
-   * - Used during sign-in flows
-   * - Errors are logged but not thrown to avoid UX impact
-   */
   async updateLastLogin(userId: string): Promise<void> {
     try {
       const user = await this.findById(userId);
       await user.update({ last_login_at: new Date() });
     } catch (error) {
       this.logger.error(`Failed to update last login for user ID: ${userId}`, error.stack);
-      // Intentionally not throwing to avoid impacting user experience
     }
   }
 }
