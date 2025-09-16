@@ -48,6 +48,7 @@ async function bootstrap() {
       .setDescription('Reciprocity Backend API Documentation')
       .setVersion('1.0')
       .addCookieAuth('access_token')
+      .addBearerAuth()
       .build();
 
     const document = SwaggerModule.createDocument(app, swaggerConfig);
