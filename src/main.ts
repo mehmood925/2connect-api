@@ -14,6 +14,12 @@ async function bootstrap() {
       bufferLogs: true,
     });
 
+    app.enableCors({
+      origin: '*',
+      methods: 'GET,HEAD,PUT,PATCH,POST,DELETE',
+      credentials: true,
+    });
+
     const configService = app.get(ConfigService);
     const logger = app.get(LoggerService);
 
