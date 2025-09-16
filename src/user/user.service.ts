@@ -95,7 +95,6 @@ export class UserService {
       const user = await this.userModel.findOne({
         where: {
           email,
-          is_email_verified: true,
           is_active: true,
           deleted_at: null,
         },

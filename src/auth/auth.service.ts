@@ -143,6 +143,10 @@ export class AuthService {
       throw new BadRequestException('Incorrect email or password!');
     }
 
+    if (user.is_email_verified !== true) {
+      throw new BadRequestException('Email is not verified!');
+    }
+
     if (user.role.title !== 'user') {
       throw new BadRequestException('Incorrect email or password!');
     }
