@@ -6,22 +6,35 @@ export class UserResponseDto {
   id: string;
 
   @ApiProperty()
+  first_name: string;
+
+  @ApiProperty()
+  last_name: string;
+
+  @ApiProperty()
   email: string;
 
   @ApiProperty()
   is_email_verified: boolean;
 
   @ApiProperty()
-  created_at: Date;
+  role: object;
 
-  @ApiProperty()
-  updated_at: Date;
+  // @ApiProperty()
+  // created_at: Date;
+
+  // @ApiProperty()
+  // updated_at: Date;
 
   constructor(user: User) {
     this.id = user.id;
+    this.first_name = user.first_name;
+    this.last_name = user.last_name;
     this.email = user.email;
     this.is_email_verified = user.is_email_verified;
-    this.created_at = user.created_at;
-    this.updated_at = user.updated_at;
+    this.role = user.role;
+    
+    // this.created_at = user.created_at;
+    // this.updated_at = user.updated_at;
   }
 }

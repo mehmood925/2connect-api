@@ -36,7 +36,7 @@ export class AuthService {
       CodeTypeEnum.EMAIL_VERIFICATION,
     );
     // sendEmail();
-
+    
     return {
       user,
       email_verification_code: verificationCode.code,
@@ -55,7 +55,7 @@ export class AuthService {
         is_active: true,
         deleted_at: null,
       },
-      attributes: ['id', 'email', 'is_email_verified'],
+      attributes: ['id', 'email', 'first_name', 'last_name', 'is_email_verified'],
       include: [
         {
           model: Role,
@@ -91,7 +91,17 @@ export class AuthService {
     const accessToken = this.generateToken(user);
 
     return {
-      user: new UserResponseDto(user),
+      user: {
+        id: user.id,
+        first_name: user.first_name,
+        last_name: user.last_name,
+        email: user.email,
+        is_email_verified: true,
+        role: {
+          id: user.role?.id,
+          title: user.role?.title,
+        },
+      },
       access_token: accessToken,
     };
   }

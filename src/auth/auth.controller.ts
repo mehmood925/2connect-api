@@ -34,6 +34,7 @@ export class AuthController {
         last_name: user.last_name,
         email: user.email,
         is_email_verified: user.is_email_verified,
+        role: user.role,
       },
       email_verification_code,
       expires_at,
