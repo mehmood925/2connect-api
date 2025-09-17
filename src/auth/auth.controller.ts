@@ -70,7 +70,7 @@ export class AuthController {
     return this.authService.verifyEmail(dto.email, dto.code);
   }
 
-  @Post('resend-verification')
+  @Post('resend-email-verification-code')
   @HttpCode(200)
   @ApiOperation({ summary: 'Resend verification email OTP' })
   @ApiBody({ type: ResendVerificationDto })

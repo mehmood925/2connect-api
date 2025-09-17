@@ -23,6 +23,7 @@ import { MatchBatchesModule } from './match-batches/match-batches.module';
 import { UserOnBoardingAnswersModule } from './user-onboarding-answers/user-onboarding-answers.module';
 import { OnboardingSectionsModule } from './onboarding-sections/onboarding-sections.module';
 import { DailyAnalyticsModule } from './daily-analytics/daily-analytics.module';
+import { MeModule } from './me/me.module';
 
 @Module({
   imports: [
@@ -52,6 +53,7 @@ import { DailyAnalyticsModule } from './daily-analytics/daily-analytics.module';
     UserOnBoardingAnswersModule,
     OnboardingSectionsModule,
     DailyAnalyticsModule,
+    MeModule,
   ],
 })
 export class AppModule {}
