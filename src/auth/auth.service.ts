@@ -1,7 +1,4 @@
-import {
-  BadRequestException,
-  Injectable,
-} from '@nestjs/common';
+import { BadRequestException, Injectable } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { JwtService } from '@nestjs/jwt';
 import { OAuth2Client } from 'google-auth-library';
@@ -143,10 +140,6 @@ export class AuthService {
       throw new BadRequestException('Incorrect email or password!');
     }
 
-    if (user.is_email_verified !== true) {
-      throw new BadRequestException('Email is not verified!');
-    }
-
     if (user.role.title !== 'user') {
       throw new BadRequestException('Incorrect email or password!');
     }
@@ -170,9 +163,41 @@ export class AuthService {
       },
     );
 
+    if (user.is_email_verified === false) {
+      const verificationCode = await this.verificationCodeService.createCode(
+        user.id,
+        CodeTypeEnum.EMAIL_VERIFICATION,
+      );
+      // sendEmail();
+      console.log({ verificationCode });
+      return {
+        user: {
+          id: user.id,
+          first_name: user.first_name,
+          last_name: user.last_name,
+          email: user.email,
+          is_email_verified: user.is_email_verified,
+          role: user.role,
+        },
+        email_verification_code: verificationCode.code,
+        expires_at: verificationCode.expires_at,
+        access_token: null,
+      };
+    }
+
     const access_token = this.generateToken(user);
 
-    return { user, access_token };
+    return {
+      user: {
+        id: user.id,
+        first_name: user.first_name,
+        last_name: user.last_name,
+        email: user.email,
+        is_email_verified: user.is_email_verified,
+        role: user.role,
+      },
+      access_token,
+    };
   }
 
   async googleSignIn(googleSignInDto: GoogleSignInDto) {

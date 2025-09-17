@@ -69,12 +69,12 @@ export class UserService {
         throw new InternalServerErrorException(
           'Failed to acquire necessary information at the moment.',
         );
-   
+
       const userObject = {
         ...registerUserWithGoogleDto,
         role_id: userRole.id,
       };
-      
+
       const insertedRecord = await this.userModel.create(userObject);
       const registeredUser = insertedRecord.get({ plain: true });
       return registeredUser;

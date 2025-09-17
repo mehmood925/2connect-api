@@ -94,25 +94,16 @@ export class AuthController {
   @ApiResponse({ status: 401, description: 'Invalid credentials' })
   @ApiResponse({ status: 403, description: 'Account not active' })
   async signIn(@Body() signinDto: SigninDto, @Res({ passthrough: true }) res: Response) {
-    const { user, access_token } = await this.authService.signin(signinDto);
+    const response = await this.authService.signin(signinDto);
 
-    res.cookie('access_token', access_token, {
-      httpOnly: true,
-      secure: process.env.NODE_ENV === 'production',
-      sameSite: 'strict',
-      maxAge: 96 * 60 * 60 * 1000,
-    });
-    return {
-      user: {
-        id: user.id,
-        first_name: user.first_name,
-        last_name: user.last_name,
-        email: user.email,
-        is_email_verified: user.is_email_verified,
-        role: user.role,
-      },
-      access_token,
-    };
+    if (response.access_token)
+      res.cookie('access_token', response.access_token, {
+        httpOnly: true,
+        secure: process.env.NODE_ENV === 'production',
+        sameSite: 'strict',
+        maxAge: 96 * 60 * 60 * 1000,
+      });
+    return response;
   }
 
   @Post('google-signin')
@@ -199,7 +190,7 @@ export class AuthController {
         secure: process.env.NODE_ENV === 'production',
         sameSite: 'strict',
       });
-      return true
+      return true;
     } catch (error) {
       res.clearCookie('access_token', {
         httpOnly: true,
