@@ -1,6 +1,6 @@
 import { Table, Column, DataType, HasMany, CreatedAt, Model } from 'sequelize-typescript';
 import { ApiProperty } from '@nestjs/swagger';
-import { MatchBatchStatusEnum } from 'src/shared/enums';
+import { MatchBatchStatusEnum } from 'src/common/enums';
 import { Match } from 'src/matches/entities/match.entity';
 
 @Table({

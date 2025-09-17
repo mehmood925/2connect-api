@@ -7,7 +7,7 @@ import {
   UpdatedAt,
   HasMany,
 } from 'sequelize-typescript';
-import { ApiProperty } from '@nestjs/swagger';
+//import { ApiProperty } from '@nestjs/swagger';
 import { OnboardingQuestion } from 'src/onboarding-questions/entities/onboarding-question.entity';
 
 @Table({
@@ -16,52 +16,52 @@ import { OnboardingQuestion } from 'src/onboarding-questions/entities/onboarding
   timestamps: true,
 })
 export class OnboardingSection extends Model {
-  @ApiProperty({ description: 'ID' })
+//  @ApiProperty({ description: 'ID' })
   @Column({
     type: DataType.UUID,
     primaryKey: true,
     defaultValue: DataType.UUIDV4,
-    field: 'id',
+//    field: 'id',
   })
   declare id: string;
 
-  @ApiProperty({ description: 'Section title' })
+//  @ApiProperty({ description: 'Section title' })
   @Column({
     type: DataType.STRING(255),
     allowNull: false,
-    field: 'title',
+//    field: 'title',
   })
   declare title: string;
 
-  @ApiProperty({ description: 'Section code' })
+//  @ApiProperty({ description: 'Section code' })
   @Column({
     type: DataType.STRING(255),
     allowNull: false,
-    field: 'code',
+//    field: 'code',
   })
   declare code: string;
 
-  @ApiProperty({ description: 'Section description' })
+//  @ApiProperty({ description: 'Section description' })
   @Column({
     type: DataType.STRING(255),
     allowNull: false,
-    field: 'code',
+//    field: 'code',
   })
   declare description: string;
 
-  @ApiProperty({ description: 'Display order of the section' })
+//  @ApiProperty({ description: 'Display order of the section' })
   @Column({
     type: DataType.INTEGER,
     allowNull: false,
-    field: 'display_order',
+//    field: 'display_order',
   })
   declare display_order: number;
 
-  @ApiProperty({ description: 'Whether the section is active' })
+//  @ApiProperty({ description: 'Whether the section is active' })
   @Column({
     type: DataType.BOOLEAN,
     defaultValue: true,
-    field: 'is_active',
+//    field: 'is_active',
   })
   declare is_active: boolean;
 
@@ -71,13 +71,17 @@ export class OnboardingSection extends Model {
   })
   declare questions: OnboardingQuestion[];
 
-  @ApiProperty()
+//  @ApiProperty()
   @CreatedAt
-  @Column({ field: 'created_at', type: DataType.DATE })
+  @Column({ 
+    type: DataType.DATE 
+  })
   declare created_at: Date;
 
-  @ApiProperty()
+  //@ApiProperty()
   @UpdatedAt
-  @Column({ field: 'updated_at', type: DataType.DATE })
+  @Column({ 
+    type: DataType.DATE 
+  })
   declare updated_at: Date;
 }

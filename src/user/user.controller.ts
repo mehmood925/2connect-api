@@ -14,7 +14,7 @@ import { ApiTags, ApiOperation, ApiParam, ApiCookieAuth, ApiBearerAuth } from '@
 import { UserService } from './user.service';
 import { RegisterUserDto } from './dto/create-user.dto';
 import { Roles } from 'src/common/decorators/roles.decorator';
-import { RoleEnum } from 'src/shared/enums';
+import { RoleEnum } from 'src/common/enums';
 import { JwtAuthGuard } from 'src/common/guards/jwt-auth.guard';
 import { RolesGuard } from 'src/common/guards/roles.guard';
 

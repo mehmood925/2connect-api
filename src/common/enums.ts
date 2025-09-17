@@ -37,16 +37,6 @@ export enum ConversationStatusEnum {
   DELETED = 'deleted',
 }
 
-export enum MessageModeEnum {
-  AI_TO_AI = 'ai_to_ai',
-  USER_TO_USER = 'user_to_user',
-}
-
-export enum SenderKindEnum {
-  AI = 'ai',
-  HUMAN = 'human',
-}
-
 export enum RoleEnum {
   ADMIN = 'admin',
   USER = 'user',

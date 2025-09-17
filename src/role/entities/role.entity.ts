@@ -7,7 +7,7 @@ import {
   CreatedAt,
   UpdatedAt,
 } from 'sequelize-typescript';
-import { ApiProperty } from '@nestjs/swagger';
+//import { ApiProperty } from '@nestjs/swagger';
 import { User } from 'src//user/entities/user.entity';
 
 @Table({
@@ -16,33 +16,37 @@ import { User } from 'src//user/entities/user.entity';
   timestamps: true,
 })
 export class Role extends Model {
-  @ApiProperty({ description: 'ID' })
+//  @ApiProperty({ description: 'ID' })
   @Column({
     type: DataType.UUID,
     primaryKey: true,
     defaultValue: DataType.UUIDV4,
-    field: 'id',
+  //  field: 'id',
   })
   declare id: string;
 
-  @ApiProperty({ description: 'Unique role title' })
+  //@ApiProperty({ description: 'Unique role title' })
   @Column({
     type: DataType.STRING(100),
     unique: true,
     allowNull: false,
   })
-  title: string;
+  declare title: string;
 
   @HasMany(() => User)
   users: User[];
 
-  @ApiProperty()
+  //@ApiProperty()
   @CreatedAt
-  @Column({ field: 'created_at', type: DataType.DATE })
+  @Column({ 
+    type: DataType.DATE 
+  })
   declare created_at: Date;
 
-  @ApiProperty()
+  //@ApiProperty()
   @UpdatedAt
-  @Column({ field: 'updated_at', type: DataType.DATE })
+  @Column({ 
+    type: DataType.DATE 
+  })
   declare updated_at: Date;
 }

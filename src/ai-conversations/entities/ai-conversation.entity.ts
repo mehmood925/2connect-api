@@ -12,7 +12,7 @@ import {
 import { ApiProperty } from '@nestjs/swagger';
 import { User } from 'src/user/entities/user.entity';
 import { Match } from 'src/matches/entities/match.entity';
-import { ConversationStatusEnum } from 'src/shared/enums';
+import { ConversationStatusEnum } from 'src/common/enums';
 import { Message } from 'src/messages/entities/message.entity';
 
 @Table({

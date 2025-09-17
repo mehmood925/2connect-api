@@ -8,7 +8,7 @@ import { SigninDto } from './dto/login.dto';
 import { AccountNotActiveException, GoogleAuthException } from './exceptions/auth.exceptions';
 import { GoogleSignInDto } from './dto/google-signin.dto';
 import { User } from 'src/user/entities/user.entity';
-import { CodeTypeEnum, ProviderEnum } from 'src/shared/enums';
+import { CodeTypeEnum, ProviderEnum } from 'src/common/enums';
 import { VerificationCodeService } from 'src/verification-code/verification-code.service';
 import { UserResponseDto } from './dto/user-response.dto';
 import { Role } from 'src/role/entities/role.entity';

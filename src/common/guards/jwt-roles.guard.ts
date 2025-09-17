@@ -2,7 +2,7 @@ import { Injectable, ExecutionContext, UnauthorizedException } from '@nestjs/com
 import { AuthGuard } from '@nestjs/passport';
 import { Reflector } from '@nestjs/core';
 import { ROLES_KEY } from '../decorators/roles.decorator';
-import { RoleEnum } from 'src/shared/enums';
+import { RoleEnum } from 'src/common/enums';
 import { Response } from 'express';
 
 @Injectable()

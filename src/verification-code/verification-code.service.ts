@@ -2,7 +2,7 @@ import { Injectable, BadRequestException } from '@nestjs/common';
 import { InjectModel } from '@nestjs/sequelize';
 import { VerificationCode } from './entities/verification-code.entity';
 import { Op } from 'sequelize';
-import { CodeTypeEnum } from 'src/shared/enums';
+import { CodeTypeEnum } from 'src/common/enums';
 
 @Injectable()
 export class VerificationCodeService {
