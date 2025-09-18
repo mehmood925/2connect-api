@@ -8,16 +8,16 @@ export class ForgotPasswordDto {
 }
 
 export class ResetPasswordDto {
-  @ApiProperty({ example: 'john.doe@example.com', description: 'User email address' })
-  @IsEmail()
-  email: string;
+  // @ApiProperty({ example: 'john.doe@example.com', description: 'User email address' })
+  // @IsEmail()
+  // email: string;
 
   @ApiProperty({ example: 'newStrongPassword123', description: 'New password for the account' })
   @IsNotEmpty()
   @MinLength(8)
   password: string;
 
-  @ApiProperty({ example: 'otp-code-from-email', description: 'OTP code sent via email' })
-  @IsNotEmpty()
-  code: string;
+  // @ApiProperty({ example: 'otp-code-from-email', description: 'OTP code sent via email' })
+  // @IsNotEmpty()
+  // code: string;
 }

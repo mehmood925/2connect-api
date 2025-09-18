@@ -336,7 +336,8 @@ export class AuthService {
     return { password_reset_code: verificationCode.code, expires_at: verificationCode.expires_at };
   }
 
-  async resetPassword(email: string, code: string, newPassword: string) {
+  async verifyResetCode(email: string, code: string) {
+    console.log("===================================")
     let user = await this.userService.findOne({
       where: {
         email,
@@ -351,6 +352,7 @@ export class AuthService {
       raw: true,
       nest: true,
     });
+    console.log({user})
     if (!user) {
       throw new BadRequestException('Invalid or expired code');
     }
@@ -363,7 +365,51 @@ export class AuthService {
 
     await this.verificationCodeService.consumeCode(verificationCode);
 
-    await this.userService.updatePassword(user.id, newPassword);
+
+    // const matches = user.reset_code_hash === hashCode(code);
+    // const notExpired = user.reset_code_expires_at && user.reset_code_expires_at > new Date();
+
+    // if (!matches || !notExpired) throw new Error('Invalid or expired code');
+
+    // clear code to prevent reuse
+    // await User.update(
+    //   { reset_code_hash: null, reset_code_expires_at: null },
+    //   { where: { id: user.id } },
+    // );
+
+    // issue 5-min temp token
+    const tempToken = this.generateTempResetToken(user.id);
+    return { reset_password_token: tempToken }; // client will use this for /reset-password
+  }
+
+  async resetPassword(userId: string, password: string) {
+    // let user = await this.userService.findOne({
+    //   where: {
+    //     email,
+    //   },
+    //   attributes: ['id', 'email', 'provider', 'is_active'],
+    //   include: [
+    //     {
+    //       model: Role,
+    //       attributes: ['id', 'title'],
+    //     },
+    //   ],
+    //   raw: true,
+    //   nest: true,
+    // });
+    // if (!user) {
+    //   throw new BadRequestException('Invalid or expired code');
+    // }
+
+    // const verificationCode = await this.verificationCodeService.validateCode(
+    //   user.id,
+    //   code,
+    //   CodeTypeEnum.PASSWORD_RESET,
+    // );
+
+    // await this.verificationCodeService.consumeCode(verificationCode);
+
+    await this.userService.updatePassword(userId, password);
 
     return true;
   }
@@ -396,5 +442,24 @@ export class AuthService {
         expiresIn: this.configService.get<string>('JWT_EXPIRES_IN'),
       },
     );
+  }
+
+  private generateTempResetToken(userId: string): string {
+    const secret = this.configService.get<string>('TEMP_JWT_SECRET');
+    const expiresIn = this.configService.get<string>('TEMP_JWT_EXPIRES_IN');
+    const issuer = this.configService.get<string>('TEMP_JWT_ISS');
+    const audience = this.configService.get<string>('TEMP_JWT_AUD');
+
+    // create a “scoped” signer for temp use
+    const tempSigner = new JwtService({
+      secret,
+      signOptions: { expiresIn, issuer, audience },
+    });
+
+    // include a purpose claim (defense in depth)
+    return tempSigner.sign({
+      sub: userId,
+      kind: 'reset_password',
+    });
   }
 }

@@ -152,12 +152,21 @@ export class AuthController {
     return this.authService.forgotPassword(dto.email);
   }
 
+  @Post('verify-reset-password-code')
+  @HttpCode(200)
+  @ApiOperation({ summary: 'Verify 4-digit code and issue temporary reset token' })
+  async verifyResetCode(@Body() dto: { email: string; code: string }) {
+    return this.authService.verifyResetCode(dto.email, dto.code);
+  }
+
   @Post('reset-password')
   @HttpCode(200)
+  @UseGuards(AuthGuard('temp-jwt'))
   @ApiOperation({ summary: 'Reset password using the reset token' })
   @ApiResponse({ status: 200, description: 'Password reset successfully' })
-  async resetPassword(@Body() dto: ResetPasswordDto) {
-    return this.authService.resetPassword(dto.email, dto.code, dto.password);
+  async resetPassword(@Request() req, @Body() dto: ResetPasswordDto) {
+    const userId = req.user.id;
+    return this.authService.resetPassword(userId, dto.password);
   }
 
   @Post('update-password')
