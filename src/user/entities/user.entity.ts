@@ -10,7 +10,6 @@ import {
   Model,
   DeletedAt,
 } from 'sequelize-typescript';
-// import { ApiProperty } from '@nestjs/swagger';
 import { Exclude } from 'class-transformer';
 import { Role } from 'src/role/entities/role.entity';
 import { GenderEnum, OnboardingStatusEnum, ProviderEnum } from 'src/common/enums';
@@ -31,16 +30,13 @@ import { VerificationCode } from 'src/verification-code/entities/verification-co
 })
 @Exclude()
 export class User extends Model {
-  //@ApiProperty({ description: 'ID' })
   @Column({
     type: DataType.UUID,
     primaryKey: true,
     defaultValue: DataType.UUIDV4,
-    //  field: 'id',
   })
   declare id: string;
 
-  //@ApiProperty({ description: 'Foreign key to role id' })
   @ForeignKey(() => Role)
   @Column({
     type: DataType.UUID,
@@ -51,7 +47,6 @@ export class User extends Model {
   @BelongsTo(() => Role)
   declare role: Role;
 
-  //@ApiProperty({ enum: ProviderEnum, description: 'Auth provider' })
   @Column({
     type: DataType.ENUM(...Object.values(ProviderEnum)),
     allowNull: false,
@@ -59,21 +54,18 @@ export class User extends Model {
   })
   declare provider: ProviderEnum;
 
-  //@ApiProperty()
   @Column({
     type: DataType.STRING(100),
     allowNull: false,
   })
   declare first_name: string;
 
-  //@ApiProperty()
   @Column({
     type: DataType.STRING(100),
     allowNull: false,
   })
   declare last_name: string;
 
-  //@ApiProperty()
   @Column({
     type: DataType.STRING(255),
     allowNull: false,
@@ -81,77 +73,66 @@ export class User extends Model {
   })
   declare email: string;
 
-  // @Exclude()
   @Column({
     type: DataType.STRING(255),
     allowNull: true,
   })
   declare password: string;
 
-  //@ApiProperty({ enum: GenderEnum })
   @Column({
     type: DataType.ENUM(...Object.values(GenderEnum)),
     allowNull: true,
   })
   declare gender: GenderEnum;
 
-  //@ApiProperty()
   @Column({
     type: DataType.INTEGER,
     allowNull: true,
   })
   declare age: number;
 
-  //@ApiProperty()
   @Column({
     type: DataType.DATE,
     allowNull: true,
   })
   declare date_of_birth: Date;
 
-  //@ApiProperty()
   @Column({
     type: DataType.BOOLEAN,
     defaultValue: false,
   })
   declare is_email_verified: boolean;
 
-  //@ApiProperty()
   @Column({
     type: DataType.BOOLEAN,
     defaultValue: true,
   })
   declare email_notifications: boolean;
 
-  //@ApiProperty()
   @Column({
     type: DataType.STRING(100),
     allowNull: true,
   })
   declare timezone: string;
 
-  //@ApiProperty({ enum: OnboardingStatusEnum })
   @Column({
     type: DataType.ENUM(...Object.values(OnboardingStatusEnum)),
     defaultValue: OnboardingStatusEnum.NOT_STARTED,
   })
   declare onboarding_status: OnboardingStatusEnum;
 
-  //@ApiProperty()
   @Column({
     type: DataType.BOOLEAN,
     defaultValue: true,
   })
   declare is_active: boolean;
 
-  //@ApiProperty()
   @Column({
     type: DataType.BOOLEAN,
     defaultValue: true,
   })
   declare allow_matching: boolean;
 
-  //@ApiProperty()
   @Column({
     type: DataType.DATE,
     allowNull: true,
@@ -218,17 +199,14 @@ export class User extends Model {
   })
   declare verification_codes: VerificationCode[];
 
-  //@ApiProperty()
   @CreatedAt
   @Column({ field: 'created_at', type: DataType.DATE })
   declare created_at: Date;
 
-  //@ApiProperty()
   @UpdatedAt
   @Column({ field: 'updated_at', type: DataType.DATE })
   declare updated_at: Date;
 
-  //@ApiProperty()
   @DeletedAt
   @Column({ field: 'deleted_at', type: DataType.DATE })
   declare deleted_at: Date;

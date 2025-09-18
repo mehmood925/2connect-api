@@ -51,23 +51,18 @@ export class UserOnboardingAnswer extends Model {
   @BelongsTo(() => OnboardingQuestion)
   declare onboarding_question: OnboardingQuestion;
 
-  //  @ApiProperty({ description: 'Answer data in JSON format' })
   @Column({
     type: DataType.JSONB,
     allowNull: false,
-    //    field: 'answer',
   })
   declare answer: Record<string, any>;
 
-  //  @ApiProperty()
   @CreatedAt
   @Column({
-    //  field: 'created_at',
     type: DataType.DATE,
   })
   declare created_at: Date;
 
-  //  @ApiProperty()
   @UpdatedAt
   @Column({
     type: DataType.DATE,

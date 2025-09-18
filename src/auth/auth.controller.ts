@@ -12,6 +12,7 @@ import { AuthGuard } from '@nestjs/passport';
 import { VerifyEmailDto } from './dto/verify-email.dto';
 import { UserResponseDto } from './dto/user-response.dto';
 import { ResendVerificationDto } from './dto/resend-verification-code.dto';
+import { VerifyResetCodeDto } from './dto/verify-reset-code.dto';
 
 @ApiTags('Authentication')
 @Controller('auth')
@@ -155,6 +156,8 @@ export class AuthController {
   @Post('verify-reset-password-code')
   @HttpCode(200)
   @ApiOperation({ summary: 'Verify 4-digit code and issue temporary reset token' })
+  @ApiBody({ type: VerifyResetCodeDto })
+  @ApiResponse({ status: 200, description: 'Password reset token generated' })
   async verifyResetCode(@Body() dto: { email: string; code: string }) {
     return this.authService.verifyResetCode(dto.email, dto.code);
   }
@@ -162,6 +165,7 @@ export class AuthController {
   @Post('reset-password')
   @HttpCode(200)
   @UseGuards(AuthGuard('temp-jwt'))
+  @ApiBearerAuth()
   @ApiOperation({ summary: 'Reset password using the reset token' })
   @ApiResponse({ status: 200, description: 'Password reset successfully' })
   async resetPassword(@Request() req, @Body() dto: ResetPasswordDto) {
@@ -172,6 +176,7 @@ export class AuthController {
   @Post('update-password')
   @HttpCode(200)
   @UseGuards(AuthGuard('jwt'))
+  @ApiBearerAuth()
   @ApiOperation({ summary: 'Update Password' })
   @ApiResponse({ status: 200, description: 'Password updated successfully' })
   @ApiResponse({ status: 401, description: 'Unauthorized - Invalid current password' })
@@ -184,6 +189,7 @@ export class AuthController {
   @Post('logout')
   @HttpCode(200)
   @UseGuards(AuthGuard('jwt'))
+  @ApiBearerAuth()
   @ApiOperation({ summary: 'User logout' })
   @ApiResponse({
     status: 200,
