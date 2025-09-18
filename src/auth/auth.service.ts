@@ -154,14 +154,18 @@ export class AuthService {
       throw new BadRequestException('Incorrect email or password!');
     }
 
-    const isPasswordValid = await this.userService.validatePassword(
+    if (user.password) {
+      const isPasswordValid = await this.userService.validatePassword(
       signinDto.password,
       user.password,
-    );
-    if (!isPasswordValid) {
-      throw new BadRequestException('Incorrect email or password!');
+      );
+      if (!isPasswordValid) {
+        throw new BadRequestException('Incorrect email or password!');
+      }
+    } else {
+      throw new BadRequestException('An account is a;ready registered against this email via google. Please use google signin');
     }
-
+    
     await this.userService.update(
       {
         last_login_at: Date.now(),
