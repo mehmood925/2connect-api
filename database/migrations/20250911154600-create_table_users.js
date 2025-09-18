@@ -1,5 +1,18 @@
 'use strict';
-
+const ProviderEnum = {
+  PASSWORD: 'password',
+  GOOOGLE: 'google',
+}
+const GenderEnum = {
+  MALE: 'male',
+  FEMALE: 'female',
+  OTHER: 'other',
+}
+const OnboardingStatusEnum = {
+  NOT_STARTED: 'not_started',
+  IN_PROGRESS: 'in_progress',
+  COMPLETED: 'completed',
+}
 module.exports = {
   up: async (queryInterface, Sequelize) => {
     await queryInterface.createTable('users', {
@@ -20,7 +33,7 @@ module.exports = {
         onDelete: 'RESTRICT',
       },
       provider: {
-        type: Sequelize.ENUM('password', 'google'),
+        type: DataTypes.ENUM(...Object.values(ProviderEnum)),
         allowNull: false,
         defaultValue: 'password',
       },
@@ -42,7 +55,7 @@ module.exports = {
         allowNull: true,
       },
       gender: {
-        type: Sequelize.ENUM('male', 'female', 'other'),
+        type: DataTypes.ENUM(...Object.values(GenderEnum)),
         allowNull: true,
       },
       age: {
@@ -66,8 +79,8 @@ module.exports = {
         allowNull: true,
       },
       onboarding_status: {
-        type: Sequelize.ENUM('not_started', 'in_progress', 'completed'),
-        defaultValue: 'not_started',
+        type: DataTypes.ENUM(...Object.values(OnboardingStatusEnum)),
+        defaultValue: OnboardingStatusEnum.NOT_STARTED,
       },
       is_active: {
         type: Sequelize.BOOLEAN,

@@ -1,7 +1,10 @@
 'use strict';
 
 const { DataTypes } = require('sequelize');
-
+const conversationStatusEnum = {
+  OPEN: 'open',
+  DELETED: 'deleted',
+}
 module.exports = {
   async up(queryInterface) {
     await queryInterface.createTable('ai_conversations', {
@@ -50,9 +53,9 @@ module.exports = {
         onUpdate: 'CASCADE',
       },
       status: {
-        type: DataTypes.ENUM('open', 'deleted'),
+        type: DataTypes.ENUM(...Object.values(conversationStatusEnum)),
         allowNull: false,
-        defaultValue: 'open',
+        defaultValue: conversationStatusEnum.OPEN,
       },
       at_chat_summary: {
         type: DataTypes.JSONB,

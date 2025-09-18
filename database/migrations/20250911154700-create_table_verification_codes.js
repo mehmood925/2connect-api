@@ -1,5 +1,8 @@
 'use strict';
-
+const verificationTypeEnum = {
+  EMAIL_VERIFICATION: 'email_verification',
+  PASSWORD_RESET: 'password_reset',
+}
 module.exports = {
   up: async (queryInterface, Sequelize) => {
     await queryInterface.createTable('verification_codes', {
@@ -20,7 +23,7 @@ module.exports = {
         onDelete: 'CASCADE',
       },
       type: {
-        type: Sequelize.ENUM('email_verification', 'password_reset'),
+        type: DataTypes.ENUM(...Object.values(verificationTypeEnum)),
         allowNull: false,
       },
       code: {
