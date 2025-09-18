@@ -163,7 +163,7 @@ export class AuthService {
         throw new BadRequestException('Incorrect email or password!');
       }
     } else {
-      throw new BadRequestException('An account is a;ready registered against this email via google. Please use google signin');
+      throw new BadRequestException('An account is already registered against this email via google. Please use google signin');
     }
     
     await this.userService.update(
@@ -289,7 +289,7 @@ export class AuthService {
         is_email_verified: email_verified || false,
       } as any);
     } else if (user.provider !== ProviderEnum.GOOGLE) {
-      throw new GoogleAuthException();
+      throw new BadRequestException('An account with this email already exists. Please signin via email and password!');
     }
 
     if (!user.is_active) throw new AccountNotActiveException();
