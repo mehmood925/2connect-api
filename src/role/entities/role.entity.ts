@@ -16,12 +16,12 @@ import { User } from 'src//user/entities/user.entity';
   timestamps: true,
 })
 export class Role extends Model {
-//  @ApiProperty({ description: 'ID' })
+  //  @ApiProperty({ description: 'ID' })
   @Column({
     type: DataType.UUID,
     primaryKey: true,
     defaultValue: DataType.UUIDV4,
-  //  field: 'id',
+    //  field: 'id',
   })
   declare id: string;
 
@@ -38,15 +38,15 @@ export class Role extends Model {
 
   //@ApiProperty()
   @CreatedAt
-  @Column({ 
-    type: DataType.DATE 
+  @Column({
+    type: DataType.DATE,
   })
   declare created_at: Date;
 
   //@ApiProperty()
   @UpdatedAt
-  @Column({ 
-    type: DataType.DATE 
+  @Column({
+    type: DataType.DATE,
   })
   declare updated_at: Date;
 }

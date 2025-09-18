@@ -17,19 +17,19 @@ import { User } from 'src/user/entities/user.entity';
   timestamps: true,
 })
 export class MessageTemplate extends Model {
-//  @ApiProperty({ description: 'ID' })
+  //  @ApiProperty({ description: 'ID' })
   @Column({
     type: DataType.UUID,
     primaryKey: true,
     defaultValue: DataType.UUIDV4,
-//    field: 'id',
+    //    field: 'id',
   })
   declare id: string;
 
-//  @ApiProperty()
+  //  @ApiProperty()
   @ForeignKey(() => User)
   @Column({
-//    field: 'user_id',
+    //    field: 'user_id',
     type: DataType.UUID,
     allowNull: false,
   })
@@ -38,43 +38,43 @@ export class MessageTemplate extends Model {
   @BelongsTo(() => User)
   declare user: User;
 
-//  @ApiProperty()
+  //  @ApiProperty()
   @Column({
-//    field: 'title',
+    //    field: 'title',
     type: DataType.STRING,
     allowNull: false,
   })
   declare title: string;
 
-//  @ApiProperty()
+  //  @ApiProperty()
   @Column({
-//    field: 'body',
+    //    field: 'body',
     type: DataType.TEXT,
     allowNull: false,
   })
   declare body: string;
 
-//  @ApiProperty()
+  //  @ApiProperty()
   @Column({
-//    field: 'is_active',
+    //    field: 'is_active',
     type: DataType.BOOLEAN,
     defaultValue: true,
   })
   declare is_active: boolean;
 
-//  @ApiProperty()
+  //  @ApiProperty()
   @CreatedAt
-  @Column({ 
-//    field: 'created_at', 
-    type: DataType.DATE 
+  @Column({
+    //    field: 'created_at',
+    type: DataType.DATE,
   })
   declare created_at: Date;
 
-//  @ApiProperty()
+  //  @ApiProperty()
   @UpdatedAt
-  @Column({ 
-//    field: 'updated_at', 
-    type: DataType.DATE 
+  @Column({
+    //    field: 'updated_at',
+    type: DataType.DATE,
   })
   declare updated_at: Date;
 }

@@ -52,7 +52,12 @@ async function bootstrap() {
       .build();
 
     const document = SwaggerModule.createDocument(app, swaggerConfig);
-    SwaggerModule.setup('api/docs', app, document);
+    SwaggerModule.setup('api/docs', app, document, {
+      swaggerOptions: {
+        defaultModelsExpandDepth: -1,
+        defaultModelExpandDepth: 0,
+      },
+    });
 
     const port = parseInt(configService.get('PORT', '3000'), 10);
 

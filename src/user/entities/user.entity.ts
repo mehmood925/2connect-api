@@ -36,7 +36,7 @@ export class User extends Model {
     type: DataType.UUID,
     primaryKey: true,
     defaultValue: DataType.UUIDV4,
-  //  field: 'id',
+    //  field: 'id',
   })
   declare id: string;
 
@@ -182,15 +182,16 @@ export class User extends Model {
   })
   declare messages: Message[];
 
-  @HasMany(() => AiConversation, { 
-    foreignKey: 'user_a_id', 
-    as: 'ai_conversations_a' 
+  @HasMany(() => AiConversation, {
+    foreignKey: 'user_a_id',
+    as: 'ai_conversations_a',
   })
   declare ai_conversations_a: AiConversation[];
 
-  @HasMany(() => AiConversation, { 
-    foreignKey: 'user_b_id', 
-    as: 'ai_conversations_b' })
+  @HasMany(() => AiConversation, {
+    foreignKey: 'user_b_id',
+    as: 'ai_conversations_b',
+  })
   declare ai_conversations_b: AiConversation[];
 
   @HasMany(() => UserActivityLog, {

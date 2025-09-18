@@ -7,24 +7,24 @@ import { Role } from 'src/role/entities/role.entity';
 @Injectable()
 export class MeService {
   constructor(private readonly userService: UserService) {}
-   async getProfileData(userId: string) {
-      const user: any = await this.userService.findOne({
-        where: {
-          id: userId,
+  async getProfileData(userId: string) {
+    const user: any = await this.userService.findOne({
+      where: {
+        id: userId,
+      },
+      attributes: { exclude: ['password'] },
+      include: [
+        {
+          model: Role,
+          attributes: ['id', 'title'],
         },
-        attributes: { exclude: ['password'] },
-        include: [
-          {
-            model: Role,
-            attributes: ['id', 'title'],
-          },
-        ],
-        raw: true,
-        nest: true,
-      });
-      if (!user) throw new BadRequestException('Something went worng. Try again in a few minutes')
-      return user;
-    }
+      ],
+      raw: true,
+      nest: true,
+    });
+    if (!user) throw new BadRequestException('Something went worng. Try again in a few minutes');
+    return user;
+  }
 
   create(createMeDto: CreateMeDto) {
     return 'This action adds a new me';

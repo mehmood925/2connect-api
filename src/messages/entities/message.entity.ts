@@ -17,19 +17,19 @@ import { User } from 'src/user/entities/user.entity';
   timestamps: false,
 })
 export class Message extends Model {
-//  @ApiProperty({ description: 'ID' })
+  //  @ApiProperty({ description: 'ID' })
   @Column({
     type: DataType.UUID,
     primaryKey: true,
     defaultValue: DataType.UUIDV4,
-//    field: 'id',
+    //    field: 'id',
   })
   declare id: string;
 
-//  @ApiProperty()
+  //  @ApiProperty()
   @ForeignKey(() => AiConversation)
   @Column({
-//    field: 'conversation_id',
+    //    field: 'conversation_id',
     type: DataType.UUID,
     allowNull: false,
   })
@@ -38,10 +38,10 @@ export class Message extends Model {
   @BelongsTo(() => AiConversation)
   declare conversation: AiConversation;
 
-//  @ApiProperty()
+  //  @ApiProperty()
   @ForeignKey(() => User)
   @Column({
-//    field: 'sender_id',
+    //    field: 'sender_id',
     type: DataType.UUID,
     allowNull: false,
   })
@@ -50,27 +50,27 @@ export class Message extends Model {
   @BelongsTo(() => User)
   declare sender: User;
 
-//  @ApiProperty()
+  //  @ApiProperty()
   @Column({
-//    field: 'content',
+    //    field: 'content',
     type: DataType.TEXT,
     allowNull: false,
   })
   declare content: string;
 
-//  @ApiProperty()
+  //  @ApiProperty()
   @Column({
-//    field: 'metadata',
+    //    field: 'metadata',
     type: DataType.JSONB,
     allowNull: true,
   })
   declare metadata: Record<string, any>;
 
-//  @ApiProperty()
+  //  @ApiProperty()
   @CreatedAt
-  @Column({ 
-  //  field: 'created_at', 
-    type: DataType.DATE 
+  @Column({
+    //  field: 'created_at',
+    type: DataType.DATE,
   })
   declare created_at: Date;
 }

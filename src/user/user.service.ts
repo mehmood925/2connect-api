@@ -37,7 +37,11 @@ export class UserService {
 
       const saltRounds = parseInt(this.configService.get('BCRYPT_SALT_ROUNDS', '12'));
       const hashedPassword = await bcrypt.hash(registerUserDto.password, saltRounds);
-      const userRole = await this.roleService.findOne({ where: { title: 'user' }, attributes: ['id', 'title'], raw: true });
+      const userRole = await this.roleService.findOne({
+        where: { title: 'user' },
+        attributes: ['id', 'title'],
+        raw: true,
+      });
       if (!userRole)
         throw new InternalServerErrorException(
           'Failed to acquire necessary information at the moment.',
@@ -51,8 +55,8 @@ export class UserService {
       const registeredUser = insertedRecord.get({ plain: true });
       return {
         ...registeredUser,
-        role: userRole
-      }
+        role: userRole,
+      };
     } catch (error) {
       this.logger.error(
         'Failed to signup at the moment. Please try in a few minutes',

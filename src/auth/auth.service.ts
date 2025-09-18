@@ -36,7 +36,7 @@ export class AuthService {
       CodeTypeEnum.EMAIL_VERIFICATION,
     );
     // sendEmail();
-    
+
     return {
       user,
       email_verification_code: verificationCode.code,
@@ -211,17 +211,58 @@ export class AuthService {
   }
 
   async googleSignIn(googleSignInDto: GoogleSignInDto) {
-    const ticket = await this.googleClient.verifyIdToken({
-      idToken: googleSignInDto.token,
-      audience: this.configService.get('GOOGLE_CLIENT_ID'),
-    });
+    const token = googleSignInDto.token?.trim();
+    if (!token) throw new GoogleAuthException();
 
-    const payload = ticket.getPayload();
-    if (!payload?.email) throw new GoogleAuthException();
+    const isString = (v: unknown): v is string => typeof v === 'string' && v.length > 0;
+    const webClientId = this.configService.get<string>('GOOGLE_CLIENT_ID'); // your Web client ID
+    const allowedClientIds = [webClientId].filter(isString);
+
+    const isJwt = token.split('.').length === 3;
+
+    let email: string | undefined;
+    let given_name = '';
+    let family_name = '';
+    let email_verified = false;
+
+    if (isJwt) {
+      const ticket = await this.googleClient.verifyIdToken({
+        idToken: token,
+        audience: allowedClientIds, // accept web + mobile client IDs
+      });
+
+      const payload = ticket.getPayload();
+      if (!payload?.email) throw new GoogleAuthException();
+
+      email = payload.email;
+      given_name = payload.given_name || '';
+      family_name = payload.family_name || '';
+      email_verified = !!payload.email_verified;
+    } else {
+      const info = await this.googleClient.getTokenInfo(token);
+
+      if (allowedClientIds.length && info.aud && !allowedClientIds.includes(info.aud)) {
+        throw new GoogleAuthException();
+      }
+
+      const resp = await fetch('https://openidconnect.googleapis.com/v1/userinfo', {
+        headers: { Authorization: `Bearer ${token}` },
+      });
+
+      if (!resp.ok) throw new GoogleAuthException();
+      const profile = await resp.json();
+
+      email = profile.email;
+      given_name = profile.given_name || '';
+      family_name = profile.family_name || '';
+      email_verified = !!profile.email_verified;
+
+      if (!email) throw new GoogleAuthException();
+    }
 
     let user = await this.userService.findOne({
       where: {
-        email: payload.email,
+        email,
       },
       attributes: ['id', 'email', 'provider', 'is_active'],
       include: [
@@ -233,15 +274,15 @@ export class AuthService {
       raw: true,
       nest: true,
     });
-
+    console.log({ profileFromDb: user });
     if (!user) {
       user = await this.userService.registerWithGoogle({
-        first_name: payload.given_name || '',
-        last_name: payload.family_name || '',
-        email: payload.email,
+        first_name: given_name || '',
+        last_name: family_name || '',
+        email: email,
         password: null,
         provider: 'google',
-        is_email_verified: payload.email_verified || false,
+        is_email_verified: email_verified || false,
       } as any);
     } else if (user.provider !== ProviderEnum.GOOGLE) {
       throw new GoogleAuthException();
