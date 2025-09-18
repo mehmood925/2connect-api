@@ -71,6 +71,7 @@ export class AiConversation extends Model {
 
   @Column({
     type: DataType.ENUM(...Object.values(ConversationStatusEnum)),
+    defaultValue: ConversationStatusEnum.OPEN,
     allowNull: false,
   })
   declare status: ConversationStatusEnum;
