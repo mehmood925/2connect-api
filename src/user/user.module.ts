@@ -4,10 +4,11 @@ import { UserService } from './user.service';
 import { UserController } from './user.controller';
 import { User } from './entities/user.entity';
 import { Match } from 'src/matches/entities/match.entity';
-import { RoleModule } from 'src/role/role.module';
+//import { RoleModule } from 'src/role/role.module';
+import { Role } from './entities/role.entity';
 
 @Module({
-  imports: [SequelizeModule.forFeature([User, Match]), RoleModule],
+  imports: [SequelizeModule.forFeature([User, Match, Role])],//, RoleModule],
   controllers: [UserController],
   providers: [UserService],
   exports: [UserService],

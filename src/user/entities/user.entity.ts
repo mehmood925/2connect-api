@@ -11,16 +11,16 @@ import {
   DeletedAt,
 } from 'sequelize-typescript';
 import { Exclude } from 'class-transformer';
-import { Role } from 'src/role/entities/role.entity';
+import { Role } from 'src/user/entities/role.entity';
 import { GenderEnum, OnboardingStatusEnum, ProviderEnum } from 'src/common/enums';
 import { Match } from 'src/matches/entities/match.entity';
-import { MessageTemplate } from 'src/message-templates/entities/message-template.entity';
+import { MessageTemplate } from 'src/me/entities/message-template.entity';
 import { Message } from 'src/messages/entities/message.entity';
 import { AiConversation } from 'src/ai-conversations/entities/ai-conversation.entity';
-import { UserActivityLog } from 'src/user-activity-log/entities/user-activity-log.entity';
-import { UserDocument } from 'src/user-document/entities/user-document.entity';
-import { UserOnboardingAnswer } from 'src/user-onboarding-answers/entities/user-onboarding-answer.entity';
-import { VerificationCode } from 'src/verification-code/entities/verification-code.entity';
+import { UserActivityLog } from 'src/dashboard/entities/user-activity-log.entity';
+import { UserDocument } from 'src/me/entities/user-document.entity';
+import { UserOnboardingAnswer } from 'src/onboarding/entities/user-onboarding-answer.entity';
+import { VerificationCode } from 'src/auth/entities/verification-code.entity';
 
 @Table({
   tableName: 'users',

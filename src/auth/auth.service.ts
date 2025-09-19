@@ -6,19 +6,22 @@ import { UserService } from 'src/user/user.service';
 import { AccountNotActiveException, GoogleAuthException } from './exceptions/auth.exceptions';
 import { User } from 'src/user/entities/user.entity';
 import { CodeTypeEnum, ProviderEnum } from 'src/common/enums';
-import { VerificationCodeService } from 'src/verification-code/verification-code.service';
-import { Role } from 'src/role/entities/role.entity';
+import { Role } from 'src/user/entities/role.entity';
 import { SignupDto, SigninDto, GoogleSigninDto } from './dto/auth.dto';
+import { InjectModel } from '@nestjs/sequelize';
+import { VerificationCode } from '../auth/entities/verification-code.entity';
+import { Op } from 'sequelize';
 
 @Injectable()
 export class AuthService {
   private googleClient: OAuth2Client;
 
   constructor(
+    @InjectModel(VerificationCode)
+    private readonly verificationCodeModel: typeof VerificationCode,
     private readonly userService: UserService,
     private readonly jwtService: JwtService,
     private readonly configService: ConfigService,
-    private readonly verificationCodeService: VerificationCodeService,
   ) {
     this.googleClient = new OAuth2Client(this.configService.get('GOOGLE_CLIENT_ID'));
   }
@@ -28,7 +31,7 @@ export class AuthService {
   ): Promise<{ user: any; email_verification_code: string; expires_at: Date }> {
     const user = await this.userService.register(signupDto);
 
-    const verificationCode = await this.verificationCodeService.createCode(
+    const verificationCode = await this.createCode(
       user.id,
       CodeTypeEnum.EMAIL_VERIFICATION,
     );
@@ -66,12 +69,12 @@ export class AuthService {
       throw new BadRequestException('Invalid or expired code');
     }
 
-    const verificationCode = await this.verificationCodeService.validateCode(
+    const verificationCode = await this.validateCode(
       user.id,
       code,
       CodeTypeEnum.EMAIL_VERIFICATION,
     );
-    await this.verificationCodeService.consumeCode(verificationCode);
+    await this.consumeCode(verificationCode);
 
     user.is_email_verified = true;
     await this.userService.update(
@@ -128,9 +131,9 @@ export class AuthService {
       throw new BadRequestException('Email is already verified');
     }
 
-    await this.verificationCodeService.invalidateOldCodes(user.id, CodeTypeEnum.EMAIL_VERIFICATION);
+    await this.invalidateOldCodes(user.id, CodeTypeEnum.EMAIL_VERIFICATION);
 
-    const verificationCode = await this.verificationCodeService.createCode(
+    const verificationCode = await this.createCode(
       user.id,
       CodeTypeEnum.EMAIL_VERIFICATION,
     );
@@ -177,7 +180,7 @@ export class AuthService {
     );
 
     if (user.is_email_verified === false) {
-      const verificationCode = await this.verificationCodeService.createCode(
+      const verificationCode = await this.createCode(
         user.id,
         CodeTypeEnum.EMAIL_VERIFICATION,
       );
@@ -327,9 +330,9 @@ export class AuthService {
       return { password_reset_code: '8888', expires_at: new Date() };
     }
 
-    await this.verificationCodeService.invalidateOldCodes(user.id, CodeTypeEnum.PASSWORD_RESET);
+    await this.invalidateOldCodes(user.id, CodeTypeEnum.PASSWORD_RESET);
 
-    const verificationCode = await this.verificationCodeService.createCode(
+    const verificationCode = await this.createCode(
       user.id,
       CodeTypeEnum.PASSWORD_RESET,
     );
@@ -356,13 +359,13 @@ export class AuthService {
       throw new BadRequestException('Invalid or expired code');
     }
 
-    const verificationCode = await this.verificationCodeService.validateCode(
+    const verificationCode = await this.validateCode(
       user.id,
       code,
       CodeTypeEnum.PASSWORD_RESET,
     );
 
-    await this.verificationCodeService.consumeCode(verificationCode);
+    await this.consumeCode(verificationCode);
 
     const tempToken = this.generateTempResetToken(user.id);
     return { reset_password_token: tempToken };
@@ -418,5 +421,79 @@ export class AuthService {
       sub: userId,
       kind: 'reset_password',
     });
+  }
+
+   async createCode(userId: string, type: CodeTypeEnum): Promise<VerificationCode> {
+    const code = Math.floor(1000 + Math.random() * 9000).toString();
+    const expiresAt = new Date(Date.now() + 60 * 1000); // 1 min expiry
+
+    const insertedRecord = await this.verificationCodeModel.create({
+      user_id: userId,
+      type,
+      code,
+      expires_at: expiresAt,
+      created_at: new Date(),
+    });
+    const codeRecord = insertedRecord.get({ plain: true });
+    return codeRecord;
+  }
+
+  /**
+   * Validate a verification code for a given user and type.
+   * - Checks if the code exists
+   * - Ensures it is not consumed and not expired
+   * - Returns the valid code entity
+   * Throws BadRequestException if code is invalid/expired.
+   */
+  async validateCode(userId: string, code: string, type: CodeTypeEnum): Promise<VerificationCode> {
+    const verificationCode = await this.verificationCodeModel.findOne({
+      where: {
+        user_id: userId,
+        code,
+        type,
+        consumed_at: null,
+        expires_at: { [Op.gt]: new Date() },
+      },
+      order: [['created_at', 'DESC']],
+      raw: true,
+      nest: true,
+    });
+    
+    if (!verificationCode) {
+      throw new BadRequestException('Invalid or expired code');
+    }
+
+    return verificationCode;
+  }
+
+  /**
+   * Mark a verification code as consumed (used).
+   * - Updates the consumed_at timestamp
+   */
+  async consumeCode(verificationCode: VerificationCode): Promise<void> {
+    verificationCode.consumed_at = new Date();
+    await this.verificationCodeModel.update(
+      { consumed_at: new Date() },
+      { where: { id: verificationCode.id } },
+    );
+  }
+
+  /**
+   * Invalidate all old active codes for a user and type.
+   * - Marks any unconsumed and unexpired codes as consumed
+   * - Useful when resending a new OTP
+   */
+  async invalidateOldCodes(userId: string, type: CodeTypeEnum): Promise<void> {
+    await this.verificationCodeModel.update(
+      { consumed_at: new Date() },
+      {
+        where: {
+          user_id: userId,
+          type,
+          consumed_at: null,
+          expires_at: { [Op.gt]: new Date() },
+        },
+      },
+    );
   }
 }

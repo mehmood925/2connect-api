@@ -5,17 +5,16 @@ import { ConfigModule, ConfigService } from '@nestjs/config';
 import { AuthController } from './auth.controller';
 import { AuthService } from './auth.service';
 import { User } from 'src/user/entities/user.entity';
-import { Role } from 'src/role/entities/role.entity';
+import { Role } from 'src/user/entities/role.entity';
 import { JwtStrategy } from './jwt.strategy';
 import { UserModule } from 'src/user/user.module';
-import { VerificationCodeModule } from 'src/verification-code/verification-code.module';
 import { TempJwtStrategy } from './temp-jwt.strategy';
+import { VerificationCode } from '../auth/entities/verification-code.entity';
 
 @Module({
   imports: [
-    SequelizeModule.forFeature([User, Role]),
+    SequelizeModule.forFeature([User, Role, VerificationCode]),
     UserModule,
-    VerificationCodeModule,
     JwtModule.registerAsync({
       imports: [ConfigModule],
       useFactory: async (configService: ConfigService) => ({

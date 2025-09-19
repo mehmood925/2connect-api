@@ -2,7 +2,7 @@ import { BadRequestException, Injectable } from '@nestjs/common';
 import { CreateMeDto } from './dto/create-me.dto';
 import { UpdateMeDto } from './dto/update-me.dto';
 import { UserService } from 'src/user/user.service';
-import { Role } from 'src/role/entities/role.entity';
+import { Role } from 'src/user/entities/role.entity';
 
 @Injectable()
 export class MeService {

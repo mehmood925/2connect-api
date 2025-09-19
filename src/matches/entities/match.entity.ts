@@ -9,7 +9,7 @@ import {
   CreatedAt,
   HasMany,
 } from 'sequelize-typescript';
-import { MatchBatch } from 'src/match-batches/entities/match-batch.entity';
+import { MatchBatch } from 'src/matches/entities/match-batch.entity';
 import { User } from 'src/user/entities/user.entity';
 import { MatchStatusEnum } from 'src/common/enums';
 import { AiConversation } from 'src/ai-conversations/entities/ai-conversation.entity';

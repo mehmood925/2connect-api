@@ -11,8 +11,7 @@ import * as bcrypt from 'bcrypt';
 import { User } from './entities/user.entity';
 import { RegisterUserDto, RegisterUserWithGoogleDto } from './dto/register-user.dto';
 import { ConfigService } from '@nestjs/config';
-import { Role } from 'src/role/entities/role.entity';
-import { RoleService } from 'src/role/role.service';
+import { Role } from 'src/user/entities/role.entity';
 
 @Injectable()
 export class UserService {
@@ -21,7 +20,7 @@ export class UserService {
   constructor(
     @InjectModel(User)
     private userModel: typeof User,
-    private readonly roleService: RoleService,
+    @InjectModel(Role) private readonly roleModel: typeof Role,
     private configService: ConfigService,
   ) {}
   create(createMessageDto: RegisterUserDto) {
@@ -40,7 +39,7 @@ export class UserService {
 
       const saltRounds = parseInt(this.configService.get('BCRYPT_SALT_ROUNDS', '12'));
       const hashedPassword = await bcrypt.hash(registerUserDto.password, saltRounds);
-      const userRole = await this.roleService.findOne({
+      const userRole = await this.roleModel.findOne({
         where: { title: 'user' },
         attributes: ['id', 'title'],
         raw: true,
@@ -74,7 +73,7 @@ export class UserService {
 
   async registerWithGoogle(registerUserWithGoogleDto: RegisterUserWithGoogleDto): Promise<User> {
     try {
-      const userRole = await this.roleService.findOne({ where: { title: 'user' }, raw: true });
+      const userRole = await this.roleModel.findOne({ where: { title: 'user' }, raw: true });
       if (!userRole)
         throw new InternalServerErrorException(
           'Failed to acquire necessary information at the moment.',
