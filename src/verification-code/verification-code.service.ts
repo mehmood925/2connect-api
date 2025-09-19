@@ -53,9 +53,7 @@ export class VerificationCodeService {
       raw: true,
       nest: true,
     });
-    console.log({verificationCode})
-
-
+    
     if (!verificationCode) {
       throw new BadRequestException('Invalid or expired code');
     }

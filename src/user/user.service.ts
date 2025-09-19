@@ -9,7 +9,7 @@ import {
 import { InjectModel } from '@nestjs/sequelize';
 import * as bcrypt from 'bcrypt';
 import { User } from './entities/user.entity';
-import { RegisterUserDto, RegisterUserWithGoogleDto } from './dto/create-user.dto';
+import { RegisterUserDto, RegisterUserWithGoogleDto } from './dto/register-user.dto';
 import { ConfigService } from '@nestjs/config';
 import { Role } from 'src/role/entities/role.entity';
 import { RoleService } from 'src/role/role.service';
@@ -24,6 +24,9 @@ export class UserService {
     private readonly roleService: RoleService,
     private configService: ConfigService,
   ) {}
+  create(createMessageDto: RegisterUserDto) {
+    return 'This action adds a new user';
+  }
 
   async register(registerUserDto: RegisterUserDto): Promise<User> {
     try {
@@ -177,37 +180,6 @@ export class UserService {
       }
 
       throw new InternalServerErrorException('Error fetching user by ID');
-    }
-  }
-
-  async findByEmail(email: string, withRole = false): Promise<User | null> {
-    try {
-      const user = await this.userModel.findOne({
-        where: { email },
-        include: withRole ? [Role] : [],
-      });
-
-      if (!user) {
-        throw new NotFoundException(`User with email ${email} not found`);
-      }
-
-      return user;
-    } catch (error) {
-      if (error instanceof HttpException) {
-        throw error;
-      }
-
-      this.logger.error(`Error retrieving user by email: ${email}`, error.stack);
-      throw new InternalServerErrorException('Error fetching user by email');
-    }
-  }
-
-  async findAll(): Promise<User[]> {
-    try {
-      return await this.userModel.findAll();
-    } catch (error) {
-      this.logger.error('Error fetching all users', error.stack);
-      throw new InternalServerErrorException('Failed to fetch users');
     }
   }
 

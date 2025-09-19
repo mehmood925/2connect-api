@@ -41,8 +41,8 @@ export class MatchBatch extends Model {
   declare matches: Match[];
 
   @CreatedAt
-  @Column({ 
-    type: DataType.DATE 
+  @Column({
+    type: DataType.DATE,
   })
   declare created_at: Date;
 }

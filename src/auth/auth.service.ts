@@ -3,15 +3,12 @@ import { ConfigService } from '@nestjs/config';
 import { JwtService } from '@nestjs/jwt';
 import { OAuth2Client } from 'google-auth-library';
 import { UserService } from 'src/user/user.service';
-import { SignupDto } from './dto/signup.dto';
-import { SigninDto } from './dto/login.dto';
 import { AccountNotActiveException, GoogleAuthException } from './exceptions/auth.exceptions';
-import { GoogleSignInDto } from './dto/google-signin.dto';
 import { User } from 'src/user/entities/user.entity';
 import { CodeTypeEnum, ProviderEnum } from 'src/common/enums';
 import { VerificationCodeService } from 'src/verification-code/verification-code.service';
-import { UserResponseDto } from './dto/user-response.dto';
 import { Role } from 'src/role/entities/role.entity';
+import { SignupDto, SigninDto, GoogleSigninDto } from './dto/auth.dto';
 
 @Injectable()
 export class AuthService {
@@ -47,7 +44,7 @@ export class AuthService {
   async verifyEmail(
     email: string,
     code: string,
-  ): Promise<{ user: UserResponseDto; access_token: string }> {
+  ) {
     const user = await this.userService.findOne({
       where: {
         email,
@@ -156,16 +153,18 @@ export class AuthService {
 
     if (user.password) {
       const isPasswordValid = await this.userService.validatePassword(
-      signinDto.password,
-      user.password,
+        signinDto.password,
+        user.password,
       );
       if (!isPasswordValid) {
         throw new BadRequestException('Incorrect email or password!');
       }
     } else {
-      throw new BadRequestException('An account is already registered against this email via google. Please use google signin');
+      throw new BadRequestException(
+        'An account is already registered against this email via google. Please use google signin',
+      );
     }
-    
+
     await this.userService.update(
       {
         last_login_at: Date.now(),
@@ -183,7 +182,7 @@ export class AuthService {
         CodeTypeEnum.EMAIL_VERIFICATION,
       );
       // sendEmail();
-      console.log({ verificationCode });
+   
       return {
         user: {
           id: user.id,
@@ -214,7 +213,7 @@ export class AuthService {
     };
   }
 
-  async googleSignIn(googleSignInDto: GoogleSignInDto) {
+  async googleSignIn(googleSignInDto: GoogleSigninDto) {
     const token = googleSignInDto.token?.trim();
     if (!token) throw new GoogleAuthException();
 
@@ -232,7 +231,7 @@ export class AuthService {
     if (isJwt) {
       const ticket = await this.googleClient.verifyIdToken({
         idToken: token,
-        audience: allowedClientIds, // accept web + mobile client IDs
+        audience: allowedClientIds,
       });
 
       const payload = ticket.getPayload();
@@ -278,7 +277,7 @@ export class AuthService {
       raw: true,
       nest: true,
     });
-    console.log({ profileFromDb: user });
+
     if (!user) {
       user = await this.userService.registerWithGoogle({
         first_name: given_name || '',
@@ -289,7 +288,9 @@ export class AuthService {
         is_email_verified: email_verified || false,
       } as any);
     } else if (user.provider !== ProviderEnum.GOOGLE) {
-      throw new BadRequestException('An account with this email already exists. Please signin via email and password!');
+      throw new BadRequestException(
+        'An account with this email already exists. Please signin via email and password!',
+      );
     }
 
     if (!user.is_active) throw new AccountNotActiveException();
@@ -336,8 +337,7 @@ export class AuthService {
     return { password_reset_code: verificationCode.code, expires_at: verificationCode.expires_at };
   }
 
-  async verifyResetCode(email: string, code: string) {
-    console.log("===================================")
+  async verifyResetPasswordCode(email: string, code: string) {
     let user = await this.userService.findOne({
       where: {
         email,
@@ -352,7 +352,6 @@ export class AuthService {
       raw: true,
       nest: true,
     });
-    console.log({user})
     if (!user) {
       throw new BadRequestException('Invalid or expired code');
     }
@@ -365,52 +364,12 @@ export class AuthService {
 
     await this.verificationCodeService.consumeCode(verificationCode);
 
-
-    // const matches = user.reset_code_hash === hashCode(code);
-    // const notExpired = user.reset_code_expires_at && user.reset_code_expires_at > new Date();
-
-    // if (!matches || !notExpired) throw new Error('Invalid or expired code');
-
-    // clear code to prevent reuse
-    // await User.update(
-    //   { reset_code_hash: null, reset_code_expires_at: null },
-    //   { where: { id: user.id } },
-    // );
-
-    // issue 5-min temp token
     const tempToken = this.generateTempResetToken(user.id);
-    return { reset_password_token: tempToken }; // client will use this for /reset-password
+    return { reset_password_token: tempToken };
   }
 
   async resetPassword(userId: string, password: string) {
-    // let user = await this.userService.findOne({
-    //   where: {
-    //     email,
-    //   },
-    //   attributes: ['id', 'email', 'provider', 'is_active'],
-    //   include: [
-    //     {
-    //       model: Role,
-    //       attributes: ['id', 'title'],
-    //     },
-    //   ],
-    //   raw: true,
-    //   nest: true,
-    // });
-    // if (!user) {
-    //   throw new BadRequestException('Invalid or expired code');
-    // }
-
-    // const verificationCode = await this.verificationCodeService.validateCode(
-    //   user.id,
-    //   code,
-    //   CodeTypeEnum.PASSWORD_RESET,
-    // );
-
-    // await this.verificationCodeService.consumeCode(verificationCode);
-
     await this.userService.updatePassword(userId, password);
-
     return true;
   }
 
@@ -450,13 +409,11 @@ export class AuthService {
     const issuer = this.configService.get<string>('TEMP_JWT_ISS');
     const audience = this.configService.get<string>('TEMP_JWT_AUD');
 
-    // create a “scoped” signer for temp use
     const tempSigner = new JwtService({
       secret,
       signOptions: { expiresIn, issuer, audience },
     });
 
-    // include a purpose claim (defense in depth)
     return tempSigner.sign({
       sub: userId,
       kind: 'reset_password',

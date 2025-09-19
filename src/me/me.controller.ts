@@ -6,16 +6,17 @@ import {
   Patch,
   Param,
   Delete,
-  Res,
   UseGuards,
   Request,
+  Res,
   HttpCode,
 } from '@nestjs/common';
 import { AuthGuard } from '@nestjs/passport';
-import { ApiTags, ApiOperation, ApiResponse, ApiExcludeEndpoint } from '@nestjs/swagger';
+import { ApiTags, ApiResponse, ApiExcludeEndpoint, ApiBearerAuth } from '@nestjs/swagger';
 import { MeService } from './me.service';
 import { CreateMeDto } from './dto/create-me.dto';
 import { UpdateMeDto } from './dto/update-me.dto';
+import { RESPONSES } from '../common/responses';
 
 @ApiTags('Me')
 @Controller('me')
@@ -31,14 +32,16 @@ export class MeController {
   @Get()
   @HttpCode(200)
   @UseGuards(AuthGuard('jwt'))
-  @ApiOperation({ summary: 'Update Password' })
-  @ApiOperation({ summary: 'Get my profile' })
-  @ApiResponse({ status: 200, description: 'Profile returned' })
-  @ApiResponse({ status: 401, description: 'Unauthorized' })
-  async getProfileData(@Request() req) {
+  @ApiBearerAuth()
+  @ApiResponse({
+    status: RESPONSES.myProfileSuccess.code,
+    description: RESPONSES.myProfileSuccess.message,
+    example: RESPONSES.myProfileSuccess,
+  })
+  async getProfileData(@Request() req, @Res({ passthrough: true }) res: Response) {
     const userId = req.user.id;
-    console.log({ userId });
-    return this.meService.getProfileData(userId);
+    const response = this.meService.getProfileData(userId);
+    return response;
   }
 
   @Get(':id')

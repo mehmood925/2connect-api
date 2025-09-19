@@ -8,46 +8,19 @@ import { UpdateRoleDto } from './dto/update-role.dto';
 export class RoleService {
   constructor(@InjectModel(Role) private readonly roleModel: typeof Role) {}
 
-  async createRole(dto: CreateRoleDto): Promise<Role> {
-    try {
-      const exists = await this.roleModel.findOne({ where: { title: dto.title } });
-      if (exists) {
-        throw new HttpException('Role already exists', HttpStatus.CONFLICT);
-      }
-      return await this.roleModel.create({ ...dto });
-    } catch (error) {
-      throw new HttpException(
-        error.message || 'Failed to create role',
-        error.status || HttpStatus.INTERNAL_SERVER_ERROR,
-      );
-    }
+  async createRole(dto: CreateRoleDto) {
+      return "Creates a new role";
   }
 
-  async updateRole(id: string, dto: UpdateRoleDto): Promise<Role> {
-    try {
-      const role = await this.roleModel.findByPk(id);
-      if (!role) {
-        throw new HttpException('Role not found', HttpStatus.NOT_FOUND);
-      }
-      await role.update({ ...dto });
-      return role;
-    } catch (error) {
-      throw new HttpException(
-        error.message || 'Failed to update role',
-        error.status || HttpStatus.INTERNAL_SERVER_ERROR,
-      );
-    }
+  async updateRole(id: string, dto: UpdateRoleDto) {
+      return "Updates a role";
   }
 
-  async findByTitle(title: string): Promise<Role> {
-    const role = await this.roleModel.findOne({ where: { title } });
-    if (!role) {
-      throw new HttpException(`Role with title "${title}" not found`, HttpStatus.NOT_FOUND);
-    }
-    return role;
+  async findByTitle(title: string) {  
+    return "Finds by title";
   }
 
-  async findOne(args: any): Promise<Role> {
+  async findOne(args: any) {
     const role: any = await this.roleModel.findOne(args);
     return role;
   }

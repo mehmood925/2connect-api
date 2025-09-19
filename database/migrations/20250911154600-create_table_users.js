@@ -33,7 +33,7 @@ module.exports = {
         onDelete: 'RESTRICT',
       },
       provider: {
-        type: DataTypes.ENUM(...Object.values(ProviderEnum)),
+        type: Sequelize.ENUM(...Object.values(ProviderEnum)),
         allowNull: false,
         defaultValue: 'password',
       },
@@ -55,7 +55,7 @@ module.exports = {
         allowNull: true,
       },
       gender: {
-        type: DataTypes.ENUM(...Object.values(GenderEnum)),
+        type: Sequelize.ENUM(...Object.values(GenderEnum)),
         allowNull: true,
       },
       age: {
@@ -79,7 +79,7 @@ module.exports = {
         allowNull: true,
       },
       onboarding_status: {
-        type: DataTypes.ENUM(...Object.values(OnboardingStatusEnum)),
+        type: Sequelize.ENUM(...Object.values(OnboardingStatusEnum)),
         defaultValue: OnboardingStatusEnum.NOT_STARTED,
       },
       is_active: {

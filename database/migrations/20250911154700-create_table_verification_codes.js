@@ -23,7 +23,7 @@ module.exports = {
         onDelete: 'CASCADE',
       },
       type: {
-        type: DataTypes.ENUM(...Object.values(verificationTypeEnum)),
+        type: Sequelize.ENUM(...Object.values(verificationTypeEnum)),
         allowNull: false,
       },
       code: {

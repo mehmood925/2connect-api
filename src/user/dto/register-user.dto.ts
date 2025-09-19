@@ -1,12 +1,4 @@
-import {
-  IsEmail,
-  IsString,
-  MinLength,
-  IsBoolean,
-  IsOptional,
-  IsNotEmpty,
-  Matches,
-} from 'class-validator';
+import { IsEmail, IsString, MinLength, IsBoolean, IsNotEmpty, Matches } from 'class-validator';
 import { ApiProperty } from '@nestjs/swagger';
 
 export class RegisterUserDto {

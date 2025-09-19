@@ -148,13 +148,14 @@ export class Match extends Model {
   declare ai_conversations: AiConversation[];
 
   @CreatedAt
-  @Column({ 
-    type: DataType.DATE 
+  @Column({
+    type: DataType.DATE,
   })
   declare created_at: Date;
 
   @UpdatedAt
-  @Column({ 
-    type: DataType.DATE })
+  @Column({
+    type: DataType.DATE,
+  })
   declare updated_at: Date;
 }
