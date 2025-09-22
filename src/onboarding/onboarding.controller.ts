@@ -1,30 +1,30 @@
 import { Controller, Get, Post, Body, Patch, Param, Delete } from '@nestjs/common';
-import { OnBoardingQuestionsService } from './onboarding.service';
+import { OnBoardingService } from './onboarding.service';
 import { CreateOnBoardingDto } from './dto/create-onboarding.dto';
 import { UpdateOnBoardingDto } from './dto/update-onboarding.dto';
 import { ApiTags, ApiExcludeEndpoint } from '@nestjs/swagger';
 
-@ApiTags('Onboarding Questions')
-@Controller('on-boarding-questions')
-export class OnBoardingQuestionsController {
-  constructor(private readonly onBoardingQuestionsService: OnBoardingQuestionsService) {}
+@ApiTags('Onboarding')
+@Controller('onboarding')
+export class OnBoardingController {
+  constructor(private readonly onBoardingService: OnBoardingService) {}
 
   @Post()
   @ApiExcludeEndpoint()
   create(@Body() createOnBoardingQuestionDto: CreateOnBoardingDto) {
-    return this.onBoardingQuestionsService.create(createOnBoardingQuestionDto);
+    return this.onBoardingService.create(createOnBoardingQuestionDto);
   }
 
   @Get()
   @ApiExcludeEndpoint()
   findAll() {
-    return this.onBoardingQuestionsService.findAll();
+    return this.onBoardingService.findAll();
   }
 
   @Get(':id')
   @ApiExcludeEndpoint()
   findOne(@Param('id') id: string) {
-    return this.onBoardingQuestionsService.findOne(+id);
+    return this.onBoardingService.findOne(+id);
   }
 
   @Patch(':id')
@@ -33,12 +33,12 @@ export class OnBoardingQuestionsController {
     @Param('id') id: string,
     @Body() updateOnBoardingQuestionDto: UpdateOnBoardingDto,
   ) {
-    return this.onBoardingQuestionsService.update(+id, updateOnBoardingQuestionDto);
+    return this.onBoardingService.update(+id, updateOnBoardingQuestionDto);
   }
 
   @Delete(':id')
   @ApiExcludeEndpoint()
   remove(@Param('id') id: string) {
-    return this.onBoardingQuestionsService.remove(+id);
+    return this.onBoardingService.remove(+id);
   }
 }

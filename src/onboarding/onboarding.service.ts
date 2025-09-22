@@ -3,7 +3,7 @@ import { CreateOnBoardingDto } from './dto/create-onboarding.dto';
 import { UpdateOnBoardingDto } from './dto/update-onboarding.dto';
 
 @Injectable()
-export class OnBoardingQuestionsService {
+export class OnBoardingService {
   create(createOnBoardingQuestionDto: CreateOnBoardingDto) {
     return 'This action adds a new onBoardingQuestion';
   }
