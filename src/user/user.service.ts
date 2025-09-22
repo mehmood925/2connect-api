@@ -3,6 +3,7 @@ import {
   ConflictException,
   InternalServerErrorException,
   NotFoundException,
+  BadRequestException,
   HttpException,
   Logger,
 } from '@nestjs/common';
@@ -27,6 +28,18 @@ export class UserService {
     return 'This action adds a new user';
   }
 
+  /** Throws 400 if password is weak. 
+   *  Rules: 8–26 chars, at least one letter, one number, one special char, no spaces.
+   */
+  private assertPasswordStrength(password: string): void {
+    const strong = /^(?=.*[A-Za-z])(?=.*\d)(?=.*[^A-Za-z0-9])\S{8,26}$/.test(password);
+    if (!strong) {
+      throw new BadRequestException(
+        'Password must be 8–26 characters long, include at least one letter, one number, and one special character, and contain no spaces.'
+      )
+    }
+  }
+
   async register(registerUserDto: RegisterUserDto): Promise<User> {
     try {
       const existingUser = await this.userModel.findOne({
@@ -37,6 +50,9 @@ export class UserService {
         throw new ConflictException('User with this email already exists');
       }
 
+      // validate password before hashing
+      this.assertPasswordStrength(registerUserDto.password);
+      
       const saltRounds = parseInt(this.configService.get('BCRYPT_SALT_ROUNDS', '12'));
       const hashedPassword = await bcrypt.hash(registerUserDto.password, saltRounds);
       const userRole = await this.roleModel.findOne({
@@ -193,6 +209,9 @@ export class UserService {
 
   async updatePassword(userId: string, newPassword: string): Promise<void> {
     try {
+      // validate password before hashing
+      this.assertPasswordStrength(newPassword);
+      
       const saltRounds = parseInt(this.configService.get('BCRYPT_SALT_ROUNDS', '12'));
       const hashed = await bcrypt.hash(newPassword, saltRounds);
       const user: any = await this.userModel.update(
@@ -202,6 +221,9 @@ export class UserService {
       return user;
     } catch (error) {
       this.logger.error(`Failed to update password for user ID: ${userId}`, error.stack);
+      if (error instanceof HttpException) {
+        throw error;
+      }
       throw new InternalServerErrorException('Failed to update password');
     }
   }
