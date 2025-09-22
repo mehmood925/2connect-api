@@ -7,7 +7,7 @@ import { Role } from 'src/user/entities/role.entity';
 @Injectable()
 export class MeService {
   constructor(private readonly userService: UserService) {}
-  
+
   async getProfileData(userId: string) {
     const user: any = await this.userService.findOne({
       where: {

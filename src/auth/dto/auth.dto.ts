@@ -47,7 +47,6 @@ export class GoogleSigninDto {
   token: string;
 }
 
-
 export class ForgotPasswordDto {
   @ApiProperty({ example: 'john.doe@example.com', description: 'User email address' })
   @IsEmail()
@@ -61,14 +60,12 @@ export class ResetPasswordDto {
   password: string;
 }
 
-
 export class ResendVerificationDto {
   @ApiProperty({ example: 'john.doe@example.com' })
   @IsEmail()
   @IsNotEmpty()
   email: string;
 }
-
 
 export class UpdatePasswordDto {
   @ApiProperty({
@@ -87,7 +84,6 @@ export class UpdatePasswordDto {
   @MinLength(8)
   new_password: string;
 }
-
 
 export class VerifyEmailDto {
   @ApiProperty({ example: 'test@example.com', description: 'Email of the user' })

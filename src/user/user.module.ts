@@ -8,7 +8,7 @@ import { Match } from 'src/matches/entities/match.entity';
 import { Role } from './entities/role.entity';
 
 @Module({
-  imports: [SequelizeModule.forFeature([User, Match, Role])],//, RoleModule],
+  imports: [SequelizeModule.forFeature([User, Match, Role])], //, RoleModule],
   controllers: [UserController],
   providers: [UserService],
   exports: [UserService],

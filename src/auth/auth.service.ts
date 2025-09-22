@@ -31,10 +31,7 @@ export class AuthService {
   ): Promise<{ user: any; email_verification_code: string; expires_at: Date }> {
     const user = await this.userService.register(signupDto);
 
-    const verificationCode = await this.createCode(
-      user.id,
-      CodeTypeEnum.EMAIL_VERIFICATION,
-    );
+    const verificationCode = await this.createCode(user.id, CodeTypeEnum.EMAIL_VERIFICATION);
     // sendEmail();
 
     return {
@@ -44,10 +41,7 @@ export class AuthService {
     };
   }
 
-  async verifyEmail(
-    email: string,
-    code: string,
-  ) {
+  async verifyEmail(email: string, code: string) {
     const user = await this.userService.findOne({
       where: {
         email,
@@ -133,10 +127,7 @@ export class AuthService {
 
     await this.invalidateOldCodes(user.id, CodeTypeEnum.EMAIL_VERIFICATION);
 
-    const verificationCode = await this.createCode(
-      user.id,
-      CodeTypeEnum.EMAIL_VERIFICATION,
-    );
+    const verificationCode = await this.createCode(user.id, CodeTypeEnum.EMAIL_VERIFICATION);
 
     return {
       email_verification_code: verificationCode.code,
@@ -180,12 +171,9 @@ export class AuthService {
     );
 
     if (user.is_email_verified === false) {
-      const verificationCode = await this.createCode(
-        user.id,
-        CodeTypeEnum.EMAIL_VERIFICATION,
-      );
+      const verificationCode = await this.createCode(user.id, CodeTypeEnum.EMAIL_VERIFICATION);
       // sendEmail();
-   
+
       return {
         user: {
           id: user.id,
@@ -332,10 +320,7 @@ export class AuthService {
 
     await this.invalidateOldCodes(user.id, CodeTypeEnum.PASSWORD_RESET);
 
-    const verificationCode = await this.createCode(
-      user.id,
-      CodeTypeEnum.PASSWORD_RESET,
-    );
+    const verificationCode = await this.createCode(user.id, CodeTypeEnum.PASSWORD_RESET);
 
     return { password_reset_code: verificationCode.code, expires_at: verificationCode.expires_at };
   }
@@ -359,11 +344,7 @@ export class AuthService {
       throw new BadRequestException('Invalid or expired code');
     }
 
-    const verificationCode = await this.validateCode(
-      user.id,
-      code,
-      CodeTypeEnum.PASSWORD_RESET,
-    );
+    const verificationCode = await this.validateCode(user.id, code, CodeTypeEnum.PASSWORD_RESET);
 
     await this.consumeCode(verificationCode);
 
@@ -423,7 +404,7 @@ export class AuthService {
     });
   }
 
-   async createCode(userId: string, type: CodeTypeEnum): Promise<VerificationCode> {
+  async createCode(userId: string, type: CodeTypeEnum): Promise<VerificationCode> {
     const code = Math.floor(1000 + Math.random() * 9000).toString();
     const expiresAt = new Date(Date.now() + 60 * 1000); // 1 min expiry
 
@@ -458,7 +439,7 @@ export class AuthService {
       raw: true,
       nest: true,
     });
-    
+
     if (!verificationCode) {
       throw new BadRequestException('Invalid or expired code');
     }

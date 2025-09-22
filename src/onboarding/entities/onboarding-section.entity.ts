@@ -8,6 +8,7 @@ import {
   HasMany,
 } from 'sequelize-typescript';
 import { OnboardingQuestion } from 'src/onboarding/entities/onboarding-question.entity';
+import { UserOnboardingAnswer } from 'src/onboarding/entities/user-onboarding-answer.entity';
 
 @Table({
   tableName: 'onboarding_sections',
@@ -57,6 +58,12 @@ export class OnboardingSection extends Model {
     as: 'questions',
   })
   declare questions: OnboardingQuestion[];
+
+  @HasMany(() => UserOnboardingAnswer, {
+    foreignKey: 'section_id',
+    as: 'user_answers',
+  })
+  declare user_answers: UserOnboardingAnswer[];
 
   @CreatedAt
   @Column({

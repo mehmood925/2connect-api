@@ -4,16 +4,16 @@ import { AuthGuard } from '@nestjs/passport';
 import type { Response } from 'express';
 import { AuthService } from './auth.service';
 import { RESPONSES } from '../common/responses';
-import { 
-  SigninDto, 
-  SignupDto, 
-  GoogleSigninDto, 
-  ForgotPasswordDto, 
-  ResetPasswordDto, 
-  UpdatePasswordDto, 
-  VerifyEmailDto, 
-  ResendVerificationDto, 
-  VerifyResetPasswordCodeDto 
+import {
+  SigninDto,
+  SignupDto,
+  GoogleSigninDto,
+  ForgotPasswordDto,
+  ResetPasswordDto,
+  UpdatePasswordDto,
+  VerifyEmailDto,
+  ResendVerificationDto,
+  VerifyResetPasswordCodeDto,
 } from './dto/auth.dto';
 
 @ApiTags('Authentication')
@@ -34,9 +34,7 @@ export class AuthController {
     example: RESPONSES.signupAccountALreadyExistsResponse,
   })
   async register(@Body() signupDto: SignupDto, @Res({ passthrough: true }) res: Response) {
-    const response = await this.authService.register(
-      signupDto,
-    );
+    const response = await this.authService.register(signupDto);
     const { user, email_verification_code, expires_at } = response;
     return {
       user: {
@@ -65,8 +63,7 @@ export class AuthController {
     description: RESPONSES.verifyEmailCodeExpiredResponse.message,
     example: RESPONSES.verifyEmailCodeExpiredResponse,
   })
-  async verifyEmail(
-    @Body() dto: VerifyEmailDto, @Res({ passthrough: true }) res: Response) {
+  async verifyEmail(@Body() dto: VerifyEmailDto, @Res({ passthrough: true }) res: Response) {
     const response = this.authService.verifyEmail(dto.email, dto.code);
     return response;
   }
@@ -84,7 +81,10 @@ export class AuthController {
     description: RESPONSES.resendVerificationCodeEmailAlreadyVerified.message,
     example: RESPONSES.resendVerificationCodeEmailAlreadyVerified,
   })
-  async resendVerification(@Body() body: ResendVerificationDto, @Res({ passthrough: true }) res: Response) {
+  async resendVerification(
+    @Body() body: ResendVerificationDto,
+    @Res({ passthrough: true }) res: Response,
+  ) {
     const response = this.authService.resendVerificationCode(body.email);
     return response;
   }
@@ -122,10 +122,13 @@ export class AuthController {
     description: RESPONSES.googleSigninSuccess.message,
     example: RESPONSES.googleSigninSuccess,
   })
-  async googleSignin(@Body() googleSigninDto: GoogleSigninDto, @Res({ passthrough: true }) res: Response) {
+  async googleSignin(
+    @Body() googleSigninDto: GoogleSigninDto,
+    @Res({ passthrough: true }) res: Response,
+  ) {
     const response = await this.authService.googleSignIn(googleSigninDto);
     const { user, access_token } = response;
-    
+
     res.cookie('access_token', access_token, {
       httpOnly: true,
       secure: process.env.NODE_ENV === 'production',
@@ -156,7 +159,7 @@ export class AuthController {
     description: RESPONSES.forgotPassworduccess.message,
     example: RESPONSES.forgotPassworduccess,
   })
-  async forgotPassword(@Body() dto: ForgotPasswordDto, @Res({ passthrough: true }) res: Response,) {
+  async forgotPassword(@Body() dto: ForgotPasswordDto, @Res({ passthrough: true }) res: Response) {
     const response = this.authService.forgotPassword(dto.email);
     return response;
   }
@@ -174,7 +177,10 @@ export class AuthController {
     description: RESPONSES.verifyResetPasswordCodeFailure.message,
     example: RESPONSES.verifyResetPasswordCodeFailure,
   })
-  async verifyResetPasswordCode(@Body() dto: VerifyResetPasswordCodeDto, @Res({ passthrough: true }) res: Response,) {
+  async verifyResetPasswordCode(
+    @Body() dto: VerifyResetPasswordCodeDto,
+    @Res({ passthrough: true }) res: Response,
+  ) {
     const response = this.authService.verifyResetPasswordCode(dto.email, dto.code);
     return response;
   }
@@ -183,13 +189,17 @@ export class AuthController {
   @HttpCode(200)
   @UseGuards(AuthGuard('temp-jwt'))
   @ApiBearerAuth()
-    @ApiBody({ type: ResetPasswordDto })
+  @ApiBody({ type: ResetPasswordDto })
   @ApiResponse({
     status: RESPONSES.resetPasswordSuccess.code,
     description: RESPONSES.resetPasswordSuccess.message,
     example: RESPONSES.resetPasswordSuccess,
   })
-  async resetPassword(@Request() req, @Body() dto: ResetPasswordDto, @Res({ passthrough: true }) res: Response,) {
+  async resetPassword(
+    @Request() req,
+    @Body() dto: ResetPasswordDto,
+    @Res({ passthrough: true }) res: Response,
+  ) {
     const userId = req.user.id;
     const response = this.authService.resetPassword(userId, dto.password);
     return response;
@@ -210,9 +220,17 @@ export class AuthController {
     description: RESPONSES.updatePasswordIncorrectCreds.message,
     example: RESPONSES.updatePasswordIncorrectCreds,
   })
-  async updatePassword(@Request() req, @Body() dto: UpdatePasswordDto, @Res({ passthrough: true }) res: Response,) {
+  async updatePassword(
+    @Request() req,
+    @Body() dto: UpdatePasswordDto,
+    @Res({ passthrough: true }) res: Response,
+  ) {
     const userId = req.user.id;
-    const response = this.authService.updatePassword(userId, dto.current_password, dto.new_password);
+    const response = this.authService.updatePassword(
+      userId,
+      dto.current_password,
+      dto.new_password,
+    );
     return response;
   }
 
@@ -226,11 +244,11 @@ export class AuthController {
     example: RESPONSES.logoutSuccess,
   })
   async logout(@Request() req, @Res({ passthrough: true }) res: Response) {
-      res.clearCookie('access_token', {
-        httpOnly: true,
-        secure: process.env.NODE_ENV === 'production',
-        sameSite: 'strict',
-      });
-      return true;
+    res.clearCookie('access_token', {
+      httpOnly: true,
+      secure: process.env.NODE_ENV === 'production',
+      sameSite: 'strict',
+    });
+    return true;
   }
 }

@@ -9,7 +9,7 @@ import {
   UpdatedAt,
 } from 'sequelize-typescript';
 import { User } from 'src/user/entities/user.entity';
-import { OnboardingQuestion } from 'src/onboarding/entities/onboarding-question.entity';
+import { OnboardingSection } from 'src/onboarding/entities/onboarding-section.entity';
 
 @Table({
   tableName: 'user_onboarding_answers',
@@ -34,15 +34,15 @@ export class UserOnboardingAnswer extends Model {
   @BelongsTo(() => User)
   declare user: User;
 
-  @ForeignKey(() => OnboardingQuestion)
+  @ForeignKey(() => OnboardingSection)
   @Column({
     type: DataType.UUID,
     allowNull: false,
   })
-  declare question_id: string;
+  declare section_id: string;
 
-  @BelongsTo(() => OnboardingQuestion)
-  declare onboarding_question: OnboardingQuestion;
+  @BelongsTo(() => OnboardingSection)
+  declare onboarding_section: OnboardingSection;
 
   @Column({
     type: DataType.JSONB,

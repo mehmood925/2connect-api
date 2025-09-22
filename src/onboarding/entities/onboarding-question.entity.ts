@@ -107,11 +107,11 @@ export class OnboardingQuestion extends Model {
   })
   declare nested_question: Record<string, any>;
 
-  @HasMany(() => UserOnboardingAnswer, {
-    foreignKey: 'question_id',
-    as: 'user_answers',
-  })
-  declare user_answers: UserOnboardingAnswer[];
+  // @HasMany(() => UserOnboardingAnswer, {
+  //   foreignKey: 'section_id',
+  //   as: 'user_answers',
+  // })
+  // declare user_answers: UserOnboardingAnswer[];
 
   @CreatedAt
   @Column({

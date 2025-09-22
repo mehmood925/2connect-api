@@ -10,12 +10,7 @@ import {
   ClassSerializerInterceptor,
   UseGuards,
 } from '@nestjs/common';
-import {
-  ApiTags,
-  ApiParam,
-  ApiCookieAuth,
-  ApiExcludeEndpoint,
-} from '@nestjs/swagger';
+import { ApiTags, ApiParam, ApiCookieAuth, ApiExcludeEndpoint } from '@nestjs/swagger';
 import { UserService } from './user.service';
 import { RegisterUserDto } from './dto/register-user.dto';
 import { Roles } from 'src/common/decorators/roles.decorator';
@@ -36,5 +31,4 @@ export class UserController {
   async create(@Body() createUserDto: RegisterUserDto) {
     return this.userService.create(createUserDto);
   }
-
 }
