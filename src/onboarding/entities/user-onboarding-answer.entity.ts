@@ -50,6 +50,12 @@ export class UserOnboardingAnswer extends Model {
   })
   declare answer: Record<string, any>;
 
+  @Column({
+    type: DataType.STRING(255),
+    allowNull: true,
+  })
+  declare objective: string;
+
   @CreatedAt
   @Column({
     type: DataType.DATE,

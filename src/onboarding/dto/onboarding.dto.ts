@@ -34,7 +34,7 @@ export class AnswerItemDto {
   })
   @IsDefined()
   @Validate(StringNumberOrObject)
-  answer!: string | number | Record<string, any>;
+  answer!: Record<string, any>;
 }
 
 export class SubmitOnboardingSectionDto {

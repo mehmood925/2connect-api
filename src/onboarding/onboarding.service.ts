@@ -132,13 +132,24 @@ export class OnBoardingService {
     if (!Array.isArray(dto.answers) || dto.answers.length === 0) {
       throw new BadRequestException('answers must be a non-empty array');
     }
-
+    let primaryGoal: any = null;
     /* Validate questions */
     for (const item of dto.answers) {
       if (!item?.question_id) throw new BadRequestException('Each answer must have question_id');
 
       if (!allowedIds.has(item.question_id)) {
         throw new BadRequestException(`question_id ${item.question_id} does not belong to section`);
+      }
+
+      /* check if question code is some specific to objective. if yes, add the objective in answer. */
+      const question: any = await this.onboardingQuestionModel.findOne({
+        where: {id: item.question_id},
+        attributes: ['code'],
+        raw: true,
+        nest: true,
+      })
+      if (question.code === 'primary_goal') {
+        primaryGoal = item.answer.value;
       }
     }
 
@@ -154,11 +165,17 @@ export class OnBoardingService {
       await this.userModel.update({ onboarding_status: 'in_progress' }, { where: { id: userId } });
     }
 
-    await this.userOnboardingAnswerModel.create({
+    let answerObject = {
       user_id: userId,
       section_id: dto.section_id,
       answer: dto.answers,
-    });
+      objective: null
+    }
+    if (primaryGoal) {
+      answerObject.objective = primaryGoal;
+    }
+    
+    await this.userOnboardingAnswerModel.create(answerObject);
 
     const progressData: any = await this.getOnboardingProgress(userId);
     if (progressData.progress === 100) {
@@ -206,7 +223,8 @@ export class OnBoardingService {
     if (!Array.isArray(dto.answers) || dto.answers.length === 0) {
       throw new BadRequestException('answers must be a non-empty array');
     }
-
+    let primaryGoal: any = null;
+    
     /* Validate questions */
     for (const item of dto.answers) {
       if (!item?.question_id) throw new BadRequestException('Each answer must have question_id');
@@ -214,9 +232,27 @@ export class OnBoardingService {
       if (!allowedIds.has(item.question_id)) {
         throw new BadRequestException(`question_id ${item.question_id} does not belong to section`);
       }
+
+      /* check if question code is some specific to objective. if yes, add the objective in answer. */
+      const question: any = await this.onboardingQuestionModel.findOne({
+        where: {id: item.question_id},
+        attributes: ['code'],
+        raw: true,
+        nest: true,
+      })
+      if (question.code === 'primary_goal') {
+        primaryGoal = item.answer.value;
+      }
+    }
+
+    let answerObject: any = {
+      answer: dto.answers,
+    }
+    if (primaryGoal) {
+      answerObject.objective = primaryGoal;
     }
     await this.userOnboardingAnswerModel.update(
-      { answer: dto.answers },
+      {...answerObject},
       { where: { id: existingSection.id } },
     );
     return true;

@@ -35,6 +35,10 @@ module.exports = {
         type: DataTypes.JSONB,
         allowNull: false,
       },
+      objective: {
+        type: DataTypes.STRING(255),
+        allowNull: true,
+      },
       created_at: {
         type: DataTypes.DATE,
         allowNull: false,
