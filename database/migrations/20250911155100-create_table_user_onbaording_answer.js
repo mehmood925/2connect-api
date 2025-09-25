@@ -21,11 +21,11 @@ module.exports = {
         onUpdate: 'CASCADE',
         onDelete: 'CASCADE',
       },
-      question_id: {
+      section_id: {
         type: DataTypes.UUID,
         allowNull: false,
         references: {
-          model: 'onboarding_questions',
+          model: 'onboarding_sections',
           key: 'id',
         },
         onUpdate: 'CASCADE',
@@ -34,6 +34,10 @@ module.exports = {
       answer: {
         type: DataTypes.JSONB,
         allowNull: false,
+      },
+      objective: {
+        type: DataTypes.STRING(255),
+        allowNull: true,
       },
       created_at: {
         type: DataTypes.DATE,

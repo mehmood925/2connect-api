@@ -2,17 +2,18 @@ import { Module } from '@nestjs/common';
 import { ConfigModule } from '@nestjs/config';
 import { ThrottlerModule } from './config/throttle.module';
 import { TerminusModule } from '@nestjs/terminus';
-import { HealthModule } from './core/health/health.module';
 import { LoggerModule } from './common/logger/logger.module';
 import databaseConfig from './config/database.config';
-import { UserModule } from './user/user.module';
-import { AuthModule } from './auth/auth.module';
+import { UserModule } from './modules/user/user.module';
+import { AuthModule } from './modules/auth/auth.module';
 import { DatabaseModule } from './config/database.module';
-import { MatchesModule } from './matches/matches.module';
-import { AiConversationsModule } from './ai-conversations/ai-conversations.module';
-import { OnBoardingQuestionsModule } from './onboarding/onboarding.module';
-import { DashboardModule } from './dashboard/dashboard.module';
-import { MeModule } from './me/me.module';
+import { MatchesModule } from './modules/matches/matches.module';
+import { AiConversationsModule } from './modules/ai-conversations/ai-conversations.module';
+import { OnBoardingModule } from './modules/onboarding/onboarding.module';
+import { DashboardModule } from './modules/dashboard/dashboard.module';
+import { MeModule } from './modules/me/me.module';
+import { FirebaseModule } from './modules/firebase/firebase.module';
+import { NotificationsModule } from './modules/notifications/notifications.module';
 
 @Module({
   imports: [
@@ -25,14 +26,15 @@ import { MeModule } from './me/me.module';
     ThrottlerModule,
     TerminusModule,
     LoggerModule,
-    HealthModule,
     UserModule,
     AuthModule,
     MatchesModule,
     AiConversationsModule,
-    OnBoardingQuestionsModule,
+    OnBoardingModule,
     DashboardModule,
     MeModule,
+    FirebaseModule,
+    NotificationsModule,
   ],
 })
 export class AppModule {}

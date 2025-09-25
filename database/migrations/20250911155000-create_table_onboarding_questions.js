@@ -46,7 +46,7 @@ module.exports = {
         allowNull: true,
       },
       suggestion_chips: {
-        type: DataTypes.JSONB,
+        type: DataTypes.TEXT,
         allowNull: true,
       },
       is_required: {
