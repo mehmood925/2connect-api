@@ -7,7 +7,9 @@ import { OnboardingSection } from './entities/onboarding-section.entity';
 import { UserOnboardingAnswer } from './entities/user-onboarding-answer.entity';
 import { User } from '../user/entities/user.entity';
 import { Role } from '../user/entities/role.entity';
+import { UserFcmToken } from '../user/entities/user-fcm-token.entity';
 import { S3Service } from '../utils/s3.service';
+import { UserService } from '../user/user.service';
 
 @Module({
   imports: [
@@ -17,9 +19,10 @@ import { S3Service } from '../utils/s3.service';
       UserOnboardingAnswer,
       Role,
       User,
+      UserFcmToken,
     ]),
   ],
   controllers: [OnBoardingController],
-  providers: [OnBoardingService, S3Service],
+  providers: [OnBoardingService, S3Service, UserService],
 })
-export class OnBoardingQuestionsModule {}
+export class OnBoardingModule {}

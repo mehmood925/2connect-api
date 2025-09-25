@@ -207,33 +207,82 @@ export class OnBoardingController {
     return response;
   }
 
-  @Post()
-  @ApiExcludeEndpoint()
-  create(@Body() createOnBoardingQuestionDto: CreateOnBoardingDto) {
-    return this.onBoardingService.create(createOnBoardingQuestionDto);
+  @Post('request-ai-summary')
+  @HttpCode(200)
+  @UseGuards(AuthGuard('jwt'))
+  @ApiBearerAuth()
+  @ApiResponse({
+    status: RESPONSES.requestAiSummarySucccess.code,
+    description: RESPONSES.requestAiSummarySucccess.message,
+    example: RESPONSES.requestAiSummarySucccess,
+  })
+  async requestAiSummary(@Request() req, @Res({ passthrough: true }) res: Response) {
+    const userId = req.user.id;
+    const response = this.onBoardingService.requestAiSummary(userId);
+    return response;
   }
 
-  @Get()
-  @ApiExcludeEndpoint()
-  findAll() {
-    return this.onBoardingService.findAll();
+  @Post('approve-ai-summary/:id')
+  @HttpCode(200)
+  @UseGuards(AuthGuard('jwt'))
+  @ApiBearerAuth()
+  @ApiResponse({
+    status: RESPONSES.approveAiSummarySucccess.code,
+    description: RESPONSES.approveAiSummarySucccess.message,
+    example: RESPONSES.approveAiSummarySucccess,
+  })
+  async approveAiSummary(@Request() req, @Res({ passthrough: true }) res: Response) {
+    const userId = req.user.id;
+    const summaryId = req.params.id;
+    const response = this.onBoardingService.approveAiSummary(userId, summaryId);
+    return response;
   }
 
-  @Get(':id')
-  @ApiExcludeEndpoint()
-  findOne(@Param('id') id: string) {
-    return this.onBoardingService.findOne(+id);
+  @Post('summary-ready')
+  @HttpCode(200)
+  // @UseGuards(AuthGuard('jwt'))
+  // @ApiBearerAuth()
+  // @ApiResponse({
+  //   status: RESPONSES.onboardingAnswers.code,
+  //   description: RESPONSES.onboardingAnswers.message,
+  //   example: RESPONSES.onboardingAnswers,
+  // })
+  async summaryReadyWebhook(
+    @Request() req,
+    @Body() body: any,
+    @Res({ passthrough: true }) res: Response,
+  ) {
+   // const userId = req.user.id;
+    const response = this.onBoardingService.summaryReadyWebhook(body);
+    return response;
   }
+  // @Post()
+  // @ApiExcludeEndpoint()
+  // create(@Body() createOnBoardingQuestionDto: CreateOnBoardingDto) {
+  //   return this.onBoardingService.create(createOnBoardingQuestionDto);
+  // }
 
-  @Patch(':id')
-  @ApiExcludeEndpoint()
-  update(@Param('id') id: string, @Body() updateOnBoardingQuestionDto: UpdateOnBoardingDto) {
-    return this.onBoardingService.update(+id, updateOnBoardingQuestionDto);
-  }
+  // @Get()
+  // @ApiExcludeEndpoint()
+  // findAll() {
+  //   return this.onBoardingService.findAll();
+  // }
 
-  @Delete(':id')
-  @ApiExcludeEndpoint()
-  remove(@Param('id') id: string) {
-    return this.onBoardingService.remove(+id);
-  }
+  // @Get(':id')
+  // @ApiExcludeEndpoint()
+  // findOne(@Param('id') id: string) {
+  //   return this.onBoardingService.findOne(+id);
+  // }
+
+  // @Patch(':id')
+  // @ApiExcludeEndpoint()
+  // update(@Param('id') id: string, @Body() updateOnBoardingQuestionDto: UpdateOnBoardingDto) {
+  //   return this.onBoardingService.update(+id, updateOnBoardingQuestionDto);
+  // }
+
+  // @Delete(':id')
+  // @ApiExcludeEndpoint()
+  // remove(@Param('id') id: string) {
+  //   return this.onBoardingService.remove(+id);
+  // }
 }

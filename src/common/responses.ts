@@ -680,4 +680,19 @@ export const RESPONSES = {
       },
     ],
   },
+  saveFcmTokenSucccess: {
+    code: 200,
+    message: 'success',
+    result: true,
+  },
+  requestAiSummarySucccess: {
+    code: 200,
+    message: 'success',
+    result: true,
+  },
+  approveAiSummarySucccess: {
+    code: 200,
+    message: 'success',
+    result: true,
+  },
 } as const;

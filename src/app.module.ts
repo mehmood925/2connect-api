@@ -10,9 +10,11 @@ import { AuthModule } from './auth/auth.module';
 import { DatabaseModule } from './config/database.module';
 import { MatchesModule } from './matches/matches.module';
 import { AiConversationsModule } from './ai-conversations/ai-conversations.module';
-import { OnBoardingQuestionsModule } from './onboarding/onboarding.module';
+import { OnBoardingModule } from './onboarding/onboarding.module';
 import { DashboardModule } from './dashboard/dashboard.module';
 import { MeModule } from './me/me.module';
+import { FirebaseModule } from './firebase/firebase.module';
+import { NotificationsModule } from './notifications/notifications.module';
 
 @Module({
   imports: [
@@ -30,9 +32,11 @@ import { MeModule } from './me/me.module';
     AuthModule,
     MatchesModule,
     AiConversationsModule,
-    OnBoardingQuestionsModule,
+    OnBoardingModule,
     DashboardModule,
     MeModule,
+    FirebaseModule,
+    NotificationsModule,
   ],
 })
 export class AppModule {}

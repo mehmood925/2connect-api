@@ -12,11 +12,12 @@ import {
   HttpCode,
 } from '@nestjs/common';
 import { AuthGuard } from '@nestjs/passport';
-import { ApiTags, ApiResponse, ApiExcludeEndpoint, ApiBearerAuth } from '@nestjs/swagger';
+import { ApiTags, ApiBody, ApiResponse, ApiExcludeEndpoint, ApiBearerAuth } from '@nestjs/swagger';
 import { MeService } from './me.service';
 import { CreateMeDto } from './dto/create-me.dto';
 import { UpdateMeDto } from './dto/update-me.dto';
 import { RESPONSES } from '../common/responses';
+import { saveFcmTokenDto } from './dto/me.dto.ts';
 
 @ApiTags('Me')
 @Controller('me')
@@ -41,6 +42,26 @@ export class MeController {
   async getProfileData(@Request() req, @Res({ passthrough: true }) res: Response) {
     const userId = req.user.id;
     const response = this.meService.getProfileData(userId);
+    return response;
+  }
+
+  @Post('save-fcm-token')
+  @HttpCode(200)
+  @UseGuards(AuthGuard('jwt'))
+  @ApiBearerAuth()
+  @ApiBody({ type: saveFcmTokenDto })
+  @ApiResponse({
+    status: RESPONSES.saveFcmTokenSucccess.code,
+    description: RESPONSES.saveFcmTokenSucccess.message,
+    example: RESPONSES.saveFcmTokenSucccess,
+  })
+  async saveFcmToken(
+    @Request() req,
+    @Body() dto: saveFcmTokenDto,
+    @Res({ passthrough: true }) res: Response,
+  ) {
+    const userId = req.user.id;
+    const response = this.meService.saveFcmToken(userId, dto.token);
     return response;
   }
 

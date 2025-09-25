@@ -1,6 +1,12 @@
-import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
-import { CreateOnBoardingDto } from './dto/create-onboarding.dto';
-import { UpdateOnBoardingDto } from './dto/update-onboarding.dto';
+import {
+  BadRequestException,
+  Injectable,
+  NotFoundException,
+  InternalServerErrorException,
+} from '@nestjs/common';
+import axios from 'axios';
+//import { CreateOnBoardingDto } from './dto/create-onboarding.dto';
+//import { UpdateOnBoardingDto } from './dto/update-onboarding.dto';
 import { OnboardingSection } from './entities/onboarding-section.entity';
 import { OnboardingQuestion } from './entities/onboarding-question.entity';
 import { UserOnboardingAnswer } from './entities/user-onboarding-answer.entity';
@@ -10,7 +16,9 @@ import { InjectModel } from '@nestjs/sequelize';
 import { ConfigService } from '@nestjs/config';
 import { SubmitOnboardingSectionDto } from './dto/onboarding.dto';
 import { S3Service } from '../utils/s3.service';
+import { UserService } from '../user/user.service';
 import { Op } from 'sequelize';
+import * as admin from 'firebase-admin';
 
 @Injectable()
 export class OnBoardingService {
@@ -25,28 +33,30 @@ export class OnBoardingService {
     private readonly userModel: typeof User,
     @InjectModel(Role)
     private readonly roleModel: typeof Role,
+    private userService: UserService,
     private configService: ConfigService,
     private readonly s3: S3Service,
   ) {}
-  create(createOnBoardingQuestionDto: CreateOnBoardingDto) {
-    return 'This action adds a new onBoardingQuestion';
-  }
 
-  findAll() {
-    return `This action returns all onBoardingQuestions`;
-  }
+  // create(createOnBoardingQuestionDto: CreateOnBoardingDto) {
+  //   return 'This action adds a new onBoardingQuestion';
+  // }
 
-  findOne(id: number) {
-    return `This action returns a #${id} onBoardingQuestion`;
-  }
+  // findAll() {
+  //   return `This action returns all onBoardingQuestions`;
+  // }
 
-  update(id: number, updateOnBoardingQuestionDto: UpdateOnBoardingDto) {
-    return `This action updates a #${id} onBoardingQuestion`;
-  }
+  // findOne(id: number) {
+  //   return `This action returns a #${id} onBoardingQuestion`;
+  // }
 
-  remove(id: number) {
-    return `This action removes a #${id} onBoardingQuestion`;
-  }
+  // update(id: number, updateOnBoardingQuestionDto: UpdateOnBoardingDto) {
+  //   return `This action updates a #${id} onBoardingQuestion`;
+  // }
+
+  // remove(id: number) {
+  //   return `This action removes a #${id} onBoardingQuestion`;
+  // }
 
   async getOnboardingSectionsData() {
     const sections: any = await this.onboardingSectionModel.findAll({
@@ -143,11 +153,11 @@ export class OnBoardingService {
 
       /* check if question code is some specific to objective. if yes, add the objective in answer. */
       const question: any = await this.onboardingQuestionModel.findOne({
-        where: {id: item.question_id},
+        where: { id: item.question_id },
         attributes: ['code'],
         raw: true,
         nest: true,
-      })
+      });
       if (question.code === 'primary_goal') {
         primaryGoal = item.answer.value;
       }
@@ -169,12 +179,12 @@ export class OnBoardingService {
       user_id: userId,
       section_id: dto.section_id,
       answer: dto.answers,
-      objective: null
-    }
+      objective: null,
+    };
     if (primaryGoal) {
       answerObject.objective = primaryGoal;
     }
-    
+
     await this.userOnboardingAnswerModel.create(answerObject);
 
     const progressData: any = await this.getOnboardingProgress(userId);
@@ -224,7 +234,7 @@ export class OnBoardingService {
       throw new BadRequestException('answers must be a non-empty array');
     }
     let primaryGoal: any = null;
-    
+
     /* Validate questions */
     for (const item of dto.answers) {
       if (!item?.question_id) throw new BadRequestException('Each answer must have question_id');
@@ -235,11 +245,11 @@ export class OnBoardingService {
 
       /* check if question code is some specific to objective. if yes, add the objective in answer. */
       const question: any = await this.onboardingQuestionModel.findOne({
-        where: {id: item.question_id},
+        where: { id: item.question_id },
         attributes: ['code'],
         raw: true,
         nest: true,
-      })
+      });
       if (question.code === 'primary_goal') {
         primaryGoal = item.answer.value;
       }
@@ -247,12 +257,12 @@ export class OnBoardingService {
 
     let answerObject: any = {
       answer: dto.answers,
-    }
+    };
     if (primaryGoal) {
       answerObject.objective = primaryGoal;
     }
     await this.userOnboardingAnswerModel.update(
-      {...answerObject},
+      { ...answerObject },
       { where: { id: existingSection.id } },
     );
     return true;
@@ -338,5 +348,141 @@ export class OnBoardingService {
     result.sort((a, b) => a.display_order - b.display_order);
 
     return result;
+  }
+
+  async requestAiSummary(userId: string) {
+    const answerData = await this.getOnboardingAnswersData(userId);
+    if (!answerData) throw new BadRequestException('Answer data not found');
+
+    const aiServiceRequestSummaryUrl = process.env.AI_SERVICE_REQUEST_SUMMARY_URL;
+    if (!aiServiceRequestSummaryUrl) {
+      throw new InternalServerErrorException('AI service URL not configured');
+    }
+    let resumeLink = 'a';
+    let questions:any = [];
+    answerData.forEach((obj:any)=> {
+      obj.questions.forEach((object:any)=>{
+        if(object.answer?.resume)
+          resumeLink = object.answer?.resume;      
+        questions.push({
+          prompt: object.prompt,
+          answer: object.amnswer,
+        });
+      })
+    })
+    try {
+      // GET request with query params
+      const params = { user_id: userId, resume_link: resumeLink, questions };
+      console.log({params});
+      const aiResponse = await axios.get(aiServiceRequestSummaryUrl, {
+        params,
+        headers: {
+          'Content-Type': 'application/json',
+        },
+      });
+
+      return true;
+    } catch (error) {
+      throw new InternalServerErrorException(`Failed to fetch AI summary: ${error.message}`);
+    }
+  }
+
+  async approveAiSummary(userId: string, summaryId: string) {
+    const aiServiceApproveSummaryUrl = process.env.AI_SERVICE_APPROVE_SUMMARY_URL;
+    if (!aiServiceApproveSummaryUrl) {
+      throw new InternalServerErrorException('AI service URL not configured');
+    }
+    const aiServiceRequestPersonaUrl = process.env.AI_SERVICE_REQUEST_PERSONA_URL;
+    if (!aiServiceRequestPersonaUrl) {
+      throw new InternalServerErrorException('AI service URL not configured');
+    }
+
+    try {
+      // GET request with query params
+      const params = { userId, summaryId };
+      const aiResponse = await axios.get(aiServiceApproveSummaryUrl, {
+        params,
+        headers: {
+          'Content-Type': 'application/json',
+        },
+      });
+
+      await axios.post(
+        aiServiceRequestPersonaUrl,
+        {
+          userId, // body
+        },
+        {
+          headers: {
+            'Content-Type': 'application/json',
+          },
+        },
+      );
+
+      return true;
+    } catch (error) {
+      throw new InternalServerErrorException(`Failed to approve AI summary: ${error.message}`);
+    }
+  }
+
+  async summaryReadyWebhook(body: any) {
+    const {userId, summary} = body;
+    if (!userId || !summary) throw new BadRequestException('userId and summary are required');
+    console.log({body})
+    // 1) Get user's FCM tokens from DB (implement this in your service/repo)
+    const tokens: any = await this.userService.getFcmTokens(userId);
+    console.log({tokens})
+    if (!tokens?.length) {
+      return { delivered: 0, failed: 0, removed: 0 };
+    }
+
+    // 2) Build the message
+    // NOTE: FCM data fields must be strings → JSON.stringify the summary
+    const message: admin.messaging.MulticastMessage = {
+      tokens,
+      notification: {
+        title: 'Your AI summary is ready',
+        body: 'Tap to review and approve.',
+      },
+      data: {
+        type: 'SUMMARY_READY',
+        userId,
+        summary: JSON.stringify(summary),
+      },
+      android: { ttl: 3600 * 1000, priority: 'high' },
+      apns: { headers: { 'apns-priority': '10' } },
+    };
+
+    // 3) Send multicast
+    try {
+      const res = await admin.messaging().sendEachForMulticast(message);
+
+      // 4) Optionally remove invalid tokens to keep DB clean
+      let invalidTokens: string[] = [];
+      res.responses.forEach((r, i) => {
+        if (!r.success) {
+          const code = (r.error as any)?.code;
+          if (
+            code === 'messaging/registration-token-not-registered' ||
+            code === 'messaging/invalid-registration-token'
+          ) {
+            invalidTokens.push(tokens[i]);
+          }
+        }
+      });
+
+      if (invalidTokens.length) {
+        await this.userService.removeFcmTokens(userId, invalidTokens); // <-- replace with real removal
+      }
+
+      return {
+        delivered: res.successCount,
+        failed: res.failureCount,
+        removed: invalidTokens.length,
+      };
+    } catch (err: any) {
+      console.log({err})
+      throw new InternalServerErrorException('Failed to notify user via FCM');
+    }
   }
 }

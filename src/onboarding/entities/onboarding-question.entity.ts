@@ -72,10 +72,10 @@ export class OnboardingQuestion extends Model {
   declare options: Record<string, any>;
 
   @Column({
-    type: DataType.JSONB,
+    type: DataType.STRING,
     allowNull: true,
   })
-  declare suggestion_chips: Record<string, any>;
+  declare suggestion_chips: string;
 
   @Column({
     type: DataType.BOOLEAN,

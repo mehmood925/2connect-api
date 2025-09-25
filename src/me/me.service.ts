@@ -27,6 +27,10 @@ export class MeService {
     return user;
   }
 
+  async saveFcmToken(userId: string, token: string) {
+    return await this.userService.upsertFcmToken(userId, token);
+  }
+
   create(createMeDto: CreateMeDto) {
     return 'This action adds a new me';
   }

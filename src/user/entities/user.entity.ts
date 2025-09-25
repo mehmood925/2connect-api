@@ -21,6 +21,7 @@ import { UserActivityLog } from 'src/dashboard/entities/user-activity-log.entity
 import { UserDocument } from 'src/me/entities/user-document.entity';
 import { UserOnboardingAnswer } from 'src/onboarding/entities/user-onboarding-answer.entity';
 import { VerificationCode } from 'src/auth/entities/verification-code.entity';
+import { UserFcmToken } from 'src/user/entities/user-fcm-token.entity';
 
 @Table({
   tableName: 'users',
@@ -199,15 +200,27 @@ export class User extends Model {
   })
   declare verification_codes: VerificationCode[];
 
+  @HasMany(() => UserFcmToken, {
+    foreignKey: 'user_id',
+    as: 'userFcmTokens',
+  })
+  declare userFcmTokens: UserFcmToken[];
+
   @CreatedAt
-  @Column({ field: 'created_at', type: DataType.DATE })
+  @Column({
+    type: DataType.DATE,
+  })
   declare created_at: Date;
 
   @UpdatedAt
-  @Column({ field: 'updated_at', type: DataType.DATE })
+  @Column({
+    type: DataType.DATE,
+  })
   declare updated_at: Date;
 
   @DeletedAt
-  @Column({ field: 'deleted_at', type: DataType.DATE })
+  @Column({
+    type: DataType.DATE,
+  })
   declare deleted_at: Date;
 }

@@ -6,9 +6,10 @@ import { User } from './entities/user.entity';
 import { Match } from 'src/matches/entities/match.entity';
 //import { RoleModule } from 'src/role/role.module';
 import { Role } from './entities/role.entity';
+import { UserFcmToken } from './entities/user-fcm-token.entity';
 
 @Module({
-  imports: [SequelizeModule.forFeature([User, Match, Role])], //, RoleModule],
+  imports: [SequelizeModule.forFeature([User, Match, Role, UserFcmToken])], //, RoleModule],
   controllers: [UserController],
   providers: [UserService],
   exports: [UserService],
