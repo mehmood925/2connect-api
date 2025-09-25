@@ -746,7 +746,6 @@ module.exports = {
         input_type: q.input_type,
         options: q.options ? JSON.stringify(q.options) : null,
         suggestion_chips: q.suggestion_chips ? JSON.stringify(q.suggestion_chips) : null,
-        guide_text: q.guide_text,
         is_required: q.is_required,
         display_order: q.display_order,
         is_active: q.is_active,
