@@ -11,7 +11,7 @@ import { MatchesModule } from './modules/matches/matches.module';
 import { AiConversationsModule } from './modules/ai-conversations/ai-conversations.module';
 import { OnBoardingModule } from './modules/onboarding/onboarding.module';
 import { DashboardModule } from './modules/dashboard/dashboard.module';
-import { MeModule } from './modules/me/me.module';
+import { ProfileModule } from './modules/profile/profile.module';
 import { NotificationModule } from './modules/notifications/notification.module';
 
 @Module({
@@ -31,7 +31,7 @@ import { NotificationModule } from './modules/notifications/notification.module'
     AiConversationsModule,
     OnBoardingModule,
     DashboardModule,
-    MeModule,
+    ProfileModule,
     NotificationModule,
   ],
 })

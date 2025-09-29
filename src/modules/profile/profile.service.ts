@@ -3,7 +3,7 @@ import { UserService } from 'src/modules/user/user.service';
 import { Role } from 'src/modules/user/entities/role.entity';
 
 @Injectable()
-export class MeService {
+export class ProfileService {
   constructor(private readonly userService: UserService) {}
 
   async getProfileData(userId: string) {

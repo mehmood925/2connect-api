@@ -14,8 +14,6 @@ export class JwtStrategy extends PassportStrategy(Strategy) {
           const cookieToken = req?.cookies?.access_token;
           const authHeader = req?.headers?.authorization;
 
-          console.log('JwtStrategy → Extracting token', req.cookies, req.headers);
-
           if (authHeader && authHeader.startsWith('Bearer ')) {
             console.log('→ Token from Authorization header', authHeader.slice(7));
             return authHeader.slice(7);
