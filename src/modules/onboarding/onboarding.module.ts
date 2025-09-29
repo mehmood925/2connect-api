@@ -10,6 +10,7 @@ import { Role } from '../user/entities/role.entity';
 import { UserFcmToken } from '../user/entities/user-fcm-token.entity';
 import { S3Service } from '../../utils/s3.service';
 import { UserService } from '../user/user.service';
+import { NotificationService } from '../notifications/notification.service';
 
 @Module({
   imports: [
@@ -23,6 +24,6 @@ import { UserService } from '../user/user.service';
     ]),
   ],
   controllers: [OnBoardingController],
-  providers: [OnBoardingService, S3Service, UserService],
+  providers: [OnBoardingService, S3Service, UserService, NotificationService],
 })
 export class OnBoardingModule {}

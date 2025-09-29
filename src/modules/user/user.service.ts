@@ -13,7 +13,7 @@ import { User } from './entities/user.entity';
 import { RegisterUserDto, RegisterUserWithGoogleDto } from './dto/register-user.dto';
 import { ConfigService } from '@nestjs/config';
 import { Role } from 'src/modules/user/entities/role.entity';
-import { UserFcmToken } from 'src/modules/user/entities/user-fcm-token.entity';
+//import { UserFcmToken } from 'src/modules/user/entities/user-fcm-token.entity';
 
 @Injectable()
 export class UserService {
@@ -23,7 +23,7 @@ export class UserService {
     @InjectModel(User)
     private userModel: typeof User,
     @InjectModel(Role) private readonly roleModel: typeof Role,
-    @InjectModel(UserFcmToken) private readonly userFcmToken: typeof UserFcmToken,
+   // @InjectModel(UserFcmToken) private readonly userFcmToken: typeof UserFcmToken,
     private configService: ConfigService,
   ) {}
   create(createMessageDto: RegisterUserDto) {
@@ -239,79 +239,79 @@ export class UserService {
     }
   }
 
-  async upsertFcmToken(userId: string, token: string) {
-    const row = await this.userFcmToken.findOne({
-      where: {
-        user_id: userId,
-      },
-      rejectOnEmpty: false,
-      raw: true,
-      nest: true,
-    });
+  // async upsertFcmToken(userId: string, token: string) {
+  //   const row = await this.userFcmToken.findOne({
+  //     where: {
+  //       user_id: userId,
+  //     },
+  //     rejectOnEmpty: false,
+  //     raw: true,
+  //     nest: true,
+  //   });
 
-    if (!row) {
-      return this.userFcmToken.create({
-        user_id: userId,
-        tokens: [token],
-      });
-    }
+  //   if (!row) {
+  //     return this.userFcmToken.create({
+  //       user_id: userId,
+  //       tokens: [token],
+  //     });
+  //   }
 
-    if (!row.tokens?.includes(token)) {
-      const updated = Array.from(new Set([...(row.tokens ?? []), token]));
-      await this.userFcmToken.update(
-        {
-          tokens: updated,
-        },
-        {
-          where: {
-            id: row.id,
-          },
-        },
-      );
-    }
-    return true;
-  }
+  //   if (!row.tokens?.includes(token)) {
+  //     const updated = Array.from(new Set([...(row.tokens ?? []), token]));
+  //     await this.userFcmToken.update(
+  //       {
+  //         tokens: updated,
+  //       },
+  //       {
+  //         where: {
+  //           id: row.id,
+  //         },
+  //       },
+  //     );
+  //   }
+  //   return true;
+  // }
 
-  async getFcmTokens(userId: string) {
-    const row = await this.userFcmToken.findOne({
-      where: { user_id: userId },
-      attributes: ['tokens'],
-      rejectOnEmpty: false,
-      raw: true,
-      nest: true,
-    });
-    return row?.tokens ?? [];
-  }
+  // async getFcmTokens(userId: string) {
+  //   const row = await this.userFcmToken.findOne({
+  //     where: { user_id: userId },
+  //     attributes: ['tokens'],
+  //     rejectOnEmpty: false,
+  //     raw: true,
+  //     nest: true,
+  //   });
+  //   return row?.tokens ?? [];
+  // }
 
-  async removeFcmTokens(userId: string, tokensToRemove: string[]) {
-    if (!tokensToRemove?.length) return 0;
-    const row: any = await this.userFcmToken.findOne({
-      where: {
-        user_id: userId,
-      },
-      rejectOnEmpty: false,
-      raw: true,
-      nest: true,
-    });
-    if (!row || !row.tokens?.length) return 0;
+  // async removeFcmTokens(userId: string, tokensToRemove: string[]) {
+  //   if (!tokensToRemove?.length) return 0;
+  //   const row: any = await this.userFcmToken.findOne({
+  //     where: {
+  //       user_id: userId,
+  //     },
+  //     rejectOnEmpty: false,
+  //     raw: true,
+  //     nest: true,
+  //   });
+  //   if (!row || !row.tokens?.length) return 0;
 
-    const before = row.tokens.length;
-    const removeSet = new Set(tokensToRemove);
-    const kept = row.tokens.filter(t => !removeSet.has(t));
+  //   const before = row.tokens.length;
+  //   const removeSet = new Set(tokensToRemove);
+  //   const kept = row.tokens.filter(t => !removeSet.has(t));
 
-    if (kept.length !== before) {
-      await this.userFcmToken.update(
-        {
-          tokens: kept,
-        },
-        {
-          where: {
-            id: row.id,
-          },
-        },
-      );
-    }
+  //   if (kept.length !== before) {
+  //     await this.userFcmToken.update(
+  //       {
+  //         tokens: kept,
+  //       },
+  //       {
+  //         where: {
+  //           id: row.id,
+  //         },
+  //       },
+  //     );
+  //   }
 
-    return before - kept.length;
-  }
+  //   return before - kept.length;
+  // }
 }

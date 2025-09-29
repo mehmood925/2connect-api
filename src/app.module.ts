@@ -12,8 +12,7 @@ import { AiConversationsModule } from './modules/ai-conversations/ai-conversatio
 import { OnBoardingModule } from './modules/onboarding/onboarding.module';
 import { DashboardModule } from './modules/dashboard/dashboard.module';
 import { MeModule } from './modules/me/me.module';
-import { FirebaseModule } from './modules/firebase/firebase.module';
-import { NotificationsModule } from './modules/notifications/notifications.module';
+import { NotificationModule } from './modules/notifications/notification.module';
 
 @Module({
   imports: [
@@ -33,8 +32,7 @@ import { NotificationsModule } from './modules/notifications/notifications.modul
     OnBoardingModule,
     DashboardModule,
     MeModule,
-    FirebaseModule,
-    NotificationsModule,
+    NotificationModule,
   ],
 })
 export class AppModule {}

@@ -240,49 +240,12 @@ export class OnBoardingController {
 
   @Post('summary-ready')
   @HttpCode(200)
-  // @UseGuards(AuthGuard('jwt'))
-  // @ApiBearerAuth()
-  // @ApiResponse({
-  //   status: RESPONSES.onboardingAnswers.code,
-  //   description: RESPONSES.onboardingAnswers.message,
-  //   example: RESPONSES.onboardingAnswers,
-  // })
   async summaryReadyWebhook(
     @Request() req,
     @Body() body: any,
     @Res({ passthrough: true }) res: Response,
   ) {
-   // const userId = req.user.id;
     const response = this.onBoardingService.summaryReadyWebhook(body);
     return response;
   }
-  // @Post()
-  // @ApiExcludeEndpoint()
-  // create(@Body() createOnBoardingQuestionDto: CreateOnBoardingDto) {
-  //   return this.onBoardingService.create(createOnBoardingQuestionDto);
-  // }
-
-  // @Get()
-  // @ApiExcludeEndpoint()
-  // findAll() {
-  //   return this.onBoardingService.findAll();
-  // }
-
-  // @Get(':id')
-  // @ApiExcludeEndpoint()
-  // findOne(@Param('id') id: string) {
-  //   return this.onBoardingService.findOne(+id);
-  // }
-
-  // @Patch(':id')
-  // @ApiExcludeEndpoint()
-  // update(@Param('id') id: string, @Body() updateOnBoardingQuestionDto: UpdateOnBoardingDto) {
-  //   return this.onBoardingService.update(+id, updateOnBoardingQuestionDto);
-  // }
-
-  // @Delete(':id')
-  // @ApiExcludeEndpoint()
-  // remove(@Param('id') id: string) {
-  //   return this.onBoardingService.remove(+id);
-  // }
 }

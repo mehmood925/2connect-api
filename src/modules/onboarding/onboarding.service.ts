@@ -17,6 +17,7 @@ import { ConfigService } from '@nestjs/config';
 import { SubmitOnboardingSectionDto } from './dto/onboarding.dto';
 import { S3Service } from '../../utils/s3.service';
 import { UserService } from '../user/user.service';
+import { NotificationService } from '../notifications/notification.service';
 import { Op } from 'sequelize';
 import * as admin from 'firebase-admin';
 
@@ -34,29 +35,10 @@ export class OnBoardingService {
     @InjectModel(Role)
     private readonly roleModel: typeof Role,
     private userService: UserService,
+    private notificationService: NotificationService,
     private configService: ConfigService,
     private readonly s3: S3Service,
   ) {}
-
-  // create(createOnBoardingQuestionDto: CreateOnBoardingDto) {
-  //   return 'This action adds a new onBoardingQuestion';
-  // }
-
-  // findAll() {
-  //   return `This action returns all onBoardingQuestions`;
-  // }
-
-  // findOne(id: number) {
-  //   return `This action returns a #${id} onBoardingQuestion`;
-  // }
-
-  // update(id: number, updateOnBoardingQuestionDto: UpdateOnBoardingDto) {
-  //   return `This action updates a #${id} onBoardingQuestion`;
-  // }
-
-  // remove(id: number) {
-  //   return `This action removes a #${id} onBoardingQuestion`;
-  // }
 
   async getOnboardingSectionsData() {
     const sections: any = await this.onboardingSectionModel.findAll({
@@ -428,61 +410,23 @@ export class OnBoardingService {
   async summaryReadyWebhook(body: any) {
     const {userId, summary} = body;
     if (!userId || !summary) throw new BadRequestException('userId and summary are required');
-    console.log({body})
-    // 1) Get user's FCM tokens from DB (implement this in your service/repo)
-    const tokens: any = await this.userService.getFcmTokens(userId);
-    console.log({tokens})
+    
+    const tokens: any = await this.notificationService.getFcmTokens(userId);
     if (!tokens?.length) {
       return { delivered: 0, failed: 0, removed: 0 };
     }
-
-    // 2) Build the message
-    // NOTE: FCM data fields must be strings → JSON.stringify the summary
-    const message: admin.messaging.MulticastMessage = {
-      tokens,
-      notification: {
-        title: 'Your AI summary is ready',
-        body: 'Tap to review and approve.',
-      },
-      data: {
-        type: 'SUMMARY_READY',
-        userId,
-        summary: JSON.stringify(summary),
-      },
-      android: { ttl: 3600 * 1000, priority: 'high' },
-      apns: { headers: { 'apns-priority': '10' } },
-    };
-
-    // 3) Send multicast
-    try {
-      const res = await admin.messaging().sendEachForMulticast(message);
-
-      // 4) Optionally remove invalid tokens to keep DB clean
-      let invalidTokens: string[] = [];
-      res.responses.forEach((r, i) => {
-        if (!r.success) {
-          const code = (r.error as any)?.code;
-          if (
-            code === 'messaging/registration-token-not-registered' ||
-            code === 'messaging/invalid-registration-token'
-          ) {
-            invalidTokens.push(tokens[i]);
-          }
-        }
-      });
-
-      if (invalidTokens.length) {
-        await this.userService.removeFcmTokens(userId, invalidTokens); // <-- replace with real removal
+    let summaryStr = JSON.stringify(summary ?? {});
+      if (Buffer.byteLength(summaryStr, 'utf8') > 3500) {
+        summaryStr = summaryStr.slice(0, 3400);
       }
-
-      return {
-        delivered: res.successCount,
-        failed: res.failureCount,
-        removed: invalidTokens.length,
+    
+      const data: Record<string, string> = {
+        type: 'SUMMARY_READY',
+        userId: String(userId),
+        summary: summaryStr,
       };
-    } catch (err: any) {
-      console.log({err})
-      throw new InternalServerErrorException('Failed to notify user via FCM');
-    }
+    
+    const response = await this.notificationService.sendToUser(tokens, 'title', 'body', data);
+    return response;
   }
 }
