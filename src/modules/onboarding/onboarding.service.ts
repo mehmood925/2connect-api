@@ -336,7 +336,7 @@ export class OnBoardingService {
     const answerData = await this.getOnboardingAnswersData(userId);
     if (!answerData) throw new BadRequestException('Answer data not found');
 
-    const aiServiceRequestSummaryUrl = process.env.AI_SERVICE_REQUEST_SUMMARY_URL;
+    const aiServiceRequestSummaryUrl = process.env.AI_SERVICE_REQUEST_SUMMARY_URL || 'http';
     if (!aiServiceRequestSummaryUrl) {
       throw new InternalServerErrorException('AI service URL not configured');
     }
@@ -370,11 +370,11 @@ export class OnBoardingService {
   }
 
   async approveAiSummary(userId: string, summaryId: string) {
-    const aiServiceApproveSummaryUrl = process.env.AI_SERVICE_APPROVE_SUMMARY_URL;
+    const aiServiceApproveSummaryUrl = process.env.AI_SERVICE_APPROVE_SUMMARY_URL || '';
     if (!aiServiceApproveSummaryUrl) {
       throw new InternalServerErrorException('AI service URL not configured');
     }
-    const aiServiceRequestPersonaUrl = process.env.AI_SERVICE_REQUEST_PERSONA_URL;
+    const aiServiceRequestPersonaUrl = process.env.AI_SERVICE_REQUEST_PERSONA_URL || '';
     if (!aiServiceRequestPersonaUrl) {
       throw new InternalServerErrorException('AI service URL not configured');
     }
