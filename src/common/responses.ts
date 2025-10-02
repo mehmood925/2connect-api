@@ -709,6 +709,11 @@ export const RESPONSES = {
     message: 'success',
     result: true,
   },
+  deleteProfileAvatarSuccess: {
+    code: 200,
+    message: 'success',
+    result: true,
+  },
   messageTemplateCreateSuccess: {
     code: 200,
     message: 'success',

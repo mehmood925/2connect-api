@@ -3,6 +3,7 @@ import {
   Get,
   Patch,
   Post,
+  Delete,
   Body,
   UseGuards,
   Request,
@@ -134,6 +135,25 @@ export class ProfileController {
   ) {
     const userId = req.user.id;
     const response = this.profileService.updateProfileAvatar(userId, dto);
+    return response;
+  }
+
+  @Delete('delete-avatar/:url')
+  @HttpCode(200)
+  @UseGuards(AuthGuard('jwt'))
+  @ApiBearerAuth()
+  @ApiResponse({
+    status: RESPONSES.deleteProfileAvatarSuccess.code,
+    description: RESPONSES.deleteProfileAvatarSuccess.message,
+    example: RESPONSES.deleteProfileAvatarSuccess,
+  })
+  async deleteProfileAvatar(
+    @Request() req,
+    @Res({ passthrough: true }) res: Response,
+  ) {
+    const userId = req.user.id;
+    const url = req.params.url;
+    const response = this.profileService.deleteProfileAvatar(url, userId);
     return response;
   }
 

@@ -79,6 +79,22 @@ export class ProfileService {
     };
   }
 
+  async deleteProfileAvatar(url: string, userId?: string) {
+    // deletes from s3 and sets the url for avatar column to null in users table
+    await this.userModel.update(
+      {
+        avatar: null,
+      },
+      {
+        where: {
+          id: userId,
+        },
+      },
+    );
+    await this.s3.deleteByUrl(url);
+    return true;
+  }
+
   async getSummary(userId: string) {
     let summaryRecord: any = await this.userSummaryModel.findOne({
       where: { user_id: userId },
