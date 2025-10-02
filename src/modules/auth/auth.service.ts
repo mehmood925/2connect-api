@@ -5,7 +5,10 @@ import { InjectModel } from '@nestjs/sequelize';
 import { OAuth2Client } from 'google-auth-library';
 import { Op } from 'sequelize';
 import { UserService } from 'src/modules/user/user.service';
-import { AccountNotActiveException, GoogleAuthException } from 'src/modules/auth/exceptions/auth.exceptions';
+import {
+  AccountNotActiveException,
+  GoogleAuthException,
+} from 'src/modules/auth/exceptions/auth.exceptions';
 import { User } from 'src/common/entities/user.entity';
 import { CodeTypeEnum, ProviderEnum } from 'src/common/enums';
 import { Role } from 'src/common/entities/role.entity';

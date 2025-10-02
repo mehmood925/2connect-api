@@ -5,7 +5,10 @@ import { Sequelize } from 'sequelize-typescript';
 import { ConfigService } from '@nestjs/config';
 import { UserService } from 'src/modules/user/user.service';
 import { MessageTemplate } from 'src/common/entities/message-template.entity';
-import { CreateMessageTemplatesDto, UpdateMessageTemplateDto } from 'src/modules/message-templates/dto/message-templates.dto'
+import {
+  CreateMessageTemplatesDto,
+  UpdateMessageTemplateDto,
+} from 'src/modules/message-templates/dto/message-templates.dto';
 
 @Injectable()
 export class MessageTemplatesService {
@@ -13,41 +16,42 @@ export class MessageTemplatesService {
     @InjectModel(MessageTemplate)
     private messageTemplateModel: typeof MessageTemplate,
     private readonly userService: UserService,
-     private readonly sequelize: Sequelize,
- private readonly configService: ConfigService,) {}
+    private readonly sequelize: Sequelize,
+    private readonly configService: ConfigService,
+  ) {}
 
   async createMessageTemplate(userId: string, dto: CreateMessageTemplatesDto) {
     return this.sequelize.transaction(async (t: Transaction) => {
-    // 1) Enforce per-user limit
-    const limit = Number(this.configService.get('MESSAGE_TEMPLATES_LIMIT', 5));
-    const existingCount = await this.messageTemplateModel.count({
-      where: { user_id: userId },
-      transaction: t,
+      // 1) Enforce per-user limit
+      const limit = Number(this.configService.get('MESSAGE_TEMPLATES_LIMIT', 5));
+      const existingCount = await this.messageTemplateModel.count({
+        where: { user_id: userId },
+        transaction: t,
+      });
+      if (existingCount >= limit) {
+        throw new BadRequestException('Maximum limit of message templates reached');
+      }
+
+      // 2) Deactivate ALL current templates for this user (atomic inside TX)
+      await this.messageTemplateModel.update(
+        { is_active: false },
+        { where: { user_id: userId }, transaction: t },
+      );
+
+      // 3) Create the new template as active (it will be the only active one)
+      const insertedRecord = await this.messageTemplateModel.create(
+        {
+          user_id: userId,
+          title: dto.title,
+          body: dto.body,
+          is_active: true, // force active for the new one
+        },
+        { transaction: t },
+      );
+
+      // 4) Return plain object
+      return insertedRecord.get({ plain: true });
     });
-    if (existingCount >= limit) {
-      throw new BadRequestException('Maximum limit of message templates reached');
-    }
-
-    // 2) Deactivate ALL current templates for this user (atomic inside TX)
-    await this.messageTemplateModel.update(
-      { is_active: false },
-      { where: { user_id: userId }, transaction: t },
-    );
-
-    // 3) Create the new template as active (it will be the only active one)
-    const insertedRecord = await this.messageTemplateModel.create(
-      {
-        user_id: userId,
-        title: dto.title,
-        body: dto.body,
-        is_active: true, // force active for the new one
-      },
-      { transaction: t },
-    );
-
-    // 4) Return plain object
-    return insertedRecord.get({ plain: true });
-  });
   }
 
   async getSingleMessageTemplate(userId: string, id: string) {
@@ -55,12 +59,12 @@ export class MessageTemplatesService {
       where: {
         id,
         user_id: userId,
-        },
+      },
       attributes: ['id', 'title', 'body', 'is_active'],
       raw: true,
       nest: true,
     });
-    
+
     return template;
   }
 
@@ -68,16 +72,16 @@ export class MessageTemplatesService {
     const template: any = await this.messageTemplateModel.findAll({
       where: {
         user_id: userId,
-        },
+      },
       attributes: ['id', 'title', 'body', 'is_active'],
       raw: true,
       nest: true,
     });
-    
+
     return template;
   }
 
-   async updateMessageTemplate(userId: string, dto: UpdateMessageTemplateDto, id: string) {
+  async updateMessageTemplate(userId: string, dto: UpdateMessageTemplateDto, id: string) {
     return this.sequelize.transaction(async (t: Transaction) => {
       // Load current record
       const template = await this.messageTemplateModel.findOne({
@@ -92,7 +96,7 @@ export class MessageTemplatesService {
         where: { user_id: userId, is_active: true, id: { [Op.ne]: id } },
         transaction: t,
       });
-      console.log({otherActiveCount})
+      console.log({ otherActiveCount });
 
       // Enforce "at least one active"
       if (dto.is_active === false && otherActiveCount === 0) {
@@ -124,5 +128,4 @@ export class MessageTemplatesService {
       return template.get({ plain: true });
     });
   }
-
 }

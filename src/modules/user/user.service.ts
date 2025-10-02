@@ -23,12 +23,9 @@ export class UserService {
     @InjectModel(User)
     private userModel: typeof User,
     @InjectModel(Role) private readonly roleModel: typeof Role,
-   // @InjectModel(UserFcmToken) private readonly userFcmToken: typeof UserFcmToken,
+    // @InjectModel(UserFcmToken) private readonly userFcmToken: typeof UserFcmToken,
     private configService: ConfigService,
   ) {}
-  create(createMessageDto: RegisterUserDto) {
-    return 'This action adds a new user';
-  }
 
   /** Throws 400 if password is weak.
    *  Rules: 8–26 chars, at least one letter, one number, one special char, no spaces.

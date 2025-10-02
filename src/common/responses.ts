@@ -190,6 +190,15 @@ export const RESPONSES = {
       },
     },
   },
+  getLatestSummarySuccess: {
+    code: 200,
+    message: 'success',
+    result: {
+      id: '16eb33c9-df7a-4c36-8eae-dc5f454363b3',
+      summary: 'summary',
+      status: 'draft',
+    },
+  },
   onboardingSections: {
     code: 200,
     message: 'success',
@@ -706,35 +715,48 @@ export const RESPONSES = {
     result: true,
   },
   messageTemplateCreateFailure: {
-    "code": 400,
-    "message": "Maximum limit of message templates reached",
-    "result": null
-},
+    code: 400,
+    message: 'Maximum limit of message templates reached',
+    result: null,
+  },
   messageTemplateGetSingleSuccess: {
-    "code": 200,
-    "message": "success",
-    "result": {
-        "id": "5ac32099-39b2-4ee8-85ea-471bc183416d",
-        "title": "firstname",
-        "body": "lastname",
-        "is_active": true
-    }
-},
+    code: 200,
+    message: 'success',
+    result: {
+      id: '5ac32099-39b2-4ee8-85ea-471bc183416d',
+      title: 'firstname',
+      body: 'lastname',
+      is_active: true,
+    },
+  },
   messageTemplateGetAllSuccess: {
-    "code": 200,
-    "message": "success",
-    "result": [
-        {
-            "id": "5ac32099-39b2-4ee8-85ea-471bc183416d",
-            "title": "firstname",
-            "body": "lastname",
-            "is_active": true
-        }
-    ]
-},
+    code: 200,
+    message: 'success',
+    result: [
+      {
+        id: '5ac32099-39b2-4ee8-85ea-471bc183416d',
+        title: 'firstname',
+        body: 'lastname',
+        is_active: true,
+      },
+    ],
+  },
   messageTemplateUpdateSuccess: {
     code: 200,
     message: 'success',
-    result: true,
+    result: {
+      id: '16eb33c9-df7a-4c36-8eae-dc5f454363b3',
+      user_id: '5bb7123e-f411-41e4-84c5-dd3214e7aba9',
+      title: 'title_4',
+      body: 'body_4',
+      is_active: true,
+      created_at: '2025-10-02T10:25:24.163Z',
+      updated_at: '2025-10-02T10:26:09.318Z',
+    },
+  },
+  messageTemplateUpdateFailure: {
+    code: 400,
+    message: 'At least one template must remain active.',
+    result: null,
   },
 } as const;

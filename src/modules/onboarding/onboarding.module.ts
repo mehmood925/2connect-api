@@ -7,6 +7,7 @@ import { OnboardingSection } from 'src/common/entities/onboarding-section.entity
 import { UserOnboardingAnswer } from 'src/common/entities/user-onboarding-answer.entity';
 import { User } from 'src/common/entities/user.entity';
 import { Role } from 'src/common/entities/role.entity';
+import { UserSummaries } from 'src/common/entities/user-summaries.entity';
 import { UserFcmToken } from 'src/common/entities/user-fcm-token.entity';
 import { S3Service } from 'src/common/utils/s3.service';
 import { UserService } from 'src/modules/user/user.service';
@@ -21,6 +22,7 @@ import { NotificationService } from 'src/modules/notifications/notification.serv
       Role,
       User,
       UserFcmToken,
+      UserSummaries,
     ]),
   ],
   controllers: [OnBoardingController],

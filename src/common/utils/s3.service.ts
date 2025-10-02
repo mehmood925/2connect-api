@@ -14,8 +14,8 @@ type UploadBufferOptions = {
   buffer: Buffer;
   contentType: string;
   originalName: string;
-  keyPrefix?: string;          // e.g. 'users/123/resumes/'
-  cacheControl?: string;       // e.g. 'public, max-age=31536000'
+  keyPrefix?: string; // e.g. 'users/123/resumes/'
+  cacheControl?: string; // e.g. 'public, max-age=31536000'
   acl?: 'private' | 'public-read';
 };
 
@@ -95,7 +95,12 @@ export class S3Service {
   }
 
   private sanitizeName(name: string): string {
-    return name.trim().normalize('NFKC').replace(/\s+/g, '_').replace(/[^a-zA-Z0-9._-]/g, '_').replace(/_+/g, '_');
+    return name
+      .trim()
+      .normalize('NFKC')
+      .replace(/\s+/g, '_')
+      .replace(/[^a-zA-Z0-9._-]/g, '_')
+      .replace(/_+/g, '_');
   }
 
   private parseS3Url(urlStr: string): { bucket: string; key: string } | null {

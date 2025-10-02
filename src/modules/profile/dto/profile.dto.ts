@@ -32,3 +32,10 @@ export class UpdateProfileDto {
   @IsBoolean()
   allow_matching: boolean;
 }
+
+export class UpdateAvatarDto {
+  @ApiProperty({ example: 'url' })
+  @IsNotEmpty()
+  @IsString()
+  url: string;
+}

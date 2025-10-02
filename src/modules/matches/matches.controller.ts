@@ -6,5 +6,4 @@ import { MatchesService } from 'src/modules/matches/matches.service';
 @Controller('matches')
 export class MatchesController {
   constructor(private readonly matchesService: MatchesService) {}
-
 }

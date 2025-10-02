@@ -6,5 +6,4 @@ import { AiConversationsService } from 'src/modules/ai-conversations/ai-conversa
 @Controller('ai-conversations')
 export class AiConversationsController {
   constructor(private readonly aiConversationsService: AiConversationsService) {}
-
 }

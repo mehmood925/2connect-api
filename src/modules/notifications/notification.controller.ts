@@ -1,12 +1,4 @@
-import {
-  Controller,
-  Post,
-  Body,
-  UseGuards,
-  Request,
-  Res,
-  HttpCode,
-} from '@nestjs/common';
+import { Controller, Post, Body, UseGuards, Request, Res, HttpCode } from '@nestjs/common';
 import { AuthGuard } from '@nestjs/passport';
 import { ApiBody, ApiResponse, ApiBearerAuth } from '@nestjs/swagger';
 import { NotificationService } from 'src/modules/notifications/notification.service';
@@ -39,9 +31,9 @@ export class FcmController {
 
   @Post('send-token')
   @HttpCode(200)
-  @UseGuards(AuthGuard('jwt'))
-  @ApiBearerAuth()
-  async sendToToken(@Body() body: { token: string; title: string; body: string; data?: Record<string,string> }) {
+  async sendToToken(
+    @Body() body: { token: string; title: string; body: string; data?: Record<string, string> },
+  ) {
     return this.notificationService.sendToToken(body.token, body.title, body.body, body.data || {});
   }
 }

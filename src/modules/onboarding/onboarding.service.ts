@@ -13,17 +13,26 @@ import { OnboardingSection } from 'src/common/entities/onboarding-section.entity
 import { OnboardingQuestion } from 'src/common/entities/onboarding-question.entity';
 import { UserOnboardingAnswer } from 'src/common/entities/user-onboarding-answer.entity';
 import { User } from 'src/common/entities/user.entity';
+import { UserSummaries } from 'src/common/entities/user-summaries.entity';
 import { Role } from 'src/common/entities/role.entity';
 import { SubmitOnboardingSectionDto } from 'src/modules/onboarding/dto/onboarding.dto';
 import { S3Service } from 'src/common/utils/s3.service';
 import { UserService } from 'src/modules/user/user.service';
 import { NotificationService } from 'src/modules/notifications/notification.service';
 
+type SummaryReadyBody = {
+  userId: string;
+  summary: unknown; // any JSON-serializable payload
+};
+const FCM_DATA_BUDGET_BYTES = 3500; // keep data payload safely under 4KB
+
 @Injectable()
 export class OnBoardingService {
   constructor(
     @InjectModel(OnboardingSection)
     private onboardingSectionModel: typeof OnboardingSection,
+    @InjectModel(UserSummaries)
+    private userSummaryModel: typeof UserSummaries,
     @InjectModel(OnboardingQuestion)
     private onboardingQuestionModel: typeof OnboardingQuestion,
     @InjectModel(UserOnboardingAnswer)
@@ -339,21 +348,20 @@ export class OnBoardingService {
       throw new InternalServerErrorException('AI service URL not configured');
     }
     let resumeLink = 'a';
-    let questions:any = [];
-    answerData.forEach((obj:any)=> {
-      obj.questions.forEach((object:any)=>{
-        if(object.answer?.resume)
-          resumeLink = object.answer?.resume;      
+    let questions: any = [];
+    answerData.forEach((obj: any) => {
+      obj.questions.forEach((object: any) => {
+        if (object.answer?.resume) resumeLink = object.answer?.resume;
         questions.push({
           prompt: object.prompt,
           answer: object.amnswer,
         });
-      })
-    })
+      });
+    });
     try {
       // GET request with query params
       const params = { user_id: userId, resume_link: resumeLink, questions };
-      console.log({params});
+      console.log({ params });
       const aiResponse = await axios.get(aiServiceRequestSummaryUrl, {
         params,
         headers: {
@@ -405,26 +413,55 @@ export class OnBoardingService {
     }
   }
 
-  async summaryReadyWebhook(body: any) {
-    const {userId, summary} = body;
-    if (!userId || !summary) throw new BadRequestException('userId and summary are required');
-    
-    const tokens: any = await this.notificationService.getFcmTokens(userId);
-    if (!tokens?.length) {
-      return { delivered: 0, failed: 0, removed: 0 };
+  async summaryReadyWebhook(body: SummaryReadyBody) {
+    const { userId, summary } = body || ({} as SummaryReadyBody);
+    if (!userId || summary === undefined || summary === null) {
+      throw new BadRequestException('userId and summary are required');
     }
+
+    // 1) Persist summary (versioned)
+    const latest: any = await this.userSummaryModel.findOne({
+      where: { user_id: userId },
+      attributes: ['version'],
+      order: [['version', 'DESC']],
+      raw: true,
+      nest: true,
+    });
+
+    const version = (latest?.version ?? 0) + 1;
+
     let summaryStr = JSON.stringify(summary ?? {});
-      if (Buffer.byteLength(summaryStr, 'utf8') > 3500) {
-        summaryStr = summaryStr.slice(0, 3400);
-      }
+
+    await this.userSummaryModel.create({
+      user_id: userId,
+      summary: summaryStr, // tip: store as JSONB later to avoid stringify
+      status: 'draft',
+      version,
+    });
+
+    // 2) Prepare FCM data payload
+    const data: Record<string, string> = {
+      type: 'SUMMARY_READY',
+      userId: String(userId),
+      version: String(version),
+      summary: summaryStr,
+    };
     
-      const data: Record<string, string> = {
-        type: 'SUMMARY_READY',
-        userId: String(userId),
-        summary: summaryStr,
-      };
+    // 3) Send FCM to all user tokens (if any)
+    const tokens: any = await this.notificationService.getFcmTokens(userId);
     
-    const response = await this.notificationService.sendToUser(tokens, 'title', 'body', data);
-    return response;
+    if (Array.isArray(tokens) && tokens.length > 0) {
+      await this.notificationService.sendToUser(
+        String(userId),
+        tokens,
+        'Your AI summary is ready',
+        'Tap to review and approve.',
+        data,
+      );
+    } else {
+      console.log(`No FCM tokens found for user ${userId}`);
+    }
+
+    return true;
   }
 }

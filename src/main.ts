@@ -62,13 +62,13 @@ async function bootstrap() {
 
     const port = parseInt(configService.get('PORT', '3000'), 10);
 
-    process.on('uncaughtException', (error) => {
+    process.on('uncaughtException', error => {
       console.log(`Uncaught Exception: ${error.message}`, error.stack);
     });
     process.on('unhandledRejection', (reason, promise) => {
       console.log(`Unhandled Rejection: ${reason}`);
     });
-    
+
     await app.listen(port);
   } catch (error) {
     console.error('Failed to start application:', error);

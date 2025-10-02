@@ -6,7 +6,7 @@ export class CreateMessageTemplatesDto {
   @IsNotEmpty()
   @IsString()
   title: string;
-  
+
   @ApiProperty({ example: 'body' })
   @IsNotEmpty()
   @IsString()
@@ -18,7 +18,7 @@ export class UpdateMessageTemplateDto {
   @IsNotEmpty()
   @IsString()
   title: string;
-  
+
   @ApiProperty({ example: 'body' })
   @IsNotEmpty()
   @IsString()

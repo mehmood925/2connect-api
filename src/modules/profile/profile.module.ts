@@ -5,10 +5,16 @@ import { ProfileController } from 'src/modules/profile/profile.controller';
 import { UserModule } from 'src/modules/user/user.module';
 import { UserDocument } from 'src/common/entities/user-document.entity';
 import { MessageTemplate } from 'src/common/entities/message-template.entity';
+import { UserSummaries } from 'src/common/entities/user-summaries.entity';
+import { User } from 'src/common/entities/user.entity';
+import { S3Service } from 'src/common/utils/s3.service';
 
 @Module({
-  imports: [SequelizeModule.forFeature([UserDocument, MessageTemplate]), UserModule],
+  imports: [
+    SequelizeModule.forFeature([UserDocument, MessageTemplate, UserSummaries, User]),
+    UserModule,
+  ],
   controllers: [ProfileController],
-  providers: [ProfileService],
+  providers: [ProfileService, S3Service],
 })
 export class ProfileModule {}

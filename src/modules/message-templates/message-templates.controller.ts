@@ -13,7 +13,10 @@ import { AuthGuard } from '@nestjs/passport';
 import { ApiTags, ApiResponse, ApiBearerAuth } from '@nestjs/swagger';
 import { MessageTemplatesService } from 'src/modules/message-templates/message-templates.service';
 import { RESPONSES } from 'src/common/responses';
-import { CreateMessageTemplatesDto, UpdateMessageTemplateDto } from 'src/modules/message-templates/dto/message-templates.dto'
+import {
+  CreateMessageTemplatesDto,
+  UpdateMessageTemplateDto,
+} from 'src/modules/message-templates/dto/message-templates.dto';
 
 @ApiTags('Message Templates')
 @Controller('message-templates')
@@ -35,9 +38,9 @@ export class MessageTemplatesController {
     example: RESPONSES.messageTemplateCreateFailure,
   })
   async createMessageTemplate(
-    @Request() req, 
+    @Request() req,
     @Body() dto: CreateMessageTemplatesDto,
-    @Res({ passthrough: true }) res: Response
+    @Res({ passthrough: true }) res: Response,
   ) {
     const userId = req.user.id;
     const response = this.messageTemplatesService.createMessageTemplate(userId, dto);
@@ -53,10 +56,7 @@ export class MessageTemplatesController {
     description: RESPONSES.messageTemplateGetSingleSuccess.message,
     example: RESPONSES.messageTemplateGetSingleSuccess,
   })
-  async getSingleMessageTemplate(
-    @Request() req, 
-    @Res({ passthrough: true }) res: Response
-  ) {
+  async getSingleMessageTemplate(@Request() req, @Res({ passthrough: true }) res: Response) {
     const userId = req.user.id;
     const id = req.params.id;
     const response = this.messageTemplatesService.getSingleMessageTemplate(userId, id);
@@ -72,10 +72,7 @@ export class MessageTemplatesController {
     description: RESPONSES.messageTemplateGetAllSuccess.message,
     example: RESPONSES.messageTemplateGetAllSuccess,
   })
-  async getAllMessageTemplate(
-    @Request() req, 
-    @Res({ passthrough: true }) res: Response
-  ) {
+  async getAllMessageTemplate(@Request() req, @Res({ passthrough: true }) res: Response) {
     const userId = req.user.id;
     const response = this.messageTemplatesService.getAllMessageTemplate(userId);
     return response;
@@ -91,33 +88,13 @@ export class MessageTemplatesController {
     example: RESPONSES.messageTemplateUpdateSuccess,
   })
   async updateMessageTemplate(
-    @Request() req, 
+    @Request() req,
     @Body() dto: UpdateMessageTemplateDto,
-    @Res({ passthrough: true }) res: Response
+    @Res({ passthrough: true }) res: Response,
   ) {
     const userId = req.user.id;
     const id = req.params.id;
     const response = this.messageTemplatesService.updateMessageTemplate(userId, dto, id);
     return response;
   }
-
-  // @Patch('update-profile')
-  // @HttpCode(200)
-  // @UseGuards(AuthGuard('jwt'))
-  // @ApiBearerAuth()
-  // @ApiResponse({
-  //   status: RESPONSES.updateProfileSuccess.code,
-  //   description: RESPONSES.updateProfileSuccess.message,
-  //   example: RESPONSES.updateProfileSuccess,
-  // })
-  // async updateProfileData(
-  //   @Request() req, 
-  //   @Body() dto: UpdateProfileDto,
-  //   @Res({ passthrough: true }) res: Response
-  // ) {
-  //   const userId = req.user.id;
-  //   const response = this.messageTemplatesService.updateProfileData(userId, dto);
-  //   return response;
-  // }
-
 }

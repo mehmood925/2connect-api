@@ -54,6 +54,10 @@ module.exports = {
         type: Sequelize.STRING(255),
         allowNull: true,
       },
+      avatar: {
+        type: Sequelize.TEXT,
+        allowNull: true,
+      },
       gender: {
         type: Sequelize.ENUM(...Object.values(GenderEnum)),
         allowNull: true,

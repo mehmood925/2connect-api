@@ -6,5 +6,4 @@ import { DashboardService } from 'src/modules/dashboard/dashboard.service';
 @Controller('dashboard')
 export class DashboardController {
   constructor(private readonly dailyAnalyticsService: DashboardService) {}
-
 }

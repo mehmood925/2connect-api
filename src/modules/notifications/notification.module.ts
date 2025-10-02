@@ -11,10 +11,7 @@ import { UserFcmToken } from 'src/common/entities/user-fcm-token.entity';
 export const FIREBASE_APP = 'FIREBASE_APP';
 
 @Module({
-  imports: [
-    ConfigModule.forRoot({ isGlobal: true }),
-    SequelizeModule.forFeature([UserFcmToken]),
-  ],
+  imports: [ConfigModule.forRoot({ isGlobal: true }), SequelizeModule.forFeature([UserFcmToken])],
   controllers: [FcmController],
   providers: [
     {

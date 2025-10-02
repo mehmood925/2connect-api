@@ -82,6 +82,12 @@ export class User extends Model {
   declare password: string;
 
   @Column({
+    type: DataType.TEXT,
+    allowNull: true,
+  })
+  declare avatar: string;
+
+  @Column({
     type: DataType.ENUM(...Object.values(GenderEnum)),
     allowNull: true,
   })
