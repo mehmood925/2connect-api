@@ -695,4 +695,9 @@ export const RESPONSES = {
     message: 'success',
     result: true,
   },
+  updateProfileSuccess: {
+    code: 200,
+    message: 'success',
+    result: true,
+  },
 } as const;

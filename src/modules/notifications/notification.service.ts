@@ -1,6 +1,6 @@
 import { Injectable, Logger, InternalServerErrorException, Inject } from '@nestjs/common';
 import { InjectModel } from '@nestjs/sequelize';
-import { UserFcmToken } from '../user/entities/user-fcm-token.entity';
+import { UserFcmToken } from '../../common/entities/user-fcm-token.entity';
 
 import * as admin from 'firebase-admin';
 

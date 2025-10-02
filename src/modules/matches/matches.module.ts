@@ -1,8 +1,8 @@
 import { Module } from '@nestjs/common';
 import { MatchesService } from './matches.service';
 import { MatchesController } from './matches.controller';
-import { Match } from 'src/modules/matches/entities/match.entity';
-import { MatchBatch } from 'src/modules/matches/entities/match-batch.entity';
+import { Match } from 'src/common/entities/match.entity';
+import { MatchBatch } from 'src/common/entities/match-batch.entity';
 import { SequelizeModule } from '@nestjs/sequelize';
 
 @Module({

@@ -8,8 +8,8 @@ import {
   CreatedAt,
   UpdatedAt,
 } from 'sequelize-typescript';
-import { User } from 'src/modules/user/entities/user.entity';
-import { OnboardingSection } from 'src/modules/onboarding/entities/onboarding-section.entity';
+import { User } from 'src/common/entities/user.entity';
+import { OnboardingSection } from 'src/common/entities/onboarding-section.entity';
 
 @Table({
   tableName: 'user_onboarding_answers',

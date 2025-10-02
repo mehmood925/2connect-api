@@ -4,18 +4,17 @@ import {
   DataType,
   ForeignKey,
   BelongsTo,
-  CreatedAt,
   Model,
+  CreatedAt,
 } from 'sequelize-typescript';
-import { AiConversation } from 'src/modules/ai-conversations/entities/ai-conversation.entity';
-import { User } from 'src/modules/user/entities/user.entity';
+import { User } from 'src/common/entities/user.entity';
 
 @Table({
-  tableName: 'messages',
+  tableName: 'user_activity_logs',
   paranoid: false,
   timestamps: false,
 })
-export class Message extends Model {
+export class UserActivityLog extends Model {
   @Column({
     type: DataType.UUID,
     primaryKey: true,
@@ -23,31 +22,27 @@ export class Message extends Model {
   })
   declare id: string;
 
-  @ForeignKey(() => AiConversation)
-  @Column({
-    type: DataType.UUID,
-    allowNull: false,
-  })
-  declare conversation_id: string;
-
-  @BelongsTo(() => AiConversation)
-  declare conversation: AiConversation;
-
   @ForeignKey(() => User)
   @Column({
     type: DataType.UUID,
     allowNull: false,
   })
-  declare sender_id: string;
+  declare user_id: string;
 
   @BelongsTo(() => User)
-  declare sender: User;
+  declare user: User;
 
   @Column({
-    type: DataType.TEXT,
+    type: DataType.STRING(50),
     allowNull: false,
   })
-  declare content: string;
+  declare event_type: string;
+
+  @Column({
+    type: DataType.DATE,
+    allowNull: false,
+  })
+  declare event_time: Date;
 
   @Column({
     type: DataType.JSONB,

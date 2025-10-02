@@ -13,6 +13,7 @@ import { OnBoardingModule } from './modules/onboarding/onboarding.module';
 import { DashboardModule } from './modules/dashboard/dashboard.module';
 import { ProfileModule } from './modules/profile/profile.module';
 import { NotificationModule } from './modules/notifications/notification.module';
+import { MessageTemplatesModule } from './modules/message-templates/message-templates.module';
 
 @Module({
   imports: [
@@ -33,6 +34,7 @@ import { NotificationModule } from './modules/notifications/notification.module'
     DashboardModule,
     ProfileModule,
     NotificationModule,
+    MessageTemplatesModule,
   ],
 })
 export class AppModule {}

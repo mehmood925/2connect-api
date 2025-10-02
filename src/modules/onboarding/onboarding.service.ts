@@ -5,13 +5,11 @@ import {
   InternalServerErrorException,
 } from '@nestjs/common';
 import axios from 'axios';
-//import { CreateOnBoardingDto } from './dto/create-onboarding.dto';
-//import { UpdateOnBoardingDto } from './dto/update-onboarding.dto';
-import { OnboardingSection } from './entities/onboarding-section.entity';
-import { OnboardingQuestion } from './entities/onboarding-question.entity';
-import { UserOnboardingAnswer } from './entities/user-onboarding-answer.entity';
-import { User } from '../user/entities/user.entity';
-import { Role } from '../user/entities/role.entity';
+import { OnboardingSection } from 'src/common/entities/onboarding-section.entity';
+import { OnboardingQuestion } from 'src/common/entities/onboarding-question.entity';
+import { UserOnboardingAnswer } from 'src/common/entities/user-onboarding-answer.entity';
+import { User } from '../../common/entities/user.entity';
+import { Role } from '../../common/entities/role.entity';
 import { InjectModel } from '@nestjs/sequelize';
 import { ConfigService } from '@nestjs/config';
 import { SubmitOnboardingSectionDto } from './dto/onboarding.dto';

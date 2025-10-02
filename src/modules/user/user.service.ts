@@ -9,10 +9,10 @@ import {
 } from '@nestjs/common';
 import { InjectModel } from '@nestjs/sequelize';
 import * as bcrypt from 'bcrypt';
-import { User } from './entities/user.entity';
+import { User } from '../../common/entities/user.entity';
 import { RegisterUserDto, RegisterUserWithGoogleDto } from './dto/register-user.dto';
 import { ConfigService } from '@nestjs/config';
-import { Role } from 'src/modules/user/entities/role.entity';
+import { Role } from 'src/common/entities/role.entity';
 //import { UserFcmToken } from 'src/modules/user/entities/user-fcm-token.entity';
 
 @Injectable()

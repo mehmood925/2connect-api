@@ -11,17 +11,18 @@ import {
   DeletedAt,
 } from 'sequelize-typescript';
 import { Exclude } from 'class-transformer';
-import { Role } from 'src/modules/user/entities/role.entity';
+import { Role } from 'src/common/entities/role.entity';
 import { GenderEnum, OnboardingStatusEnum, ProviderEnum } from 'src/common/enums';
-import { Match } from 'src/modules/matches/entities/match.entity';
-import { MessageTemplate } from 'src/modules/profile/entities/message-template.entity';
-import { Message } from 'src/modules/ai-conversations/entities/message.entity';
-import { AiConversation } from 'src/modules/ai-conversations/entities/ai-conversation.entity';
-import { UserActivityLog } from 'src/modules/dashboard/entities/user-activity-log.entity';
-import { UserDocument } from 'src/modules/profile/entities/user-document.entity';
-import { UserOnboardingAnswer } from 'src/modules/onboarding/entities/user-onboarding-answer.entity';
-import { VerificationCode } from 'src/modules/auth/entities/verification-code.entity';
-import { UserFcmToken } from 'src/modules/user/entities/user-fcm-token.entity';
+import { Match } from 'src/common/entities/match.entity';
+import { MessageTemplate } from 'src/common/entities/message-template.entity';
+import { Message } from 'src/common/entities/message.entity';
+import { AiConversation } from 'src/common/entities/ai-conversation.entity';
+import { UserActivityLog } from 'src/common/entities/user-activity-log.entity';
+import { UserDocument } from 'src/common/entities/user-document.entity';
+import { UserOnboardingAnswer } from 'src/common/entities/user-onboarding-answer.entity';
+import { VerificationCode } from 'src/common/entities/verification-code.entity';
+import { UserFcmToken } from 'src/common/entities/user-fcm-token.entity';
+import { UserSummaries } from 'src/common/entities/user-summaries.entity';
 
 @Table({
   tableName: 'users',
@@ -205,6 +206,12 @@ export class User extends Model {
     as: 'userFcmTokens',
   })
   declare userFcmTokens: UserFcmToken[];
+
+  @HasMany(() => UserSummaries, {
+    foreignKey: 'user_id',
+    as: 'userSummaries',
+  })
+  declare user_summaries: UserSummaries[];
 
   @CreatedAt
   @Column({

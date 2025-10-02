@@ -7,8 +7,8 @@ import {
   UpdatedAt,
   HasMany,
 } from 'sequelize-typescript';
-import { OnboardingQuestion } from 'src/modules/onboarding/entities/onboarding-question.entity';
-import { UserOnboardingAnswer } from 'src/modules/onboarding/entities/user-onboarding-answer.entity';
+import { OnboardingQuestion } from 'src/common/entities/onboarding-question.entity';
+import { UserOnboardingAnswer } from 'src/common/entities/user-onboarding-answer.entity';
 
 @Table({
   tableName: 'onboarding_sections',

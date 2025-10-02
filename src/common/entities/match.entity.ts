@@ -9,10 +9,10 @@ import {
   CreatedAt,
   HasMany,
 } from 'sequelize-typescript';
-import { MatchBatch } from 'src/modules/matches/entities/match-batch.entity';
-import { User } from 'src/modules/user/entities/user.entity';
+import { MatchBatch } from 'src/common/entities/match-batch.entity';
+import { User } from 'src/common/entities/user.entity';
 import { MatchStatusEnum } from 'src/common/enums';
-import { AiConversation } from 'src/modules/ai-conversations/entities/ai-conversation.entity';
+import { AiConversation } from 'src/common/entities/ai-conversation.entity';
 
 @Table({
   tableName: 'matches',

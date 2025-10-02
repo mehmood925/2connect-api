@@ -1,6 +1,6 @@
 import { BadRequestException, Injectable } from '@nestjs/common';
 import { UserService } from 'src/modules/user/user.service';
-import { Role } from 'src/modules/user/entities/role.entity';
+import { Role } from 'src/common/entities/role.entity';
 
 @Injectable()
 export class ProfileService {
@@ -23,6 +23,17 @@ export class ProfileService {
     });
     if (!user) throw new BadRequestException('Something went worng. Try again in a few minutes');
     return user;
+  }
+
+   async updateProfileData(userId: string, dto: object) {
+    await this.userService.update(
+      dto,
+      {
+        where: {
+          id: userId,
+        }
+      });
+    return true;
   }
 
 }

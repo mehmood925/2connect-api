@@ -1,6 +1,6 @@
 import { Table, Column, DataType, HasMany, CreatedAt, Model } from 'sequelize-typescript';
 import { MatchBatchStatusEnum } from 'src/common/enums';
-import { Match } from 'src/modules/matches/entities/match.entity';
+import { Match } from 'src/common/entities/match.entity';
 
 @Table({
   tableName: 'match_batches',

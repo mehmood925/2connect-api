@@ -9,10 +9,10 @@ import {
   Model,
   HasMany,
 } from 'sequelize-typescript';
-import { User } from 'src/modules/user/entities/user.entity';
-import { Match } from 'src/modules/matches/entities/match.entity';
+import { User } from 'src/common/entities/user.entity';
+import { Match } from 'src/common/entities/match.entity';
 import { ConversationStatusEnum } from 'src/common/enums';
-import { Message } from 'src/modules/ai-conversations/entities/message.entity';
+import { Message } from 'src/common/entities/message.entity';
 
 @Table({
   tableName: 'ai_conversations',

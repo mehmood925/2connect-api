@@ -4,22 +4,18 @@ import {
   DataType,
   ForeignKey,
   BelongsTo,
-  HasMany,
-  UpdatedAt,
   CreatedAt,
+  UpdatedAt,
   Model,
 } from 'sequelize-typescript';
-import { Exclude } from 'class-transformer';
-import { User } from 'src/modules/user/entities/user.entity';
+import { User } from 'src/common/entities/user.entity';
 
 @Table({
-  tableName: 'user_fcm_tokens',
+  tableName: 'message_templates',
   paranoid: false,
   timestamps: true,
-  underscored: true,
 })
-@Exclude()
-export class UserFcmToken extends Model {
+export class MessageTemplate extends Model {
   @Column({
     type: DataType.UUID,
     primaryKey: true,
@@ -38,10 +34,22 @@ export class UserFcmToken extends Model {
   declare user: User;
 
   @Column({
-    type: DataType.ARRAY(DataType.STRING),
-    allowNull: true,
+    type: DataType.STRING,
+    allowNull: false,
   })
-  declare tokens: string;
+  declare title: string;
+
+  @Column({
+    type: DataType.TEXT,
+    allowNull: false,
+  })
+  declare body: string;
+
+  @Column({
+    type: DataType.BOOLEAN,
+    defaultValue: true,
+  })
+  declare is_active: boolean;
 
   @CreatedAt
   @Column({

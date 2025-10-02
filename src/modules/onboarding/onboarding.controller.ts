@@ -25,8 +25,6 @@ import {
   ApiBearerAuth,
 } from '@nestjs/swagger';
 import { OnBoardingService } from './onboarding.service';
-import { CreateOnBoardingDto } from './dto/create-onboarding.dto';
-import { UpdateOnBoardingDto } from './dto/update-onboarding.dto';
 import { RESPONSES } from '../../common/responses';
 import { SubmitOnboardingSectionDto } from './dto/onboarding.dto';
 import { FileInterceptor } from '@nestjs/platform-express';

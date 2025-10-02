@@ -4,18 +4,23 @@ import {
   DataType,
   ForeignKey,
   BelongsTo,
+  HasMany,
+  UpdatedAt,
   CreatedAt,
   Model,
 } from 'sequelize-typescript';
-import { User } from 'src/modules/user/entities/user.entity';
-import { CodeTypeEnum } from 'src/common/enums';
+import { Exclude } from 'class-transformer';
+import { User } from 'src/common/entities/user.entity';
+import { ProviderEnum } from 'src/common/enums';
 
 @Table({
-  tableName: 'verification_codes',
+  tableName: 'user_summaries',
   paranoid: false,
-  timestamps: false,
+  timestamps: true,
+  underscored: true,
 })
-export class VerificationCode extends Model {
+@Exclude()
+export class UserSummaries extends Model {
   @Column({
     type: DataType.UUID,
     primaryKey: true,
@@ -34,33 +39,32 @@ export class VerificationCode extends Model {
   declare user: User;
 
   @Column({
-    type: DataType.ENUM(...Object.values(CodeTypeEnum)),
+    type: DataType.ENUM(...Object.values(ProviderEnum)),
     allowNull: false,
   })
-  declare type: CodeTypeEnum;
+  declare status: string;
 
   @Column({
-    type: DataType.STRING,
+    type: DataType.TEXT,
     allowNull: false,
   })
-  declare code: string;
+  declare summary: string;
 
   @Column({
-    type: DataType.DATE,
+    type: DataType.INTEGER,
     allowNull: false,
   })
-  declare expires_at: Date;
-
-  @Column({
-    type: DataType.DATE,
-    allowNull: true,
-  })
-  declare consumed_at: Date;
+  declare version: string;
 
   @CreatedAt
   @Column({
     type: DataType.DATE,
-    allowNull: false,
   })
   declare created_at: Date;
+
+  @UpdatedAt
+  @Column({
+    type: DataType.DATE,
+  })
+  declare updated_at: Date;
 }

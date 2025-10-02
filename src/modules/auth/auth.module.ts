@@ -4,12 +4,12 @@ import { SequelizeModule } from '@nestjs/sequelize';
 import { ConfigModule, ConfigService } from '@nestjs/config';
 import { AuthController } from './auth.controller';
 import { AuthService } from './auth.service';
-import { User } from 'src/modules/user/entities/user.entity';
-import { Role } from 'src/modules/user/entities/role.entity';
+import { User } from 'src/common/entities/user.entity';
+import { Role } from 'src/common/entities/role.entity';
 import { JwtStrategy } from './jwt.strategy';
 import { UserModule } from 'src/modules/user/user.module';
 import { TempJwtStrategy } from './temp-jwt.strategy';
-import { VerificationCode } from './entities/verification-code.entity';
+import { VerificationCode } from '../../common/entities/verification-code.entity';
 
 @Module({
   imports: [

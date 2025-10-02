@@ -3,7 +3,7 @@ import { ConfigModule, ConfigService } from '@nestjs/config';
 import { SequelizeModule } from '@nestjs/sequelize';
 import { NotificationService } from './notification.service';
 import { FcmController } from './notification.controller';
-import { UserFcmToken } from '../user/entities/user-fcm-token.entity';
+import { UserFcmToken } from '../../common/entities/user-fcm-token.entity';
 import * as admin from 'firebase-admin';
 import * as fs from 'node:fs';
 import * as path from 'node:path';

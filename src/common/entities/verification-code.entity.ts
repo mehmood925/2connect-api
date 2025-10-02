@@ -4,17 +4,18 @@ import {
   DataType,
   ForeignKey,
   BelongsTo,
-  Model,
   CreatedAt,
+  Model,
 } from 'sequelize-typescript';
-import { User } from 'src/modules/user/entities/user.entity';
+import { User } from 'src/common/entities/user.entity';
+import { CodeTypeEnum } from 'src/common/enums';
 
 @Table({
-  tableName: 'user_activity_logs',
+  tableName: 'verification_codes',
   paranoid: false,
   timestamps: false,
 })
-export class UserActivityLog extends Model {
+export class VerificationCode extends Model {
   @Column({
     type: DataType.UUID,
     primaryKey: true,
@@ -33,26 +34,33 @@ export class UserActivityLog extends Model {
   declare user: User;
 
   @Column({
-    type: DataType.STRING(50),
+    type: DataType.ENUM(...Object.values(CodeTypeEnum)),
     allowNull: false,
   })
-  declare event_type: string;
+  declare type: CodeTypeEnum;
+
+  @Column({
+    type: DataType.STRING,
+    allowNull: false,
+  })
+  declare code: string;
 
   @Column({
     type: DataType.DATE,
     allowNull: false,
   })
-  declare event_time: Date;
+  declare expires_at: Date;
 
   @Column({
-    type: DataType.JSONB,
+    type: DataType.DATE,
     allowNull: true,
   })
-  declare metadata: Record<string, any>;
+  declare consumed_at: Date;
 
   @CreatedAt
   @Column({
     type: DataType.DATE,
+    allowNull: false,
   })
   declare created_at: Date;
 }

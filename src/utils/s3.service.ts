@@ -7,14 +7,16 @@ import {
 } from '@nestjs/common';
 import { S3Client, PutObjectCommand, DeleteObjectCommand } from '@aws-sdk/client-s3';
 import * as crypto from 'crypto';
+// ⬇️ for local development with AWS SSO profile
+import { fromSSO } from '@aws-sdk/credential-providers';
 
 type UploadBufferOptions = {
   buffer: Buffer;
   contentType: string;
   originalName: string;
-  keyPrefix?: string; // e.g. 'users/123/resumes/'
-  cacheControl?: string; // e.g. 'public, max-age=31536000'
-  acl?: 'private' | 'public-read'; // optional
+  keyPrefix?: string;          // e.g. 'users/123/resumes/'
+  cacheControl?: string;       // e.g. 'public, max-age=31536000'
+  acl?: 'private' | 'public-read';
 };
 
 type UploadResult = {
@@ -29,24 +31,28 @@ export class S3Service {
   private readonly logger = new Logger(S3Service.name);
   private readonly bucket = process.env.AWS_S3_BUCKET!;
   private readonly region = process.env.AWS_REGION!;
-  private readonly publicBaseUrl = process.env.AWS_S3_PUBLIC_BASE_URL; // optional (e.g., CloudFront domain)
+  private readonly publicBaseUrl = process.env.AWS_S3_PUBLIC_BASE_URL; // optional CDN/CloudFront
 
+  // ✅ Prod (EC2/ECS/Lambda): use instance/task role automatically
+  // ✅ Local dev: if AWS_SSO_PROFILE is set, use SSO creds from ~/.aws (after `aws sso login`)
   private readonly s3 = new S3Client({
     region: this.region,
-    credentials: {
-      accessKeyId: process.env.AWS_ACCESS_KEY_ID!,
-      secretAccessKey: process.env.AWS_SECRET_ACCESS_KEY!,
-    },
+    ...(process.env.AWS_SSO_PROFILE
+      ? { credentials: fromSSO({ profile: process.env.AWS_SSO_PROFILE }) }
+      : {}), // no creds => default provider (picks up IAM role in AWS)
+    // Optional: LocalStack support
+    ...(process.env.AWS_LOCALSTACK === '1'
+      ? {
+          endpoint: process.env.AWS_ENDPOINT_URL_S3 ?? 'http://localhost:4566',
+          forcePathStyle: true,
+        }
+      : {}),
   });
 
-  /**
-   * Upload a file buffer to S3. Returns URL + key.
-   * Note: Objects are private by default unless you set `acl: 'public-read'` and your bucket policy allows it.
-   */
+  /** Upload a file buffer to S3. Returns URL + key. */
   async uploadBuffer(opts: UploadBufferOptions): Promise<UploadResult> {
     try {
       const safeName = this.sanitizeName(opts.originalName);
-      console.log({ safeName });
       const key = `${opts.keyPrefix ?? ''}${crypto.randomUUID()}-${safeName}`;
 
       const cmd = new PutObjectCommand({
@@ -55,12 +61,11 @@ export class S3Service {
         Body: opts.buffer,
         ContentType: opts.contentType,
         CacheControl: opts.cacheControl,
-        ACL: opts.acl, // omit if you don't manage ACLs per object
+        ACL: opts.acl, // tip: prefer bucket policy + presigned URLs instead of public-read
       });
 
       const out = await this.s3.send(cmd);
       const url = this.buildPublicUrl(this.bucket, key);
-
       return { bucket: this.bucket, key, url, etag: out.ETag };
     } catch (err) {
       this.logger.error(`uploadBuffer failed: ${String(err)}`);
@@ -68,21 +73,12 @@ export class S3Service {
     }
   }
 
-  /**
-   * Delete an object by a full URL. Supports:
-   * - https://{bucket}.s3.{region}.amazonaws.com/{key}
-   * - https://s3.{region}.amazonaws.com/{bucket}/{key}
-   * - https://{bucket}.s3.amazonaws.com/{key}  (us-east-1)
-   * - Custom/CloudFront URL if AWS_S3_PUBLIC_BASE_URL is set (assumes current bucket)
-   */
+  /** Delete an object by full URL. */
   async deleteByUrl(url: string): Promise<{ bucket: string; key: string }> {
     const parsed = this.parseS3Url(url);
-    if (!parsed) {
-      throw new BadRequestException('Unsupported S3 URL format');
-    }
+    if (!parsed) throw new BadRequestException('Unsupported S3 URL format');
 
     const { bucket, key } = parsed;
-
     try {
       await this.s3.send(new DeleteObjectCommand({ Bucket: bucket, Key: key }));
       return { bucket, key };
@@ -92,67 +88,37 @@ export class S3Service {
     }
   }
 
-  // ──────────────────────────────────────────────────────────────────────────────
-  // Helpers
-  // ──────────────────────────────────────────────────────────────────────────────
-
+  // ── helpers ───────────────────────────────────────────────────────────────────
   private buildPublicUrl(bucket: string, key: string): string {
-    // If you use CloudFront or a custom CDN domain, set AWS_S3_PUBLIC_BASE_URL (e.g., https://cdn.example.com)
-    if (this.publicBaseUrl) {
-      return `${this.publicBaseUrl.replace(/\/+$/, '')}/${key}`;
-    }
-    // Standard virtual-hosted–style URL:
-    // Note: Including region works for all regions. (us-east-1 also supports regionless)
+    if (this.publicBaseUrl) return `${this.publicBaseUrl.replace(/\/+$/, '')}/${key}`;
     return `https://${bucket}.s3.${this.region}.amazonaws.com/${encodeURI(key)}`;
   }
 
   private sanitizeName(name: string): string {
-    return name
-      .trim()
-      .normalize('NFKC') // normalize unicode
-      .replace(/\s+/g, '_') // spaces → underscores
-      .replace(/[^a-zA-Z0-9._-]/g, '_') // anything not allowed → underscore
-      .replace(/_+/g, '_'); // collapse multiple underscores
+    return name.trim().normalize('NFKC').replace(/\s+/g, '_').replace(/[^a-zA-Z0-9._-]/g, '_').replace(/_+/g, '_');
   }
-  /**
-   * Parse supported S3/CloudFront URLs into { bucket, key }.
-   * Returns null if unsupported.
-   */
+
   private parseS3Url(urlStr: string): { bucket: string; key: string } | null {
     try {
       const u = new URL(urlStr);
 
-      // If a custom CDN/base url is configured, assume this.bucket and strip prefix
       if (this.publicBaseUrl) {
         const base = new URL(this.publicBaseUrl);
         if (u.host === base.host) {
-          let key = u.pathname.replace(/^\/+/, '');
+          const key = u.pathname.replace(/^\/+/, '');
           return { bucket: this.bucket, key };
         }
       }
 
-      // virtual-hosted–style: {bucket}.s3.{region}.amazonaws.com/key
-      // also covers {bucket}.s3.amazonaws.com/key (regionless)
       const vh = u.host.match(/^([^.]*)\.s3(?:[.-]([a-z0-9-]+))?\.amazonaws\.com$/i);
-      if (vh) {
-        const bucket = vh[1];
-        const key = u.pathname.replace(/^\/+/, '');
-        return { bucket, key };
-      }
+      if (vh) return { bucket: vh[1], key: u.pathname.replace(/^\/+/, '') };
 
-      // path-style: s3.{region}.amazonaws.com/{bucket}/{key}
       const ps = u.host.match(/^s3[.-]([a-z0-9-]+)\.amazonaws\.com$/i);
       if (ps) {
-        const [, ,] = ps;
         const path = u.pathname.replace(/^\/+/, '');
-        const firstSlash = path.indexOf('/');
-        if (firstSlash > 0) {
-          const bucket = path.substring(0, firstSlash);
-          const key = path.substring(firstSlash + 1);
-          return { bucket, key };
-        }
+        const i = path.indexOf('/');
+        if (i > 0) return { bucket: path.substring(0, i), key: path.substring(i + 1) };
       }
-
       return null;
     } catch {
       return null;

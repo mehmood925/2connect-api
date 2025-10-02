@@ -4,12 +4,12 @@ import { JwtService } from '@nestjs/jwt';
 import { OAuth2Client } from 'google-auth-library';
 import { UserService } from 'src/modules/user/user.service';
 import { AccountNotActiveException, GoogleAuthException } from './exceptions/auth.exceptions';
-import { User } from 'src/modules/user/entities/user.entity';
+import { User } from 'src/common/entities/user.entity';
 import { CodeTypeEnum, ProviderEnum } from 'src/common/enums';
-import { Role } from 'src/modules/user/entities/role.entity';
+import { Role } from 'src/common/entities/role.entity';
 import { SignupDto, SigninDto, GoogleSigninDto } from './dto/auth.dto';
 import { InjectModel } from '@nestjs/sequelize';
-import { VerificationCode } from './entities/verification-code.entity';
+import { VerificationCode } from '../../common/entities/verification-code.entity';
 import { Op } from 'sequelize';
 
 @Injectable()

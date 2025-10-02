@@ -9,8 +9,8 @@ import {
   UpdatedAt,
   HasMany,
 } from 'sequelize-typescript';
-import { OnboardingSection } from 'src/modules/onboarding/entities/onboarding-section.entity';
-import { UserOnboardingAnswer } from 'src/modules/onboarding/entities/user-onboarding-answer.entity';
+import { OnboardingSection } from 'src/common/entities/onboarding-section.entity';
+import { UserOnboardingAnswer } from 'src/common/entities/user-onboarding-answer.entity';
 
 @Table({
   tableName: 'onboarding_questions',
