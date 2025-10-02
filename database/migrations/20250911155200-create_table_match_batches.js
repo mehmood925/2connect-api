@@ -5,7 +5,7 @@ const MatchBatchStatusEnum = {
   DRAFT: 'draft',
   IN_PROGRESS: 'in_progress',
   COMPLETED: 'completed',
-}
+};
 
 module.exports = {
   async up(queryInterface) {

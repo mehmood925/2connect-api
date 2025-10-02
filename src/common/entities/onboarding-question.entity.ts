@@ -66,6 +66,12 @@ export class OnboardingQuestion extends Model {
   declare input_type: string;
 
   @Column({
+    type: DataType.BOOLEAN,
+    allowNull: false,
+  })
+  declare comma_separated: boolean;
+
+  @Column({
     type: DataType.JSONB,
     allowNull: true,
   })

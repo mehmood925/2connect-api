@@ -293,6 +293,8 @@ export class OnBoardingService {
           'is_required',
           'display_order',
           'section_id',
+          'input_type',
+          'comma_separated',
         ],
         raw: true,
       }),
@@ -319,6 +321,8 @@ export class OnBoardingService {
             type: q?.type ?? null,
             is_required: q?.is_required ?? null,
             display_order: q?.display_order ?? null,
+            input_type: q?.input_type,
+            comma_separated: q?.comma_separated ?? null,
             answer: getValue(a?.answer),
           };
         })
@@ -446,10 +450,10 @@ export class OnBoardingService {
       version: String(version),
       summary: summaryStr,
     };
-    
+
     // 3) Send FCM to all user tokens (if any)
     const tokens: any = await this.notificationService.getFcmTokens(userId);
-    
+
     if (Array.isArray(tokens) && tokens.length > 0) {
       await this.notificationService.sendToUser(
         String(userId),

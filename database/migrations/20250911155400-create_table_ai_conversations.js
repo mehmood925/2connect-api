@@ -4,7 +4,7 @@ const { DataTypes } = require('sequelize');
 const conversationStatusEnum = {
   OPEN: 'open',
   DELETED: 'deleted',
-}
+};
 module.exports = {
   async up(queryInterface) {
     await queryInterface.createTable('ai_conversations', {

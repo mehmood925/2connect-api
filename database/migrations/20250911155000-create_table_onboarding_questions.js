@@ -41,6 +41,10 @@ module.exports = {
         type: DataTypes.STRING(30),
         allowNull: false,
       },
+      comma_separated: {
+        type: DataTypes.BOOLEAN,
+        allowNull: false,
+      },
       options: {
         type: DataTypes.JSONB,
         allowNull: true,
@@ -80,7 +84,6 @@ module.exports = {
         defaultValue: DataTypes.NOW,
       },
     });
-
   },
 
   async down(queryInterface) {

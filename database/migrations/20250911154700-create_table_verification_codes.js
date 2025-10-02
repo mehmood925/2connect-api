@@ -2,7 +2,7 @@
 const verificationTypeEnum = {
   EMAIL_VERIFICATION: 'email_verification',
   PASSWORD_RESET: 'password_reset',
-}
+};
 module.exports = {
   up: async (queryInterface, Sequelize) => {
     await queryInterface.createTable('verification_codes', {
@@ -42,7 +42,7 @@ module.exports = {
         allowNull: false,
         type: Sequelize.DATE,
         defaultValue: Sequelize.NOW,
-      }
+      },
     });
   },
 

@@ -2,7 +2,6 @@
 
 const { DataTypes } = require('sequelize');
 
-
 const MatchStatusEnum = {
   PENDING: 'pending',
   APPROVED: 'approved',

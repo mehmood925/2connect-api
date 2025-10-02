@@ -43,14 +43,15 @@ const useDbUrl = !!process.env.DATABASE_URL;
 const wantSSL = getEnvVar('DB_SSL', false);
 const isLocalhost = ['localhost', '127.0.0.1'].includes(getEnvVar('DB_HOST', 'localhost'));
 
-const prodDialectOptions = wantSSL && !isLocalhost
-  ? {
-      ssl: {
-        require: true,
-        rejectUnauthorized: getEnvVar('DB_SSL_REJECT_UNAUTHORIZED', false)
-      },
-    }
-  : {};
+const prodDialectOptions =
+  wantSSL && !isLocalhost
+    ? {
+        ssl: {
+          require: true,
+          rejectUnauthorized: getEnvVar('DB_SSL_REJECT_UNAUTHORIZED', false),
+        },
+      }
+    : {};
 
 module.exports = {
   development: {

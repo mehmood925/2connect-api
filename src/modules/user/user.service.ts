@@ -13,7 +13,6 @@ import { ConfigService } from '@nestjs/config';
 import { User } from 'src/common/entities/user.entity';
 import { RegisterUserDto, RegisterUserWithGoogleDto } from 'src/modules/user/dto/register-user.dto';
 import { Role } from 'src/common/entities/role.entity';
-//import { UserFcmToken } from 'src/modules/user/entities/user-fcm-token.entity';
 
 @Injectable()
 export class UserService {
@@ -235,80 +234,4 @@ export class UserService {
       this.logger.error(`Failed to update last login for user ID: ${userId}`, error.stack);
     }
   }
-
-  // async upsertFcmToken(userId: string, token: string) {
-  //   const row = await this.userFcmToken.findOne({
-  //     where: {
-  //       user_id: userId,
-  //     },
-  //     rejectOnEmpty: false,
-  //     raw: true,
-  //     nest: true,
-  //   });
-
-  //   if (!row) {
-  //     return this.userFcmToken.create({
-  //       user_id: userId,
-  //       tokens: [token],
-  //     });
-  //   }
-
-  //   if (!row.tokens?.includes(token)) {
-  //     const updated = Array.from(new Set([...(row.tokens ?? []), token]));
-  //     await this.userFcmToken.update(
-  //       {
-  //         tokens: updated,
-  //       },
-  //       {
-  //         where: {
-  //           id: row.id,
-  //         },
-  //       },
-  //     );
-  //   }
-  //   return true;
-  // }
-
-  // async getFcmTokens(userId: string) {
-  //   const row = await this.userFcmToken.findOne({
-  //     where: { user_id: userId },
-  //     attributes: ['tokens'],
-  //     rejectOnEmpty: false,
-  //     raw: true,
-  //     nest: true,
-  //   });
-  //   return row?.tokens ?? [];
-  // }
-
-  // async removeFcmTokens(userId: string, tokensToRemove: string[]) {
-  //   if (!tokensToRemove?.length) return 0;
-  //   const row: any = await this.userFcmToken.findOne({
-  //     where: {
-  //       user_id: userId,
-  //     },
-  //     rejectOnEmpty: false,
-  //     raw: true,
-  //     nest: true,
-  //   });
-  //   if (!row || !row.tokens?.length) return 0;
-
-  //   const before = row.tokens.length;
-  //   const removeSet = new Set(tokensToRemove);
-  //   const kept = row.tokens.filter(t => !removeSet.has(t));
-
-  //   if (kept.length !== before) {
-  //     await this.userFcmToken.update(
-  //       {
-  //         tokens: kept,
-  //       },
-  //       {
-  //         where: {
-  //           id: row.id,
-  //         },
-  //       },
-  //     );
-  //   }
-
-  //   return before - kept.length;
-  // }
 }

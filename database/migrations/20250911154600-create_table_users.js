@@ -2,17 +2,17 @@
 const ProviderEnum = {
   PASSWORD: 'password',
   GOOOGLE: 'google',
-}
+};
 const GenderEnum = {
   MALE: 'male',
   FEMALE: 'female',
   OTHER: 'other',
-}
+};
 const OnboardingStatusEnum = {
   NOT_STARTED: 'not_started',
   IN_PROGRESS: 'in_progress',
   COMPLETED: 'completed',
-}
+};
 module.exports = {
   up: async (queryInterface, Sequelize) => {
     await queryInterface.createTable('users', {
