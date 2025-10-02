@@ -9,9 +9,9 @@ import {
 } from '@nestjs/common';
 import { AuthGuard } from '@nestjs/passport';
 import { ApiBody, ApiResponse, ApiBearerAuth } from '@nestjs/swagger';
-import { NotificationService } from './notification.service';
-import { saveFcmTokenDto } from './dto/notification.dto';
-import { RESPONSES } from '../../common/responses';
+import { NotificationService } from 'src/modules/notifications/notification.service';
+import { saveFcmTokenDto } from 'src/modules/notifications/dto/notification.dto';
+import { RESPONSES } from 'src/common/responses';
 
 @Controller('notification')
 export class FcmController {

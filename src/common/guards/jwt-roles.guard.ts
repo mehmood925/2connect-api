@@ -1,9 +1,9 @@
 import { Injectable, ExecutionContext, UnauthorizedException } from '@nestjs/common';
+import { Response } from 'express';
 import { AuthGuard } from '@nestjs/passport';
 import { Reflector } from '@nestjs/core';
-import { ROLES_KEY } from '../decorators/roles.decorator';
+import { ROLES_KEY } from 'src/common/decorators/roles.decorator';
 import { RoleEnum } from 'src/common/enums';
-import { Response } from 'express';
 
 @Injectable()
 export class JwtRolesGuard extends AuthGuard('jwt') {

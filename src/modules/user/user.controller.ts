@@ -11,10 +11,10 @@ import {
   UseGuards,
 } from '@nestjs/common';
 import { ApiTags, ApiParam, ApiCookieAuth, ApiExcludeEndpoint } from '@nestjs/swagger';
-import { UserService } from './user.service';
-import { RegisterUserDto } from './dto/register-user.dto';
-import { Roles } from 'src/common/decorators/roles.decorator';
-import { RoleEnum } from 'src/common/enums';
+import { UserService } from 'src/modules/user/user.service';
+import { RegisterUserDto } from 'src/modules/user/dto/register-user.dto';
+// import { Roles } from 'src/common/decorators/roles.decorator';
+// import { RoleEnum } from 'src/common/enums';
 import { JwtAuthGuard } from 'src/common/guards/jwt-auth.guard';
 import { RolesGuard } from 'src/common/guards/roles.guard';
 

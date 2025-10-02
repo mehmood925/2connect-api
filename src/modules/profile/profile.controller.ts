@@ -10,9 +10,9 @@ import {
 } from '@nestjs/common';
 import { AuthGuard } from '@nestjs/passport';
 import { ApiTags, ApiResponse, ApiBearerAuth } from '@nestjs/swagger';
-import { ProfileService } from './profile.service';
-import { RESPONSES } from '../../common/responses';
-import { UpdateProfileDto } from './dto/profile.dto'
+import { ProfileService } from 'src/modules/profile/profile.service';
+import { RESPONSES } from 'src/common/responses';
+import { UpdateProfileDto } from 'src/modules/profile/dto/profile.dto'
 
 @ApiTags('Profile')
 @Controller('profile')

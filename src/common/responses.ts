@@ -700,4 +700,41 @@ export const RESPONSES = {
     message: 'success',
     result: true,
   },
+  messageTemplateCreateSuccess: {
+    code: 200,
+    message: 'success',
+    result: true,
+  },
+  messageTemplateCreateFailure: {
+    "code": 400,
+    "message": "Maximum limit of message templates reached",
+    "result": null
+},
+  messageTemplateGetSingleSuccess: {
+    "code": 200,
+    "message": "success",
+    "result": {
+        "id": "5ac32099-39b2-4ee8-85ea-471bc183416d",
+        "title": "firstname",
+        "body": "lastname",
+        "is_active": true
+    }
+},
+  messageTemplateGetAllSuccess: {
+    "code": 200,
+    "message": "success",
+    "result": [
+        {
+            "id": "5ac32099-39b2-4ee8-85ea-471bc183416d",
+            "title": "firstname",
+            "body": "lastname",
+            "is_active": true
+        }
+    ]
+},
+  messageTemplateUpdateSuccess: {
+    code: 200,
+    message: 'success',
+    result: true,
+  },
 } as const;

@@ -1,12 +1,12 @@
 import { NestFactory } from '@nestjs/core';
-import { AppModule } from './app.module';
 import { ConfigService } from '@nestjs/config';
 import { ValidationPipe, VersioningType } from '@nestjs/common';
 import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
-import { ResponseInterceptor } from './common/interceptors/response.interceptor';
-import { LoggerService } from './common/logger/logger.service';
-import { GlobalExceptionFilter } from './common/filters/global-exception.filter';
 import cookieParser from 'cookie-parser';
+import { ResponseInterceptor } from 'src/common/interceptors/response.interceptor';
+import { AppModule } from 'src/app.module';
+import { LoggerService } from 'src/common/logger/logger.service';
+import { GlobalExceptionFilter } from 'src/common/filters/global-exception.filter';
 
 async function bootstrap() {
   try {
@@ -17,6 +17,7 @@ async function bootstrap() {
     app.enableCors({
       origin: '*',
       methods: 'GET,HEAD,PUT,PATCH,POST,DELETE',
+      allowedHeaders: ['Content-Type', 'Accept', 'Authorization'],
       credentials: true,
     });
 
@@ -61,6 +62,13 @@ async function bootstrap() {
 
     const port = parseInt(configService.get('PORT', '3000'), 10);
 
+    process.on('uncaughtException', (error) => {
+      console.log(`Uncaught Exception: ${error.message}`, error.stack);
+    });
+    process.on('unhandledRejection', (reason, promise) => {
+      console.log(`Unhandled Rejection: ${reason}`);
+    });
+    
     await app.listen(port);
   } catch (error) {
     console.error('Failed to start application:', error);

@@ -24,12 +24,12 @@ import {
   ApiExcludeEndpoint,
   ApiBearerAuth,
 } from '@nestjs/swagger';
-import { OnBoardingService } from './onboarding.service';
-import { RESPONSES } from '../../common/responses';
-import { SubmitOnboardingSectionDto } from './dto/onboarding.dto';
 import { FileInterceptor } from '@nestjs/platform-express';
 import * as multer from 'multer';
 import type { Express } from 'express';
+import { OnBoardingService } from 'src/modules/onboarding/onboarding.service';
+import { RESPONSES } from 'src/common/responses';
+import { SubmitOnboardingSectionDto } from 'src/modules/onboarding/dto/onboarding.dto';
 
 const ALLOWED_MIME = new Set([
   'application/pdf',

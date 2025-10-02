@@ -2,8 +2,8 @@ import { Controller, Post, Body, Res, UseGuards, Request, HttpCode } from '@nest
 import { ApiTags, ApiOperation, ApiResponse, ApiBody, ApiBearerAuth } from '@nestjs/swagger';
 import { AuthGuard } from '@nestjs/passport';
 import type { Response } from 'express';
-import { AuthService } from './auth.service';
-import { RESPONSES } from '../../common/responses';
+import { AuthService } from 'src/modules/auth/auth.service';
+import { RESPONSES } from 'src/common/responses';
 import {
   SigninDto,
   SignupDto,
@@ -14,7 +14,7 @@ import {
   VerifyEmailDto,
   ResendVerificationDto,
   VerifyResetPasswordCodeDto,
-} from './dto/auth.dto';
+} from 'src/modules/auth/dto/auth.dto';
 
 @ApiTags('Authentication')
 @Controller('auth')

@@ -1,16 +1,16 @@
 import { BadRequestException, Injectable } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { JwtService } from '@nestjs/jwt';
+import { InjectModel } from '@nestjs/sequelize';
 import { OAuth2Client } from 'google-auth-library';
+import { Op } from 'sequelize';
 import { UserService } from 'src/modules/user/user.service';
-import { AccountNotActiveException, GoogleAuthException } from './exceptions/auth.exceptions';
+import { AccountNotActiveException, GoogleAuthException } from 'src/modules/auth/exceptions/auth.exceptions';
 import { User } from 'src/common/entities/user.entity';
 import { CodeTypeEnum, ProviderEnum } from 'src/common/enums';
 import { Role } from 'src/common/entities/role.entity';
-import { SignupDto, SigninDto, GoogleSigninDto } from './dto/auth.dto';
-import { InjectModel } from '@nestjs/sequelize';
-import { VerificationCode } from '../../common/entities/verification-code.entity';
-import { Op } from 'sequelize';
+import { SignupDto, SigninDto, GoogleSigninDto } from 'src/modules/auth/dto/auth.dto';
+import { VerificationCode } from 'src/common/entities/verification-code.entity';
 
 @Injectable()
 export class AuthService {

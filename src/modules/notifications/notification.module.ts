@@ -1,12 +1,12 @@
 import { Module } from '@nestjs/common';
 import { ConfigModule, ConfigService } from '@nestjs/config';
 import { SequelizeModule } from '@nestjs/sequelize';
-import { NotificationService } from './notification.service';
-import { FcmController } from './notification.controller';
-import { UserFcmToken } from '../../common/entities/user-fcm-token.entity';
 import * as admin from 'firebase-admin';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
+import { NotificationService } from 'src/modules/notifications/notification.service';
+import { FcmController } from 'src/modules/notifications/notification.controller';
+import { UserFcmToken } from 'src/common/entities/user-fcm-token.entity';
 
 export const FIREBASE_APP = 'FIREBASE_APP';
 

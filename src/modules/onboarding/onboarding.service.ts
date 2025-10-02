@@ -5,19 +5,19 @@ import {
   InternalServerErrorException,
 } from '@nestjs/common';
 import axios from 'axios';
+import { InjectModel } from '@nestjs/sequelize';
+import { ConfigService } from '@nestjs/config';
+import { Op } from 'sequelize';
+import * as admin from 'firebase-admin';
 import { OnboardingSection } from 'src/common/entities/onboarding-section.entity';
 import { OnboardingQuestion } from 'src/common/entities/onboarding-question.entity';
 import { UserOnboardingAnswer } from 'src/common/entities/user-onboarding-answer.entity';
-import { User } from '../../common/entities/user.entity';
-import { Role } from '../../common/entities/role.entity';
-import { InjectModel } from '@nestjs/sequelize';
-import { ConfigService } from '@nestjs/config';
-import { SubmitOnboardingSectionDto } from './dto/onboarding.dto';
-import { S3Service } from '../../utils/s3.service';
-import { UserService } from '../user/user.service';
-import { NotificationService } from '../notifications/notification.service';
-import { Op } from 'sequelize';
-import * as admin from 'firebase-admin';
+import { User } from 'src/common/entities/user.entity';
+import { Role } from 'src/common/entities/role.entity';
+import { SubmitOnboardingSectionDto } from 'src/modules/onboarding/dto/onboarding.dto';
+import { S3Service } from 'src/common/utils/s3.service';
+import { UserService } from 'src/modules/user/user.service';
+import { NotificationService } from 'src/modules/notifications/notification.service';
 
 @Injectable()
 export class OnBoardingService {

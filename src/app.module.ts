@@ -1,19 +1,19 @@
 import { Module } from '@nestjs/common';
 import { ConfigModule } from '@nestjs/config';
-import { ThrottlerModule } from './config/throttle.module';
+import { ThrottlerModule } from 'src/config/throttle.module';
 import { TerminusModule } from '@nestjs/terminus';
-import { LoggerModule } from './common/logger/logger.module';
-import databaseConfig from './config/database.config';
-import { UserModule } from './modules/user/user.module';
-import { AuthModule } from './modules/auth/auth.module';
-import { DatabaseModule } from './config/database.module';
-import { MatchesModule } from './modules/matches/matches.module';
-import { AiConversationsModule } from './modules/ai-conversations/ai-conversations.module';
-import { OnBoardingModule } from './modules/onboarding/onboarding.module';
-import { DashboardModule } from './modules/dashboard/dashboard.module';
-import { ProfileModule } from './modules/profile/profile.module';
-import { NotificationModule } from './modules/notifications/notification.module';
-import { MessageTemplatesModule } from './modules/message-templates/message-templates.module';
+import { LoggerModule } from 'src/common/logger/logger.module';
+import databaseConfig from 'src/config/database.config';
+import { UserModule } from 'src/modules/user/user.module';
+import { AuthModule } from 'src/modules/auth/auth.module';
+import { DatabaseModule } from 'src/config/database.module';
+import { MatchesModule } from 'src/modules/matches/matches.module';
+import { AiConversationsModule } from 'src/modules/ai-conversations/ai-conversations.module';
+import { OnBoardingModule } from 'src/modules/onboarding/onboarding.module';
+import { DashboardModule } from 'src/modules/dashboard/dashboard.module';
+import { ProfileModule } from 'src/modules/profile/profile.module';
+import { NotificationModule } from 'src/modules/notifications/notification.module';
+import { MessageTemplatesModule } from 'src/modules/message-templates/message-templates.module';
 
 @Module({
   imports: [

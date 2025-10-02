@@ -1,9 +1,9 @@
 import { Module } from '@nestjs/common';
-import { DashboardService } from './dashboard.service';
-import { DashboardController } from './dashboard.controller';
 import { SequelizeModule } from '@nestjs/sequelize';
-import { DailyAnalytics } from '../../common/entities/daily-analytic.entity';
-import { UserActivityLog } from '../../common/entities/user-activity-log.entity';
+import { DashboardService } from 'src/modules/dashboard/dashboard.service';
+import { DashboardController } from 'src/modules/dashboard/dashboard.controller';
+import { DailyAnalytics } from 'src/common/entities/daily-analytic.entity';
+import { UserActivityLog } from 'src/common/entities/user-activity-log.entity';
 
 @Module({
   imports: [SequelizeModule.forFeature([DailyAnalytics, UserActivityLog])],
