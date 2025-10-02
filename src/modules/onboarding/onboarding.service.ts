@@ -179,6 +179,7 @@ export class OnBoardingService {
     const progressData: any = await this.getOnboardingProgress(userId);
     if (progressData.progress === 100) {
       await this.userModel.update({ onboarding_status: 'completed' }, { where: { id: userId } });
+      // add count in daily_analytics
       return {
         onboarding_status: 'completed',
       };
@@ -372,7 +373,7 @@ export class OnBoardingService {
           'Content-Type': 'application/json',
         },
       });
-
+      
       return true;
     } catch (error) {
       throw new InternalServerErrorException(`Failed to fetch AI summary: ${error.message}`);
@@ -410,7 +411,7 @@ export class OnBoardingService {
           },
         },
       );
-
+      // add count in daily_analytics (personas)
       return true;
     } catch (error) {
       throw new InternalServerErrorException(`Failed to approve AI summary: ${error.message}`);
@@ -442,6 +443,7 @@ export class OnBoardingService {
       status: 'draft',
       version,
     });
+    // add count in daily_analytics (summaries)
 
     // 2) Prepare FCM data payload
     const data: Record<string, string> = {
@@ -453,7 +455,7 @@ export class OnBoardingService {
 
     // 3) Send FCM to all user tokens (if any)
     const tokens: any = await this.notificationService.getFcmTokens(userId);
-
+    
     if (Array.isArray(tokens) && tokens.length > 0) {
       await this.notificationService.sendToUser(
         String(userId),

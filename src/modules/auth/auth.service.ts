@@ -36,6 +36,7 @@ export class AuthService {
 
     const verificationCode = await this.createCode(user.id, CodeTypeEnum.EMAIL_VERIFICATION);
     // sendEmail();
+    // add count in daily_analytics
 
     return {
       user,
@@ -176,7 +177,7 @@ export class AuthService {
     if (user.is_email_verified === false) {
       const verificationCode = await this.createCode(user.id, CodeTypeEnum.EMAIL_VERIFICATION);
       // sendEmail();
-
+      // add count in daily_analytics
       return {
         user: {
           id: user.id,
@@ -281,6 +282,7 @@ export class AuthService {
         provider: 'google',
         is_email_verified: email_verified || false,
       } as any);
+      // add count in daily_analytics
     } else if (user.provider !== ProviderEnum.GOOGLE) {
       throw new BadRequestException(
         'An account with this email already exists. Please signin via email and password!',
@@ -299,6 +301,7 @@ export class AuthService {
       },
     );
     const access_token = this.generateToken(user);
+    // add count in daily_analytics
     return { user, access_token };
   }
 
