@@ -207,7 +207,7 @@ export class AuthService {
       access_token,
     };
   }
-
+  
   async googleSignIn(googleSignInDto: GoogleSigninDto) {
     const token = googleSignInDto.token?.trim();
     if (!token) throw new GoogleAuthException();
@@ -222,7 +222,7 @@ export class AuthService {
     let given_name = '';
     let family_name = '';
     let email_verified = false;
-
+    let googleData;
     if (isJwt) {
       const ticket = await this.googleClient.verifyIdToken({
         idToken: token,
@@ -231,7 +231,8 @@ export class AuthService {
 
       const payload = ticket.getPayload();
       if (!payload?.email) throw new GoogleAuthException();
-
+      console.log({payload})
+      googleData = payload;
       email = payload.email;
       given_name = payload.given_name || '';
       family_name = payload.family_name || '';
@@ -249,6 +250,7 @@ export class AuthService {
 
       if (!resp.ok) throw new GoogleAuthException();
       const profile = await resp.json();
+      googleData = profile;
 
       email = profile.email;
       given_name = profile.given_name || '';
@@ -302,7 +304,7 @@ export class AuthService {
     );
     const access_token = this.generateToken(user);
     // add count in daily_analytics
-    return { user, access_token };
+    return { user, access_token, googleData };
   }
 
   async forgotPassword(email: string) {
