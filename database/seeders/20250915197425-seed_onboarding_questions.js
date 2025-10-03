@@ -47,9 +47,18 @@ const QUESTIONS = [
     input_type: 'single_select',
     comma_separated: false,
     options: [
-      { label: 'Male', value: 'male' },
-      { label: 'Female', value: 'female' },
-      { label: 'Other', value: 'other' },
+      { 
+        label: 'Male', 
+        value: 'Male' 
+      },
+      { 
+        label: 'Female', 
+        value: 'Female' 
+      },
+      { 
+        label: 'Other', 
+        value: 'Other' 
+      },
     ],
     suggestion_chips: 'What is your gender?',
     guide_text: '',
@@ -85,9 +94,18 @@ const QUESTIONS = [
     input_type: 'multi_select',
     comma_separated: false,
     options: [
-      { label: 'Upload Resume', value: 'resume' },
-      { label: 'LinkedIn profile', value: 'linkedin' },
-      { label: 'Brief professional background', value: 'bio' },
+      { 
+        label: 'Upload Resume', 
+        value: 'Upload Resume' 
+      },
+      { 
+        label: 'LinkedIn profile',
+        value: 'LinkedIn profile' 
+      },
+      { 
+        label: 'Brief professional background', 
+        value: 'Brief professional background' 
+      },
     ],
     suggestion_chips: 'Please select any option or all available options.',
     guide_text: '',
@@ -178,20 +196,38 @@ const QUESTIONS = [
     input_type: 'single_select',
     comma_separated: false,
     options: [
-      { label: 'Raising capital for my start-up', value: 'raising_capital' },
+      { 
+        label: 'Raising capital for my start-up', 
+        value: 'Raising capital for my start-up' 
+      },
       {
         label: 'Finding investment opportunities (as a VC, angel, etc.)',
-        value: 'investor_opportunities',
+        value: 'Finding investment opportunities (as a VC, angel, etc.)',
       },
-      { label: 'Generating qualified sales leads for my business', value: 'generating_leads' },
-      { label: 'Finding a mentor or career advisor', value: 'seeking_mentorship' },
-      { label: 'Offering mentorship to others', value: 'offering_mentorship' },
+      { 
+        label: 'Generating qualified sales leads for my business', 
+        value: 'Generating qualified sales leads for my business' 
+      },
+      { 
+        label: 'Finding a mentor or career advisor', 
+        value: 'Finding a mentor or career advisor' 
+      },
+      { 
+        label: 'Offering mentorship to others', 
+        value: 'Offering mentorship to others' 
+      },
       {
         label: 'Exploring strategic partnerships or collaborations',
-        value: 'strategic_partnerships',
+        value: 'Exploring strategic partnerships or collaborations',
       },
-      { label: 'Recruiting for a key role', value: 'recruiting' },
-      { label: 'General learning and professional development', value: 'learning_dev' },
+      { 
+        label: 'Recruiting for a key role', 
+        value: 'Recruiting for a key role' 
+      },
+      { 
+        label: 'General learning and professional development', 
+        value: 'General learning and professional development' 
+      },
     ],
     suggestion_chips: 'Select one primary goal.',
     guide_text: '',
@@ -202,7 +238,7 @@ const QUESTIONS = [
     nested_question: {
       kind: 'branches',
       branches: {
-        raising_capital: [
+        "Raising capital for my start-up": [
           {
             code: 'funding_stage',
           },
@@ -213,7 +249,7 @@ const QUESTIONS = [
             code: 'key_metrics',
           },
         ],
-        investor_opportunities: [
+        "Finding investment opportunities (as a VC, angel, etc.)": [
           {
             code: 'stage_preference',
           },
@@ -221,7 +257,7 @@ const QUESTIONS = [
             code: 'industry_focus_areas',
           },
         ],
-        generating_leads: [
+        "Generating qualified sales leads for my business": [
           {
             code: 'ideal_customer_profile',
           },
@@ -229,7 +265,7 @@ const QUESTIONS = [
             code: 'buying_signals',
           },
         ],
-        seeking_mentorship: [
+        "Finding a mentor or career advisor": [
           {
             code: 'skills_to_learn',
           },
@@ -237,7 +273,7 @@ const QUESTIONS = [
             code: 'career_hurdles',
           },
         ],
-        offering_mentorship: [
+        "Offering mentorship to others": [
           {
             code: 'mentorship_areas',
           },
@@ -245,7 +281,7 @@ const QUESTIONS = [
             code: 'ideal_mentees',
           },
         ],
-        strategic_partnerships: [
+        "Exploring strategic partnerships or collaborations": [
           {
             code: 'partnership_type',
           },
@@ -253,7 +289,7 @@ const QUESTIONS = [
             code: 'ideal_partner_profile',
           },
         ],
-        recruiting: [
+        "Recruiting for a key role": [
           {
             code: 'role_title_responsibilities',
           },
@@ -264,7 +300,7 @@ const QUESTIONS = [
             code: 'culture_values',
           },
         ],
-        learning_dev: [
+        "General learning and professional development": [
           {
             code: 'topics_exploring',
           },
@@ -337,12 +373,30 @@ const QUESTIONS = [
     input_type: 'multi_select',
     comma_separated: false,
     options: [
-      { label: 'Pre-seed', value: 'pre_seed' },
-      { label: 'Seed', value: 'seed' },
-      { label: 'Series A', value: 'series_a' },
-      { label: 'Series B+', value: 'series_b' },
-      { label: 'Revenue-generating', value: 'revenue_generating' },
-      { label: 'Still pre-product', value: 'still_pre_product' },
+      { 
+        label: 'Pre-seed', 
+        value: 'Pre-seed' 
+      },
+      { 
+        label: 'Seed', 
+        value: 'Seed' 
+      },
+      { 
+        label: 'Series A', 
+        value: 'Series A' 
+      },
+      { 
+        label: 'Series B+',
+        value: 'Series B+'
+      },
+      { 
+        label: 'Revenue-generating', 
+        value: 'Revenue-generating' 
+      },
+      { 
+        label: 'Still pre-product', 
+        value: 'Still pre-product'
+      },
     ],
     suggestion_chips: 'What is your preferred stage?',
     guide_text: '',
@@ -361,14 +415,38 @@ const QUESTIONS = [
     input_type: 'multi_select',
     comma_separated: false,
     options: [
-      { label: 'AI', value: 'ai' },
-      { label: 'Fintech', value: 'fintech' },
-      { label: 'Health Tech', value: 'health_tech' },
-      { label: 'Consumer', value: 'consumer' },
-      { label: 'Deep Tech', value: 'deep_tech' },
-      { label: 'Ed Tech', value: 'ed_tech' },
-      { label: 'Web3', value: 'web3' },
-      { label: 'Other', value: 'other' },
+      { 
+        label: 'AI', 
+        value: 'AI' 
+      },
+      { 
+        label: 'Fintech', 
+        value: 'Fintech' 
+      },
+      { 
+        label: 'Health Tech', 
+        value: 'Health Tech' 
+      },
+      { 
+        label: 'Consumer', 
+        value: 'Consumer' 
+      },
+      { 
+        label: 'Deep Tech', 
+        value: 'Deep Tech' 
+      },
+      { 
+        label: 'Ed Tech', 
+        value: 'Ed Tech' 
+      },
+      { 
+        label: 'Web3', 
+        value: 'Web3' 
+      },
+      { 
+        label: 'Other', 
+        value: 'Other' 
+      },
     ],
     suggestion_chips: 'What are the key areas of ndustry focus?',
     guide_text: '',
@@ -683,13 +761,16 @@ const QUESTIONS = [
     options: [
       {
         label: 'Quality over Quantity: Only a few highly-vetted matches',
-        value: 'quality_over_quantity',
+        value: 'Quality over Quantity: Only a few highly-vetted matches',
       },
       {
         label: `Steady Flow: A regular system of relevant connections while you're active on the platform`,
-        value: 'steady_flow',
+        value: `Steady Flow: A regular system of relevant connections while you're active on the platform`,
       },
-      { label: 'Event-based: High volume during a specific time', value: 'event_based' },
+      { 
+        label: 'Event-based: High volume during a specific time', 
+        value: 'Event-based: High volume during a specific time' 
+      },
     ],
     suggestion_chips: null,
     guide_text: '',
@@ -708,9 +789,18 @@ const QUESTIONS = [
     input_type: 'single_select',
     comma_separated: false,
     options: [
-      { label: 'Formal and direct', value: 'formal_direct' },
-      { label: 'Casual and conversational', value: 'casual_conversational' },
-      { label: 'Data-driven and to the point', value: 'data_driven' },
+      {
+        label: 'Formal and direct',
+        value: 'Formal and direct' 
+      },
+      { 
+        label: 'Casual and conversational', 
+        value: 'Casual and conversational' 
+      },
+      { 
+        label: 'Data-driven and to the point', 
+        value: 'Data-driven and to the point' 
+      },
     ],
     suggestion_chips: null,
     guide_text: '',
@@ -729,9 +819,18 @@ const QUESTIONS = [
     input_type: 'single_select',
     comma_separated: false,
     options: [
-      { label: 'An AI-facilitated email connecting us both.', value: 'email_intro' },
-      { label: 'A message within the Reciprocity App.', value: 'in_app_message' },
-      { label: 'A scheduled 15-minute video call with a shared agenda.', value: 'video_call' },
+      { 
+        label: 'An AI-facilitated email connecting us both', 
+        value: 'An AI-facilitated email connecting us both' 
+      },
+      { 
+        label: 'A message within the Reciprocity App', 
+        value: 'A message within the Reciprocity App' 
+      },
+      { 
+        label: 'A scheduled 15-minute video call with a shared agenda', 
+        value: 'A scheduled 15-minute video call with a shared agenda' 
+      },
     ],
     suggestion_chips: null,
     guide_text: '',
