@@ -6,6 +6,7 @@ import { User } from 'src/common/entities/user.entity';
 import { UserSummaries } from 'src/common/entities/user-summaries.entity';
 import { UpdateProfileDto, UpdateAvatarDto } from 'src/modules/profile/dto/profile.dto';
 import { S3Service } from 'src/common/utils/s3.service';
+import { UserDocument } from 'src/common/entities/user-document.entity';
 
 @Injectable()
 export class ProfileService {
@@ -28,6 +29,10 @@ export class ProfileService {
         {
           model: Role,
           attributes: ['id', 'title'],
+        },
+        {
+          model: UserDocument,
+          attributes: ['url'],
         },
       ],
       raw: true,

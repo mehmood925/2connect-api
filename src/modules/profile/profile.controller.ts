@@ -4,6 +4,7 @@ import {
   Patch,
   Post,
   Delete,
+  Query,
   Body,
   UseGuards,
   Request,
@@ -20,6 +21,7 @@ import { ApiTags, ApiResponse, ApiBearerAuth, ApiConsumes, ApiBody } from '@nest
 import { ProfileService } from 'src/modules/profile/profile.service';
 import { RESPONSES } from 'src/common/responses';
 import { UpdateProfileDto, UpdateAvatarDto } from 'src/modules/profile/dto/profile.dto';
+import { S3Service } from 'src/common/utils/s3.service';
 
 // Allowed types: jpg, jpeg, png
 const ALLOWED_MIME = new Set<string>([
@@ -32,7 +34,9 @@ const MAX_BYTES = 5 * 1024 * 1024; // 5 MB
 @ApiTags('Profile')
 @Controller('profile')
 export class ProfileController {
-  constructor(private readonly profileService: ProfileService) {}
+  constructor(private readonly profileService: ProfileService,
+    private readonly s3: S3Service
+  ) {}
 
   @Get('get-profile')
   @HttpCode(200)
@@ -47,6 +51,13 @@ export class ProfileController {
     const userId = req.user.id;
     const response = this.profileService.getProfileData(userId);
     return response;
+  }
+
+  @Get('stream-file')
+  async stream(@Query('url') url: string, @Res() res: any) {
+    if (!url) throw new BadRequestException('Missing url');
+    // inline=true for images; pass inline=false to force download (resumes)
+    await this.s3.streamToResponseByUrl(res, url, { inline: true });
   }
 
   @Patch('update-profile')
@@ -138,7 +149,7 @@ export class ProfileController {
     return response;
   }
 
-  @Delete('delete-avatar/:url')
+  @Delete('delete-avatar')
   @HttpCode(200)
   @UseGuards(AuthGuard('jwt'))
   @ApiBearerAuth()
@@ -149,10 +160,10 @@ export class ProfileController {
   })
   async deleteProfileAvatar(
     @Request() req,
+    @Query('url') url: string,
     @Res({ passthrough: true }) res: Response,
   ) {
     const userId = req.user.id;
-    const url = req.params.url;
     const response = this.profileService.deleteProfileAvatar(url, userId);
     return response;
   }

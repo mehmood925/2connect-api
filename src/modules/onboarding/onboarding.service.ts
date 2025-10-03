@@ -8,7 +8,6 @@ import axios from 'axios';
 import { InjectModel } from '@nestjs/sequelize';
 import { ConfigService } from '@nestjs/config';
 import { Op } from 'sequelize';
-import * as admin from 'firebase-admin';
 import { OnboardingSection } from 'src/common/entities/onboarding-section.entity';
 import { OnboardingQuestion } from 'src/common/entities/onboarding-question.entity';
 import { UserOnboardingAnswer } from 'src/common/entities/user-onboarding-answer.entity';
@@ -19,6 +18,7 @@ import { SubmitOnboardingSectionDto } from 'src/modules/onboarding/dto/onboardin
 import { S3Service } from 'src/common/utils/s3.service';
 import { UserService } from 'src/modules/user/user.service';
 import { NotificationService } from 'src/modules/notifications/notification.service';
+import { UserDocument } from 'src/common/entities/user-document.entity';
 
 type SummaryReadyBody = {
   userId: string;
@@ -29,6 +29,8 @@ const FCM_DATA_BUDGET_BYTES = 3500; // keep data payload safely under 4KB
 @Injectable()
 export class OnBoardingService {
   constructor(
+    @InjectModel(UserDocument)
+    private userDocumentModel: typeof UserDocument,
     @InjectModel(OnboardingSection)
     private onboardingSectionModel: typeof OnboardingSection,
     @InjectModel(UserSummaries)
@@ -90,7 +92,27 @@ export class OnBoardingService {
       originalName: file.originalname,
       keyPrefix,
     });
-
+    const savedResume = await this.userDocumentModel.findOne({
+      where: {
+        user_id: userId
+      },
+      attributes: ['url'],
+      raw: true,
+      nest: true,
+    })
+    if (savedResume?.url) {
+       this.userDocumentModel.update(
+        { url: uploaded.url },
+        { where: { user_id: userId } },
+      );
+    } else {
+      await this.userDocumentModel.create({
+        user_id: userId,
+        type: 'resume',
+        url: uploaded.url,
+      })
+    }
+    
     return {
       url: uploaded.url,
       key: uploaded.key,
