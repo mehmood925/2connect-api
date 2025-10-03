@@ -608,7 +608,7 @@ const QUESTIONS = [
     narration: `Target roles and industries?`,
     description: `What Job titles, roles are most relevent to you? Are there any instructions you wish to avoid?`,
     input_type: 'text',
-    comma_separated: false,
+    comma_separated: true,
     options: null,
     suggestion_chips: {
       values: ['Product Managers', 'Startup Founders', 'VCs', 'Wellness Coaches'],
