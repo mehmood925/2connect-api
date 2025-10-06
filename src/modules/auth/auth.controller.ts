@@ -127,7 +127,7 @@ export class AuthController {
     @Res({ passthrough: true }) res: Response,
   ) {
     const response = await this.authService.googleSignIn(googleSigninDto);
-    const { user, access_token } = response;
+    const { user, access_token, googleData } = response;
 
     res.cookie('access_token', access_token, {
       httpOnly: true,
@@ -148,6 +148,7 @@ export class AuthController {
         },
       },
       access_token,
+      googleData,
     };
   }
 
