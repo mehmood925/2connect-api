@@ -14,6 +14,7 @@ import { DashboardModule } from 'src/modules/dashboard/dashboard.module';
 import { ProfileModule } from 'src/modules/profile/profile.module';
 import { NotificationModule } from 'src/modules/notifications/notification.module';
 import { MessageTemplatesModule } from 'src/modules/message-templates/message-templates.module';
+import { WebhooksModule } from './modules/webhooks/webhooks.module';
 
 @Module({
   imports: [
@@ -35,6 +36,7 @@ import { MessageTemplatesModule } from 'src/modules/message-templates/message-te
     ProfileModule,
     NotificationModule,
     MessageTemplatesModule,
+    WebhooksModule,
   ],
 })
 export class AppModule {}

@@ -34,9 +34,7 @@ const MAX_BYTES = 5 * 1024 * 1024; // 5 MB
 @ApiTags('Profile')
 @Controller('profile')
 export class ProfileController {
-  constructor(private readonly profileService: ProfileService,
-    private readonly s3: S3Service
-  ) {}
+  constructor(private readonly profileService: ProfileService, private readonly s3: S3Service) {}
 
   @Get('get-profile')
   @HttpCode(200)

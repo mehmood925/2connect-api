@@ -207,7 +207,7 @@ export class AuthService {
       access_token,
     };
   }
-  
+
   async googleSignIn(googleSignInDto: GoogleSigninDto) {
     const token = googleSignInDto.token?.trim();
     if (!token) throw new GoogleAuthException();
@@ -232,7 +232,7 @@ export class AuthService {
 
       const payload = ticket.getPayload();
       if (!payload?.email) throw new GoogleAuthException();
-      console.log({payload})
+      console.log({ payload });
       googleData = payload;
       email = payload.email;
       given_name = payload.given_name || '';
@@ -259,7 +259,6 @@ export class AuthService {
       family_name = profile.family_name || '';
       email_verified = !!profile.email_verified;
       picture = profile?.picture || '';
-
 
       if (!email) throw new GoogleAuthException();
     }

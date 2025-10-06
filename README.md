@@ -8,11 +8,9 @@ A. Required dependencies
 
 3. PostgreSQL v15+
 
-
 B. Setup Environment
 
 1. Create a .env file in the project root directory. Use .example.env file for reference
-
 
 C. Install Dependencies > Run Database setup
 
@@ -22,14 +20,16 @@ C. Install Dependencies > Run Database setup
 
 3. npm run seed
 
-
 D. Run the server
 
 # development
+
 npm run start
 
 # watch mode
+
 npm run start:dev
 
 # production mode
+
 npm run start:prod

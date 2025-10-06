@@ -236,14 +236,14 @@ export class OnBoardingController {
     return response;
   }
 
-  @Post('summary-ready')
-  @HttpCode(200)
-  async summaryReadyWebhook(
-    @Request() req,
-    @Body() body: any,
-    @Res({ passthrough: true }) res: Response,
-  ) {
-    const response = this.onBoardingService.summaryReadyWebhook(body);
-    return response;
-  }
+  // @Post('summary-ready')
+  // @HttpCode(200)
+  // async summaryReadyWebhook(
+  //   @Request() req,
+  //   @Body() body: any,
+  //   @Res({ passthrough: true }) res: Response,
+  // ) {
+  //   const response = this.onBoardingService.summaryReadyWebhook(body);
+  //   return response;
+  // }
 }

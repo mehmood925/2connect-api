@@ -20,10 +20,10 @@ import { UserService } from 'src/modules/user/user.service';
 import { NotificationService } from 'src/modules/notifications/notification.service';
 import { UserDocument } from 'src/common/entities/user-document.entity';
 
-type SummaryReadyBody = {
-  userId: string;
-  summary: unknown; // any JSON-serializable payload
-};
+// type SummaryReadyBody = {
+//   userId: string;
+//   summary: unknown; // any JSON-serializable payload
+// };
 const FCM_DATA_BUDGET_BYTES = 3500; // keep data payload safely under 4KB
 
 @Injectable()
@@ -94,25 +94,22 @@ export class OnBoardingService {
     });
     const savedResume = await this.userDocumentModel.findOne({
       where: {
-        user_id: userId
+        user_id: userId,
       },
       attributes: ['url'],
       raw: true,
       nest: true,
-    })
+    });
     if (savedResume?.url) {
-       this.userDocumentModel.update(
-        { url: uploaded.url },
-        { where: { user_id: userId } },
-      );
+      this.userDocumentModel.update({ url: uploaded.url }, { where: { user_id: userId } });
     } else {
       await this.userDocumentModel.create({
         user_id: userId,
         type: 'resume',
         url: uploaded.url,
-      })
+      });
     }
-    
+
     return {
       url: uploaded.url,
       key: uploaded.key,
@@ -395,7 +392,7 @@ export class OnBoardingService {
           'Content-Type': 'application/json',
         },
       });
-      
+
       return true;
     } catch (error) {
       throw new InternalServerErrorException(`Failed to fetch AI summary: ${error.message}`);
@@ -440,56 +437,56 @@ export class OnBoardingService {
     }
   }
 
-  async summaryReadyWebhook(body: SummaryReadyBody) {
-    const { userId, summary } = body || ({} as SummaryReadyBody);
-    if (!userId || summary === undefined || summary === null) {
-      throw new BadRequestException('userId and summary are required');
-    }
+  // async summaryReadyWebhook(body: SummaryReadyBody) {
+  //   const { userId, summary } = body || ({} as SummaryReadyBody);
+  //   if (!userId || summary === undefined || summary === null) {
+  //     throw new BadRequestException('userId and summary are required');
+  //   }
 
-    // 1) Persist summary (versioned)
-    const latest: any = await this.userSummaryModel.findOne({
-      where: { user_id: userId },
-      attributes: ['version'],
-      order: [['version', 'DESC']],
-      raw: true,
-      nest: true,
-    });
+  //   // 1) Persist summary (versioned)
+  //   const latest: any = await this.userSummaryModel.findOne({
+  //     where: { user_id: userId },
+  //     attributes: ['version'],
+  //     order: [['version', 'DESC']],
+  //     raw: true,
+  //     nest: true,
+  //   });
 
-    const version = (latest?.version ?? 0) + 1;
+  //   const version = (latest?.version ?? 0) + 1;
 
-    let summaryStr = JSON.stringify(summary ?? {});
+  //   let summaryStr = JSON.stringify(summary ?? {});
 
-    await this.userSummaryModel.create({
-      user_id: userId,
-      summary: summaryStr, // tip: store as JSONB later to avoid stringify
-      status: 'draft',
-      version,
-    });
-    // add count in daily_analytics (summaries)
+  //   await this.userSummaryModel.create({
+  //     user_id: userId,
+  //     summary: summaryStr, // tip: store as JSONB later to avoid stringify
+  //     status: 'draft',
+  //     version,
+  //   });
+  //   // add count in daily_analytics (summaries)
 
-    // 2) Prepare FCM data payload
-    const data: Record<string, string> = {
-      type: 'SUMMARY_READY',
-      userId: String(userId),
-      version: String(version),
-      summary: summaryStr,
-    };
+  //   // 2) Prepare FCM data payload
+  //   const data: Record<string, string> = {
+  //     type: 'SUMMARY_READY',
+  //     userId: String(userId),
+  //     version: String(version),
+  //     summary: summaryStr,
+  //   };
 
-    // 3) Send FCM to all user tokens (if any)
-    const tokens: any = await this.notificationService.getFcmTokens(userId);
-    
-    if (Array.isArray(tokens) && tokens.length > 0) {
-      await this.notificationService.sendToUser(
-        String(userId),
-        tokens,
-        'Your AI summary is ready',
-        'Tap to review and approve.',
-        data,
-      );
-    } else {
-      console.log(`No FCM tokens found for user ${userId}`);
-    }
+  //   // 3) Send FCM to all user tokens (if any)
+  //   const tokens: any = await this.notificationService.getFcmTokens(userId);
 
-    return true;
-  }
+  //   if (Array.isArray(tokens) && tokens.length > 0) {
+  //     await this.notificationService.sendToUser(
+  //       String(userId),
+  //       tokens,
+  //       'Your AI summary is ready',
+  //       'Tap to review and approve.',
+  //       data,
+  //     );
+  //   } else {
+  //     console.log(`No FCM tokens found for user ${userId}`);
+  //   }
+
+  //   return true;
+  // }
 }

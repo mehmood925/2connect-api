@@ -148,64 +148,63 @@ export class S3Service {
   }
 
   /**
- * Stream an S3 object (by URL) directly to the HTTP response.
- * - For images/avatars: set inline = true  (renders in browser)
- * - For resumes/PDFs:   set inline = false (forces download)
- */
-async streamToResponseByUrl(
-  res: Response,
-  fileUrl: string,
-  opts: { inline?: boolean; downloadName?: string; extraCacheControl?: string } = {},
-): Promise<void> {
-  const { inline = true, downloadName, extraCacheControl } = opts;
+   * Stream an S3 object (by URL) directly to the HTTP response.
+   * - For images/avatars: set inline = true  (renders in browser)
+   * - For resumes/PDFs:   set inline = false (forces download)
+   */
+  async streamToResponseByUrl(
+    res: Response,
+    fileUrl: string,
+    opts: { inline?: boolean; downloadName?: string; extraCacheControl?: string } = {},
+  ): Promise<void> {
+    const { inline = true, downloadName, extraCacheControl } = opts;
 
-  // Reuse your URL → {bucket,key} parser
-  const parsed = this.parseS3Url(fileUrl);
-  if (!parsed) {
-    res.status(400).send('Unsupported S3 URL format');
-    return;
+    // Reuse your URL → {bucket,key} parser
+    const parsed = this.parseS3Url(fileUrl);
+    if (!parsed) {
+      res.status(400).send('Unsupported S3 URL format');
+      return;
+    }
+
+    const { bucket, key } = parsed;
+
+    try {
+      const out = await this.s3.send(new GetObjectCommand({ Bucket: bucket, Key: key }));
+
+      // Default headers
+      const contentType = out.ContentType ?? 'application/octet-stream';
+      const contentLength = out.ContentLength ?? undefined;
+      const etag = out.ETag ?? undefined;
+      const lastModified = out.LastModified?.toUTCString();
+      const cacheControl =
+        extraCacheControl ?? out.CacheControl ?? (inline ? 'public, max-age=300' : 'no-store'); // adjust for your case
+
+      // Content-Disposition (inline vs attachment)
+      const safeName =
+        downloadName ??
+        key.split('/').pop() ??
+        (contentType.startsWith('image/') ? 'image' : 'file');
+
+      const disposition = inline
+        ? `inline; filename="${safeName}"`
+        : `attachment; filename="${safeName}"`;
+
+      // Set headers before streaming
+      res.setHeader('Content-Type', contentType);
+      res.setHeader('Content-Disposition', disposition);
+      if (cacheControl) res.setHeader('Cache-Control', cacheControl);
+      if (etag) res.setHeader('ETag', etag);
+      if (lastModified) res.setHeader('Last-Modified', lastModified);
+      if (typeof contentLength === 'number')
+        res.setHeader('Content-Length', contentLength.toString());
+
+      // Stream body to client (handles backpressure & errors)
+      // Body is a Node.js Readable stream in AWS SDK v3 (Node)
+      await pipeline(out.Body as NodeJS.ReadableStream, res);
+    } catch (err) {
+      this.logger.error(`streamToResponseByUrl failed for ${bucket}/${key}: ${String(err)}`);
+      // Avoid leaking internal error details to client
+      if (!res.headersSent) res.status(404).send('File not found or access denied');
+    }
   }
-
-  const { bucket, key } = parsed;
-
-  try {
-    const out = await this.s3.send(new GetObjectCommand({ Bucket: bucket, Key: key }));
-
-    // Default headers
-    const contentType = out.ContentType ?? 'application/octet-stream';
-    const contentLength = out.ContentLength ?? undefined;
-    const etag = out.ETag ?? undefined;
-    const lastModified = out.LastModified?.toUTCString();
-    const cacheControl =
-      extraCacheControl ??
-      out.CacheControl ??
-      (inline ? 'public, max-age=300' : 'no-store'); // adjust for your case
-
-    // Content-Disposition (inline vs attachment)
-    const safeName =
-      downloadName ??
-      key.split('/').pop() ??
-      (contentType.startsWith('image/') ? 'image' : 'file');
-
-    const disposition = inline
-      ? `inline; filename="${safeName}"`
-      : `attachment; filename="${safeName}"`;
-
-    // Set headers before streaming
-    res.setHeader('Content-Type', contentType);
-    res.setHeader('Content-Disposition', disposition);
-    if (cacheControl) res.setHeader('Cache-Control', cacheControl);
-    if (etag) res.setHeader('ETag', etag);
-    if (lastModified) res.setHeader('Last-Modified', lastModified);
-    if (typeof contentLength === 'number') res.setHeader('Content-Length', contentLength.toString());
-
-    // Stream body to client (handles backpressure & errors)
-    // Body is a Node.js Readable stream in AWS SDK v3 (Node)
-    await pipeline(out.Body as NodeJS.ReadableStream, res);
-  } catch (err) {
-    this.logger.error(`streamToResponseByUrl failed for ${bucket}/${key}: ${String(err)}`);
-    // Avoid leaking internal error details to client
-    if (!res.headersSent) res.status(404).send('File not found or access denied');
-  }
-}
 }
