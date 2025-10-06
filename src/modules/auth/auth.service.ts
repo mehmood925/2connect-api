@@ -222,6 +222,7 @@ export class AuthService {
     let given_name = '';
     let family_name = '';
     let email_verified = false;
+    let picture = '';
     let googleData;
     if (isJwt) {
       const ticket = await this.googleClient.verifyIdToken({
@@ -237,6 +238,7 @@ export class AuthService {
       given_name = payload.given_name || '';
       family_name = payload.family_name || '';
       email_verified = !!payload.email_verified;
+      picture = payload?.picture || '';
     } else {
       const info = await this.googleClient.getTokenInfo(token);
 
@@ -256,6 +258,8 @@ export class AuthService {
       given_name = profile.given_name || '';
       family_name = profile.family_name || '';
       email_verified = !!profile.email_verified;
+      picture = profile?.picture || '';
+
 
       if (!email) throw new GoogleAuthException();
     }
@@ -282,6 +286,7 @@ export class AuthService {
         email: email,
         password: null,
         provider: 'google',
+        avatar: picture,
         is_email_verified: email_verified || false,
       } as any);
       // add count in daily_analytics

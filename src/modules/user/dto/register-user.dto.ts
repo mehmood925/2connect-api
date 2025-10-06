@@ -61,6 +61,11 @@ export class RegisterUserWithGoogleDto {
   @IsString()
   provider: string;
 
+  @ApiProperty({ example: 'picture url' })
+  @IsNotEmpty()
+  @IsString()
+  avatar: string;
+
   @ApiProperty({ example: 'is_email_verified' })
   @IsNotEmpty()
   @IsBoolean()
