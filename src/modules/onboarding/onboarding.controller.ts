@@ -155,6 +155,26 @@ export class OnBoardingController {
     return response;
   }
 
+  @Post('reset-data')
+  @HttpCode(200)
+  @UseGuards(AuthGuard('jwt'))
+  @ApiBearerAuth()
+  // @ApiBody({ type: SubmitOnboardingSectionDto })
+  @ApiResponse({
+    status: RESPONSES.resetOnoboardingDataSuccess.code,
+    description: RESPONSES.resetOnoboardingDataSuccess.message,
+    example: RESPONSES.resetOnoboardingDataSuccess,
+  })
+  async resetOnboardingData(
+    @Request() req,
+    //@Body() dto: SubmitOnboardingSectionDto,
+    @Res({ passthrough: true }) res: Response,
+  ) {
+    const userId = req.user.id;
+    const response = this.onBoardingService.resetOnboardingData(userId);
+    return response;
+  }
+
   @Post('update-section')
   @HttpCode(200)
   @UseGuards(AuthGuard('jwt'))

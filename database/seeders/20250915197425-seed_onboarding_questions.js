@@ -810,37 +810,6 @@ const QUESTIONS = [
     has_nested_question: false,
     nested_question: null,
   },
-  {
-    section: 'style_prefs',
-    code: 'preferred_introduction_method',
-    prompt: 'Once you and a potential match both consent, how should the introduction happen?',
-    narration: `Preferred Introduction Method:`,
-    description: null,
-    input_type: 'single_select',
-    comma_separated: false,
-    options: [
-      {
-        label: 'An AI-facilitated email connecting us both',
-        value: 'An AI-facilitated email connecting us both',
-      },
-      {
-        label: 'A message within the Reciprocity App',
-        value: 'A message within the Reciprocity App',
-      },
-      {
-        label: 'A scheduled 15-minute video call with a shared agenda',
-        value: 'A scheduled 15-minute video call with a shared agenda',
-      },
-    ],
-    suggestion_chips: null,
-    guide_text: '',
-    is_required: true,
-    display_order: 3,
-    is_active: true,
-    has_nested_question: false,
-    nested_question: null,
-  },
-
   // SECTION 5: extra
   {
     section: 'extra',

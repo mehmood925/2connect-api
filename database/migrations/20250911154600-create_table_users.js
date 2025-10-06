@@ -62,12 +62,12 @@ module.exports = {
         type: Sequelize.ENUM(...Object.values(GenderEnum)),
         allowNull: true,
       },
-      age: {
-        type: Sequelize.INTEGER,
-        allowNull: true,
-      },
+      // age: {
+      //   type: Sequelize.INTEGER,
+      //   allowNull: true,
+      // },
       date_of_birth: {
-        type: Sequelize.DATE,
+        type: Sequelize.DATEONLY,
         allowNull: true,
       },
       is_email_verified: {

@@ -411,6 +411,11 @@ export const RESPONSES = {
       ],
     },
   },
+  resetOnoboardingDataSuccess: {
+    code: 200,
+    message: 'success',
+    result: true,
+  },
   submitOnboardingSectionSuccess: {
     code: 200,
     message: 'success',

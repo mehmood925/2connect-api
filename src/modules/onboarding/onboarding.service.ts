@@ -19,7 +19,7 @@ import { S3Service } from 'src/common/utils/s3.service';
 import { UserService } from 'src/modules/user/user.service';
 import { NotificationService } from 'src/modules/notifications/notification.service';
 import { UserDocument } from 'src/common/entities/user-document.entity';
-
+import { dobFromAge } from 'src/common/utils/dob.util';
 // type SummaryReadyBody = {
 //   userId: string;
 //   summary: unknown; // any JSON-serializable payload
@@ -152,13 +152,13 @@ export class OnBoardingService {
     }
     let primaryGoal: any = null;
     /* Validate questions */
+    let ageQuestionId: any = null;
     for (const item of dto.answers) {
       if (!item?.question_id) throw new BadRequestException('Each answer must have question_id');
 
       if (!allowedIds.has(item.question_id)) {
         throw new BadRequestException(`question_id ${item.question_id} does not belong to section`);
       }
-
       /* check if question code is some specific to objective. if yes, add the objective in answer. */
       const question: any = await this.onboardingQuestionModel.findOne({
         where: { id: item.question_id },
@@ -168,6 +168,11 @@ export class OnBoardingService {
       });
       if (question.code === 'primary_goal') {
         primaryGoal = item.answer.value;
+      }
+      if (question.code === 'age') {
+        console.log('it is age question');
+        ageQuestionId = item.question_id;
+        console.log({ ageQuestionId });
       }
     }
 
@@ -192,7 +197,11 @@ export class OnBoardingService {
     if (primaryGoal) {
       answerObject.objective = primaryGoal;
     }
-
+    if (ageQuestionId) {
+      const age = dto.answers.find(q => q.question_id === ageQuestionId)?.answer.value;
+      const dob = dobFromAge(age);
+      await this.userModel.update({ date_of_birth: dob }, { where: { id: userId } });
+    }
     await this.userOnboardingAnswerModel.create(answerObject);
 
     const progressData: any = await this.getOnboardingProgress(userId);
@@ -208,6 +217,15 @@ export class OnBoardingService {
     };
   }
 
+  async resetOnboardingData(userId: string) {
+    /* check if section is already submitted */
+   await this.userOnboardingAnswerModel.destroy({
+      where: { user_id: userId},
+    });
+    
+    return true;
+  }
+  
   async getOnboardingProgress(userId: string) {
     const totalSections = await this.onboardingSectionModel.count({
       where: { is_active: true },

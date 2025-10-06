@@ -93,17 +93,17 @@ export class User extends Model {
   })
   declare gender: GenderEnum;
 
-  @Column({
-    type: DataType.INTEGER,
-    allowNull: true,
-  })
-  declare age: number;
+  // @Column({
+  //   type: DataType.INTEGER,
+  //   allowNull: true,
+  // })
+  // declare age: number;
 
   @Column({
-    type: DataType.DATE,
+    type: DataType.DATEONLY,
     allowNull: true,
   })
-  declare date_of_birth: Date;
+  declare date_of_birth: string | null;
 
   @Column({
     type: DataType.BOOLEAN,

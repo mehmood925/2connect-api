@@ -42,9 +42,8 @@ export class WebhooksService {
     // @InjectModel(Role)
     // private readonly roleModel: typeof Role,
     //private userService: UserService,
-    private notificationService: NotificationService,
-  ) // private configService: ConfigService,
-  // private readonly s3: S3Service,
+    private notificationService: NotificationService, // private configService: ConfigService,
+  ) // private readonly s3: S3Service,
   {}
 
   async summaryReadyWebhook(body: SummaryReadyBody) {
@@ -113,34 +112,37 @@ export class WebhooksService {
    */
   async userMatchesReadyWebhook(body: UserMatchesReadyWebhookDto) {
     const { batch_id, user_id, matches } = body || ({} as UserMatchesReadyWebhookDto);
-    console.log({body})
     if (!batch_id || !user_id || !Array.isArray(matches)) {
       throw new BadRequestException('batch_id, user_id and matches[] are required');
     }
 
-    // Normalize & dedupe incoming targets
-    const targetIds = [...new Set(matches.map(m => m?.target_user_id).filter(Boolean))];
-    console.log({targetIds})
+    // Map: target_user_id -> target_user_designation (may be undefined/null)
+    const byId = new Map<string, string | null>();
+    for (const m of matches) {
+      if (m?.target_user_id) byId.set(m.target_user_id, m.target_user_designation ?? null);
+    }
+
+    const targetIds = [...byId.keys()];
     if (targetIds.length === 0) {
       throw new BadRequestException('matches must contain at least one target_user_id');
     }
 
     const todayUtcYYYYMMDD = new Date().toISOString().slice(0, 10);
-    console.log({todayUtcYYYYMMDD})
-const now = new Date();
-      
-    const result = await this.sequelize.transaction(async (tx: Transaction) => {
-      // 1) Find or create batch
-      let batch = await this.matchBatchModel.findByPk(batch_id, { transaction: tx, raw: true });
-    console.log({batch})
-      
-      if (!batch) {
+
+    const pairKey = (a: string, b: string) => (a < b ? `${a}|${b}` : `${b}|${a}`);
+
+    return await this.sequelize.transaction(async (tx: Transaction) => {
+      // 1) ensure batch exists
+      const now = new Date();
+      const found = await this.matchBatchModel.findByPk(batch_id, { transaction: tx, raw: true });
+      if (!found) {
         await this.matchBatchModel.create(
           {
             id: batch_id,
             status: MatchBatchStatusEnum.DRAFT,
             match_date: todayUtcYYYYMMDD,
             data: {},
+
             created_at: now,
             updated_at: now,
           },
@@ -148,7 +150,7 @@ const now = new Date();
         );
       }
 
-      // 2) Find existing pairs for this batch in EITHER orientation
+      // 2) find existing pairs for this batch in either orientation
       const existingPairs = await this.matchModel.findAll({
         where: {
           batch_id,
@@ -161,36 +163,33 @@ const now = new Date();
         raw: true,
         transaction: tx,
       });
-    console.log({existingPairs})
 
       const existingSet = new Set<string>(
-        existingPairs.map(e => this.pairKey(e.user_a_id, e.user_b_id)),
+        existingPairs.map(e => pairKey(e.user_a_id, e.user_b_id)),
       );
-    console.log({existingSet})
 
-      // Only insert targets that do not exist yet (order-agnostic)
-      const toInsertTargets = targetIds.filter(tid => !existingSet.has(this.pairKey(user_id, tid)));
-    console.log({toInsertTargets})
+      // 3) only insert targets not present already (A|B == B|A)
+      const toInsertTargets = targetIds.filter(tid => !existingSet.has(pairKey(user_id, tid)));
 
       if (toInsertTargets.length === 0) {
-        // No new matches; still notify (optional) or return early
         await this.sendMatchesFcm(user_id, batch_id, [], tx);
         return { inserted: 0, skipped: targetIds.length, items: [] };
       }
 
-      // 3) Prepare rows (keep optional columns null; let defaults fill in)
+      // 4) prepare rows (normalize insert as user_a = user_id, user_b = target)
+
       const rows = toInsertTargets.map(tid => ({
         batch_id,
-        user_a_id: user_id, // we normalize new inserts as (user_id -> target_id)
+        user_a_id: user_id,
         user_b_id: tid,
         user_a_feedback: null,
         user_b_feedback: null,
         user_a_persona_compatibility_score: null,
         user_b_persona_compatibility_score: null,
-        user_a_decision: null, // or MatchStatusEnum.PENDING if you prefer
+        user_a_decision: null, // or MatchStatusEnum.PENDING
         user_b_decision: null, // or MatchStatusEnum.PENDING
         user_a_designation: null,
-        user_b_designation: null,
+        user_b_designation: byId.get(tid) ?? null, // ⬅️ set from payload
         user_a_objective: null,
         user_b_objective: null,
         ai_remarks_after_chat: null,
@@ -201,16 +200,15 @@ const now = new Date();
         updated_at: now,
       }));
 
-      // 4) Insert and get created rows with IDs
+      // 5) insert and get created rows with IDs
       const created = await this.matchModel.bulkCreate(rows, {
         returning: true,
         transaction: tx,
-        // If you add a DB unique constraint, you can also enable:
+        // if you add a UNIQUE constraint on canonical pair per batch, you can enable:
         // ignoreDuplicates: true,
       });
-    console.log({created})
 
-      // 5) Notify user with newly created matches (ids)
+      // 6) notify user with just-created matches
       await this.sendMatchesFcm(user_id, batch_id, created, tx);
 
       return {
@@ -221,14 +219,13 @@ const now = new Date();
           batch_id: m.batch_id,
           user_a_id: m.user_a_id,
           user_b_id: m.user_b_id,
+          user_b_designation: m.user_b_designation, // optional include
           status: m.status,
           perfect_match: m.perfect_match,
           created_at: m.created_at,
         })),
       };
     });
-
-    return result;
   }
 
   /** FCM helper: send data-only message with new matches (stringified for FCM) */
@@ -243,28 +240,28 @@ const now = new Date();
           user_a_id: m.user_a_id,
           user_b_id: m.user_b_id,
           user_a_feedback: m.user_a_feedback,
-        user_b_feedback: m.user_b_feedback,
-        user_a_persona_compatibility_score: m.user_a_persona_compatibility_score,
-        user_b_persona_compatibility_score: m.user_b_persona_compatibility_score,
-        user_a_decision: MatchStatusEnum.PENDING, // or MatchStatusEnum.PENDING if you prefer
-        user_b_decision: MatchStatusEnum.PENDING, // or MatchStatusEnum.PENDING
-        user_a_designation: m.user_a_designation,
-        user_b_designation: m.user_b_designation,
-        user_a_objective: m.user_a_objective,
-        user_b_objective: m.user_b_objective,
-        ai_remarks_after_chat: m.ai_remarks_after_chat,
-        user_to_user_conversation: m.user_to_user_conversation,
-        status: m.status,
-        perfect_match: m.perfect_match,
-        created_at: m.created_at,
-        updated_at: m.updated_at,
+          user_b_feedback: m.user_b_feedback,
+          user_a_persona_compatibility_score: m.user_a_persona_compatibility_score,
+          user_b_persona_compatibility_score: m.user_b_persona_compatibility_score,
+          user_a_decision: MatchStatusEnum.PENDING, // or MatchStatusEnum.PENDING if you prefer
+          user_b_decision: MatchStatusEnum.PENDING, // or MatchStatusEnum.PENDING
+          user_a_designation: m.user_a_designation,
+          user_b_designation: m.user_b_designation,
+          user_a_objective: m.user_a_objective,
+          user_b_objective: m.user_b_objective,
+          ai_remarks_after_chat: m.ai_remarks_after_chat,
+          user_to_user_conversation: m.user_to_user_conversation,
+          status: m.status,
+          perfect_match: m.perfect_match,
+          created_at: m.created_at,
+          updated_at: m.updated_at,
         })),
       ),
     };
-    console.log({data})
+    console.log({ data });
 
     const tokens = await this.notificationService.getFcmTokens(userId);
-    console.log({tokens})
+    console.log({ tokens });
     if (Array.isArray(tokens) && tokens.length > 0) {
       await this.notificationService.sendToUser(
         String(userId),
