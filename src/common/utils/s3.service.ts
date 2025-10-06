@@ -1,4 +1,3 @@
-// src/infrastructure/storage/s3.service.ts
 import {
   Injectable,
   InternalServerErrorException,

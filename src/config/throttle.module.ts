@@ -1,4 +1,3 @@
-// src/infrastructure/rate-limit/throttler.module.ts
 import { Module } from '@nestjs/common';
 import { ConfigModule, ConfigService } from '@nestjs/config';
 import {

@@ -26,26 +26,28 @@ import {
 } from '@nestjs/swagger';
 import { FileInterceptor } from '@nestjs/platform-express';
 import * as multer from 'multer';
-import type { Express } from 'express';
+import type { Express, Response } from 'express'; // NOTE: Response is used below—import it
 import { OnBoardingService } from 'src/modules/onboarding/onboarding.service';
 import { RESPONSES } from 'src/common/responses';
 import { SubmitOnboardingSectionDto } from 'src/modules/onboarding/dto/onboarding.dto';
 
+// Allowed file types for resume upload
 const ALLOWED_MIME = new Set([
   'application/pdf',
   'application/msword',
   'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
 ]);
+// Max file size: 5 MB
 const MAX_BYTES = 5 * 1024 * 1024;
 
-@ApiTags('Onboarding')
-@Controller('onboarding')
+@ApiTags('Onboarding') // Swagger tag group
+@Controller('onboarding') // Route prefix: /onboarding
 export class OnBoardingController {
   constructor(private readonly onBoardingService: OnBoardingService) {}
 
-  @Get('sections')
+  @Get('sections') // GET /onboarding/sections
   @HttpCode(200)
-  @UseGuards(AuthGuard('jwt'))
+  @UseGuards(AuthGuard('jwt')) // Require JWT
   @ApiBearerAuth()
   @ApiResponse({
     status: RESPONSES.onboardingSections.code,
@@ -53,11 +55,13 @@ export class OnBoardingController {
     example: RESPONSES.onboardingSections,
   })
   async getOnboardingSectionsData(@Request() req, @Res({ passthrough: true }) res: Response) {
-    const response = this.onBoardingService.getOnboardingSectionsData();
+    // NOTE: @Res is not used; safe to remove if no headers/cookies are set
+    // NOTE: add await so controller waits for service to finish
+    const response = await this.onBoardingService.getOnboardingSectionsData();
     return response;
   }
 
-  @Get('questions/:id')
+  @Get('questions/:id') // GET /onboarding/questions/:id
   @HttpCode(200)
   @UseGuards(AuthGuard('jwt'))
   @ApiBearerAuth()
@@ -74,21 +78,23 @@ export class OnBoardingController {
     example: RESPONSES.onboardingQuestions,
   })
   async getOnboardingQuestionsData(@Request() req, @Res({ passthrough: true }) res: Response) {
+    // NOTE: prefer @Param('id') (and ParseUUIDPipe) instead of req.params
     const sectionId = req.params.id;
-    const response = this.onBoardingService.getOnboardingQuestionsData(sectionId);
+    const response = await this.onBoardingService.getOnboardingQuestionsData(sectionId);
     return response;
   }
 
-  @Post('upload-resume')
+  @Post('upload-resume') // POST /onboarding/upload-resume
   @HttpCode(200)
   @UseGuards(AuthGuard('jwt'))
   @ApiBearerAuth()
-  @ApiConsumes('multipart/form-data')
+  @ApiConsumes('multipart/form-data') // Swagger: file upload
   @UseInterceptors(
     FileInterceptor('file', {
-      storage: multer.memoryStorage(),
-      limits: { fileSize: MAX_BYTES },
+      storage: multer.memoryStorage(), // Keep file in memory buffer
+      limits: { fileSize: MAX_BYTES }, // Enforce 5 MB limit
       fileFilter: (req, file, cb) => {
+        // Allow only PDF/DOC/DOCX
         if (!ALLOWED_MIME.has(file.mimetype)) {
           return cb(new BadRequestException('Only PDF or DOC/DOCX files are allowed'), false);
         }
@@ -123,18 +129,21 @@ export class OnBoardingController {
     },
   })
   async uploadResume(@UploadedFile() file: Express.Multer.File, @Request() req: any) {
+    // Validate file existence and size again at controller level
     if (!file) throw new BadRequestException('File is required');
     if (file.size > MAX_BYTES) throw new BadRequestException('File too large (max 5 MB)');
-    const userId = req?.user?.id as string | undefined;
+
+    const userId = req?.user?.id as string | undefined; // Current user id from JWT
+    // Upload to storage (S3/etc.) and return object info
     const response = await this.onBoardingService.uploadResume(file, userId);
     return response;
   }
 
-  @Post('submit-section')
+  @Post('submit-section') // POST /onboarding/submit-section
   @HttpCode(200)
   @UseGuards(AuthGuard('jwt'))
   @ApiBearerAuth()
-  @ApiBody({ type: SubmitOnboardingSectionDto })
+  @ApiBody({ type: SubmitOnboardingSectionDto }) // Swagger DTO
   @ApiResponse({
     status: RESPONSES.submitOnboardingSectionSuccess.code,
     description: RESPONSES.submitOnboardingSectionSuccess.message,
@@ -151,15 +160,15 @@ export class OnBoardingController {
     @Res({ passthrough: true }) res: Response,
   ) {
     const userId = req.user.id;
-    const response = this.onBoardingService.submitOnboardingSection(userId, dto);
+    // NOTE: add await so errors bubble correctly
+    const response = await this.onBoardingService.submitOnboardingSection(userId, dto);
     return response;
   }
 
-  @Post('reset-data')
+  @Post('reset-data') // POST /onboarding/reset-data
   @HttpCode(200)
   @UseGuards(AuthGuard('jwt'))
   @ApiBearerAuth()
-  // @ApiBody({ type: SubmitOnboardingSectionDto })
   @ApiResponse({
     status: RESPONSES.resetOnoboardingDataSuccess.code,
     description: RESPONSES.resetOnoboardingDataSuccess.message,
@@ -167,15 +176,14 @@ export class OnBoardingController {
   })
   async resetOnboardingData(
     @Request() req,
-    //@Body() dto: SubmitOnboardingSectionDto,
     @Res({ passthrough: true }) res: Response,
   ) {
     const userId = req.user.id;
-    const response = this.onBoardingService.resetOnboardingData(userId);
+    const response = await this.onBoardingService.resetOnboardingData(userId);
     return response;
   }
 
-  @Post('update-section')
+  @Post('update-section') // POST /onboarding/update-section
   @HttpCode(200)
   @UseGuards(AuthGuard('jwt'))
   @ApiBearerAuth()
@@ -191,11 +199,11 @@ export class OnBoardingController {
     @Res({ passthrough: true }) res: Response,
   ) {
     const userId = req.user.id;
-    const response = this.onBoardingService.updateOnboardingSection(userId, dto);
+    const response = await this.onBoardingService.updateOnboardingSection(userId, dto);
     return response;
   }
 
-  @Get('progress')
+  @Get('progress') // GET /onboarding/progress
   @HttpCode(200)
   @UseGuards(AuthGuard('jwt'))
   @ApiBearerAuth()
@@ -206,11 +214,11 @@ export class OnBoardingController {
   })
   async getOnboardingProgress(@Request() req, @Res({ passthrough: true }) res: Response) {
     const userId = req.user.id;
-    const response = this.onBoardingService.getOnboardingProgress(userId);
+    const response = await this.onBoardingService.getOnboardingProgress(userId);
     return response;
   }
 
-  @Get('answers')
+  @Get('answers') // GET /onboarding/answers
   @HttpCode(200)
   @UseGuards(AuthGuard('jwt'))
   @ApiBearerAuth()
@@ -221,11 +229,11 @@ export class OnBoardingController {
   })
   async getOnboardingAnswersData(@Request() req, @Res({ passthrough: true }) res: Response) {
     const userId = req.user.id;
-    const response = this.onBoardingService.getOnboardingAnswersData(userId);
+    const response = await this.onBoardingService.getOnboardingAnswersData(userId);
     return response;
   }
 
-  @Post('request-ai-summary')
+  @Post('request-ai-summary') // POST /onboarding/request-ai-summary
   @HttpCode(200)
   @UseGuards(AuthGuard('jwt'))
   @ApiBearerAuth()
@@ -236,11 +244,11 @@ export class OnBoardingController {
   })
   async requestAiSummary(@Request() req, @Res({ passthrough: true }) res: Response) {
     const userId = req.user.id;
-    const response = this.onBoardingService.requestAiSummary(userId);
+    const response = await this.onBoardingService.requestAiSummary(userId);
     return response;
   }
 
-  @Post('approve-ai-summary/:id')
+  @Post('approve-ai-summary/:id') // POST /onboarding/approve-ai-summary/:id
   @HttpCode(200)
   @UseGuards(AuthGuard('jwt'))
   @ApiBearerAuth()
@@ -250,20 +258,10 @@ export class OnBoardingController {
     example: RESPONSES.approveAiSummarySucccess,
   })
   async approveAiSummary(@Request() req, @Res({ passthrough: true }) res: Response) {
+    // NOTE: prefer @Param('id') here (and ParseUUIDPipe) for clarity and validation
     const userId = req.user.id;
     const summaryId = req.params.id;
-    const response = this.onBoardingService.approveAiSummary(userId, summaryId);
+    const response = await this.onBoardingService.approveAiSummary(userId, summaryId);
     return response;
   }
-
-  // @Post('summary-ready')
-  // @HttpCode(200)
-  // async summaryReadyWebhook(
-  //   @Request() req,
-  //   @Body() body: any,
-  //   @Res({ passthrough: true }) res: Response,
-  // ) {
-  //   const response = this.onBoardingService.summaryReadyWebhook(body);
-  //   return response;
-  // }
 }

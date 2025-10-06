@@ -91,7 +91,7 @@ const prodDialectOptions =
  *
  * NOTE on env var names:
  * - This file expects: DB_USERNAME / DB_PASSWORD / DB_DATABASE / DB_HOST / DB_PORT
- *   (Make sure your .env uses these names, not DB_USER/DB_PASS/DB_NAME)
+ *   (Make sure your .env uses these names)
  *
  * - Toggle SQL logs with SQL_LOG=true|false in development.
  */
