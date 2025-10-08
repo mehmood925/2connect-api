@@ -30,19 +30,19 @@ import { pipeline } from 'stream/promises';
  */
 
 type UploadBufferOptions = {
-  buffer: Buffer;                  // file data
-  contentType: string;             // e.g. 'image/png'
-  originalName: string;            // original file name
-  keyPrefix?: string;              // e.g. 'users/123/resumes/'
-  cacheControl?: string;           // e.g. 'public, max-age=31536000'
+  buffer: Buffer; // file data
+  contentType: string; // e.g. 'image/png'
+  originalName: string; // original file name
+  keyPrefix?: string; // e.g. 'users/123/resumes/'
+  cacheControl?: string; // e.g. 'public, max-age=31536000'
   acl?: 'private' | 'public-read'; // object ACL
 };
 
 type UploadResult = {
   bucket: string;
-  key: string;        // S3 object key
-  url: string;        // public or CDN URL
-  etag?: string;      // S3 ETag
+  key: string; // S3 object key
+  url: string; // public or CDN URL
+  etag?: string; // S3 ETag
 };
 
 @Injectable()
@@ -126,7 +126,7 @@ export class S3Service {
     }
   }
 
-    /**
+  /**
    * Stream an S3 object (by URL) to the HTTP response.
    * - `inline=true` displays in browser.
    * - `inline=false` downloads as attachment.
@@ -172,7 +172,8 @@ export class S3Service {
       if (cacheControl) res.setHeader('Cache-Control', cacheControl);
       if (etag) res.setHeader('ETag', etag);
       if (lastModified) res.setHeader('Last-Modified', lastModified);
-      if (typeof contentLength === 'number') res.setHeader('Content-Length', contentLength.toString());
+      if (typeof contentLength === 'number')
+        res.setHeader('Content-Length', contentLength.toString());
 
       await pipeline(out.Body as NodeJS.ReadableStream, res);
     } catch (err) {
@@ -180,7 +181,7 @@ export class S3Service {
       if (!res.headersSent) res.status(404).send('File not found or access denied');
     }
   }
-  
+
   // ── helpers ───────────────────────────────────────────────────────────────────
 
   /**

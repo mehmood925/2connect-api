@@ -6,10 +6,10 @@ import { User } from 'src/common/entities/user.entity';
 import { Role } from 'src/common/entities/role.entity';
 
 type JwtPayload = {
-  sub: string;           // user id
-  email?: string;        // optional, depends on your signer
-  iat?: number;          // issued at
-  exp?: number;          // expiration
+  sub: string; // user id
+  email?: string; // optional, depends on your signer
+  iat?: number; // issued at
+  exp?: number; // expiration
   // aud?: string;       // optional: audience if you set it
   // iss?: string;       // optional: issuer if you set it
 };
@@ -64,7 +64,7 @@ export class JwtStrategy extends PassportStrategy(Strategy) {
         'is_active',
         'deleted_at',
       ],
-      raw: true,  // flat object
+      raw: true, // flat object
       nest: true, // keep included models nested (role.*)
     });
 

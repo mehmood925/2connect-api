@@ -72,10 +72,7 @@ export class DailyAnalyticsService {
 
     // 3) Create first row for today
     try {
-      row = await this.dailyModel.create(
-        { date: today, [column]: by } as any,
-        { transaction: tx },
-      );
+      row = await this.dailyModel.create({ date: today, [column]: by } as any, { transaction: tx });
       return row;
     } catch (err) {
       // 4) Another request created it meanwhile → increment again and return

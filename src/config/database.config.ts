@@ -5,8 +5,8 @@ import { registerAs } from '@nestjs/config';
  * -----------------------
  * This configuration file defines how the application connects to the PostgreSQL database.
  * It uses environment variables for flexibility across development, staging, and production environments.
- * 
- * The configuration is registered under the key 'database', 
+ *
+ * The configuration is registered under the key 'database',
  * so it can later be accessed via `configService.get('database')` in any module.
  */
 
@@ -59,4 +59,3 @@ export default registerAs('database', () => ({
    */
   ssl: process.env.DB_SSL === 'true',
 }));
-

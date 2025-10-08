@@ -219,13 +219,13 @@ export class OnBoardingService {
 
   async resetOnboardingData(userId: string) {
     /* check if section is already submitted */
-   await this.userOnboardingAnswerModel.destroy({
-      where: { user_id: userId},
+    await this.userOnboardingAnswerModel.destroy({
+      where: { user_id: userId },
     });
-    
+
     return true;
   }
-  
+
   async getOnboardingProgress(userId: string) {
     const totalSections = await this.onboardingSectionModel.count({
       where: { is_active: true },

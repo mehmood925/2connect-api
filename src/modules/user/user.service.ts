@@ -38,92 +38,118 @@ export class UserService {
   //   }
   // }
 
-//  async register(registerUserDto: RegisterUserDto) {
-   // try {
-      // const existingUser = await this.userModel.findOne({
-      //   where: { email: registerUserDto.email },
-      //   raw: true,
-      // });
-      // if (existingUser) {
-      //   throw new ConflictException('User with this email already exists');
-      // }
-
-      // // validate password before hashing
-      // this.assertPasswordStrength(registerUserDto.password);
-
-      // const saltRounds = parseInt(this.configService.get('BCRYPT_SALT_ROUNDS', '12'));
-      // const hashedPassword = await bcrypt.hash(registerUserDto.password, saltRounds);
-      // const userRole = await this.roleModel.findOne({
-      //   where: { title: 'user' },
-      //   attributes: ['id', 'title'],
-      //   raw: true,
-      // });
-      // if (!userRole)
-      //   throw new InternalServerErrorException(
-      //     'Failed to acquire necessary information at the moment.',
-      //   );
-
-      // const insertedRecord = await this.userModel.create({
-      //   ...registerUserDto,
-      //   password: hashedPassword,
-      //   role_id: userRole.id,
-      // });
-      // const registeredUser = insertedRecord.get({ plain: true });
-      // return {
-      //   ...registeredUser,
-      //   role: userRole,
-      // };
-    // } catch (error) {
-    //   this.logger.error(
-    //     'Failed to signup at the moment. Please try in a few minutes',
-    //     error.message,
-    //   );
-    //   if (error instanceof HttpException) throw error;
-    //   throw new InternalServerErrorException(
-    //     'Failed to signup at the moment. Please try in a few minutes.',
-    //   );
-    // }
-//  }
-
-  // async registerWithGoogle(registerUserWithGoogleDto: RegisterUserWithGoogleDto): Promise<User> {
-  //   try {
-  //     // const userRole = await this.roleModel.findOne({ where: { title: 'user' }, raw: true });
-  //     // if (!userRole)
-  //     //   throw new InternalServerErrorException(
-  //     //     'Failed to acquire necessary information at the moment.',
-  //     //   );
-
-  //     // const userObject = {
-  //     //   ...registerUserWithGoogleDto,
-  //     //   role_id: userRole.id,
-  //     // };
-
-  //     // const insertedRecord = await this.userModel.create(userObject);
-  //     // const registeredUser = insertedRecord.get({ plain: true });
-  //     //return registeredUser;
-  //   } catch (error) {
-  //     this.logger.error(
-  //       'Failed to signup at the moment. Please try in a few minutes',
-  //       error.message,
-  //     );
-  //     if (error instanceof HttpException) throw error;
-  //     throw new InternalServerErrorException(
-  //       'Failed to signup at the moment. Please try in a few minutes.',
-  //     );
-  //   }
+  //  async register(registerUserDto: RegisterUserDto) {
+  // try {
+  // const existingUser = await this.userModel.findOne({
+  //   where: { email: registerUserDto.email },
+  //   raw: true,
+  // });
+  // if (existingUser) {
+  //   throw new ConflictException('User with this email already exists');
   // }
 
-  // async signin(email: string): Promise<User | null> {
-  //   try {
-  //     //return user;
-  //   } catch (error) {
-  //     if (error instanceof HttpException) {
-  //       throw error;
-  //     }
-  //     this.logger.error(`Error retrieving user by email: ${email}`, error.stack);
-  //     throw new InternalServerErrorException('Error fetching user by email');
-  //   }
+  // // validate password before hashing
+  // this.assertPasswordStrength(registerUserDto.password);
+
+  // const saltRounds = parseInt(this.configService.get('BCRYPT_SALT_ROUNDS', '12'));
+  // const hashedPassword = await bcrypt.hash(registerUserDto.password, saltRounds);
+  // const userRole = await this.roleModel.findOne({
+  //   where: { title: 'user' },
+  //   attributes: ['id', 'title'],
+  //   raw: true,
+  // });
+  // if (!userRole)
+  //   throw new InternalServerErrorException(
+  //     'Failed to acquire necessary information at the moment.',
+  //   );
+
+  // const insertedRecord = await this.userModel.create({
+  //   ...registerUserDto,
+  //   password: hashedPassword,
+  //   role_id: userRole.id,
+  // });
+  // const registeredUser = insertedRecord.get({ plain: true });
+  // return {
+  //   ...registeredUser,
+  //   role: userRole,
+  // };
+  // } catch (error) {
+  //   this.logger.error(
+  //     'Failed to signup at the moment. Please try in a few minutes',
+  //     error.message,
+  //   );
+  //   if (error instanceof HttpException) throw error;
+  //   throw new InternalServerErrorException(
+  //     'Failed to signup at the moment. Please try in a few minutes.',
+  //   );
   // }
+  //  }
+
+  async registerWithGoogle(registerUserWithGoogleDto: RegisterUserWithGoogleDto): Promise<User> {
+    try {
+      const userRole = await this.roleModel.findOne({ where: { title: 'user' }, raw: true });
+      if (!userRole)
+        throw new InternalServerErrorException(
+          'Failed to acquire necessary information at the moment.',
+        );
+
+      const userObject = {
+        ...registerUserWithGoogleDto,
+        role_id: userRole.id,
+      };
+
+      const insertedRecord = await this.userModel.create(userObject);
+      const registeredUser = insertedRecord.get({ plain: true });
+      return registeredUser;
+    } catch (error) {
+      this.logger.error(
+        'Failed to signup at the moment. Please try in a few minutes',
+        error.message,
+      );
+      if (error instanceof HttpException) throw error;
+      throw new InternalServerErrorException(
+        'Failed to signup at the moment. Please try in a few minutes.',
+      );
+    }
+  }
+
+  async signin(email: string): Promise<User | null> {
+    try {
+      const user = await this.userModel.findOne({
+        where: {
+          email,
+          is_active: true,
+          deleted_at: null,
+        },
+        attributes: [
+          'id',
+          'email',
+          'first_name',
+          'last_name',
+          'password',
+          'is_email_verified',
+          'is_active',
+          'deleted_at',
+        ],
+        include: [
+          {
+            model: Role,
+            attributes: ['id', 'title'],
+          },
+        ],
+        raw: true,
+        nest: true,
+      });
+
+      return user;
+    } catch (error) {
+      if (error instanceof HttpException) {
+        throw error;
+      }
+      this.logger.error(`Error retrieving user by email: ${email}`, error.stack);
+      throw new InternalServerErrorException('Error fetching user by email');
+    }
+  }
 
   async findOne(args: any): Promise<User | null> {
     try {
@@ -170,30 +196,35 @@ export class UserService {
     }
   }
 
-  // async validatePassword(password: string, hash: string): Promise<boolean> {
-  //   try {
-  //     return await bcrypt.compare(password, hash);
-  //   } catch (error) {
-  //     this.logger.error('Password validation failed', error.stack);
-  //     throw new InternalServerErrorException('Password validation failed');
-  //   }
-  // }
+  async validatePassword(password: string, hash: string): Promise<boolean> {
+    try {
+      return await bcrypt.compare(password, hash);
+    } catch (error) {
+      this.logger.error('Password validation failed', error.stack);
+      throw new InternalServerErrorException('Password validation failed');
+    }
+  }
 
-  // async updatePassword(userId: string, newPassword: string): Promise<void> {
-  //   try {
-  //     // validate password before hashing
-  //   //  this.assertPasswordStrength(newPassword);
+  async updatePassword(userId: string, newPassword: string): Promise<void> {
+    try {
+      // validate password before hashing
+      //  this.assertPasswordStrength(newPassword);
 
-      
-  //     return user;
-  //   } catch (error) {
-  //     this.logger.error(`Failed to update password for user ID: ${userId}`, error.stack);
-  //     if (error instanceof HttpException) {
-  //       throw error;
-  //     }
-  //     throw new InternalServerErrorException('Failed to update password');
-  //   }
-  // }
+      const saltRounds = parseInt(this.configService.get('BCRYPT_SALT_ROUNDS', '12'));
+      const hashed = await bcrypt.hash(newPassword, saltRounds);
+      const user: any = await this.userModel.update(
+        { password: hashed },
+        { where: { id: userId } },
+      );
+      return user;
+    } catch (error) {
+      this.logger.error(`Failed to update password for user ID: ${userId}`, error.stack);
+      if (error instanceof HttpException) {
+        throw error;
+      }
+      throw new InternalServerErrorException('Failed to update password');
+    }
+  }
 
   async updateLastLogin(userId: string): Promise<void> {
     try {

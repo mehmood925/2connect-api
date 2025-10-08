@@ -174,10 +174,7 @@ export class OnBoardingController {
     description: RESPONSES.resetOnoboardingDataSuccess.message,
     example: RESPONSES.resetOnoboardingDataSuccess,
   })
-  async resetOnboardingData(
-    @Request() req,
-    @Res({ passthrough: true }) res: Response,
-  ) {
+  async resetOnboardingData(@Request() req, @Res({ passthrough: true }) res: Response) {
     const userId = req.user.id;
     const response = await this.onBoardingService.resetOnboardingData(userId);
     return response;

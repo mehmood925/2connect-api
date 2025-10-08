@@ -77,7 +77,7 @@ async function bootstrap() {
     SwaggerModule.setup('api/docs', app, document, {
       swaggerOptions: {
         defaultModelsExpandDepth: -1, // hide schemas panel by default
-        defaultModelExpandDepth: 0,   // don't auto-expand models
+        defaultModelExpandDepth: 0, // don't auto-expand models
       },
     });
 

@@ -1,9 +1,6 @@
 import { Module } from '@nestjs/common';
 import { ConfigModule, ConfigService } from '@nestjs/config';
-import {
-  ThrottlerModule as BaseThrottlerModule,
-  ThrottlerModuleOptions,
-} from '@nestjs/throttler';
+import { ThrottlerModule as BaseThrottlerModule, ThrottlerModuleOptions } from '@nestjs/throttler';
 // Redis-backed storage adapter import (disabled here)
 // import { ThrottlerStorageRedisService } from '@nestjs/throttler-storage-redis';
 
@@ -22,7 +19,7 @@ import {
       inject: [ConfigService],
       useFactory: (config: ConfigService): ThrottlerModuleOptions => {
         // Read TTL and request limit from environment
-        const ttl = Number(config.get<number>('THROTTLE_TTL') ?? 60);     // time window in seconds
+        const ttl = Number(config.get<number>('THROTTLE_TTL') ?? 60); // time window in seconds
         const limit = Number(config.get<number>('THROTTLE_LIMIT') ?? 10); // max requests per window
         const isTest = config.get<string>('NODE_ENV') === 'test';
 

@@ -16,9 +16,9 @@ import { map } from 'rxjs/operators';
 
 // Standard API shape for successful responses
 export interface ApiResponse<T> {
-  code: number;      // HTTP status code (e.g., 200, 201)
-  message: string;   // Short message, e.g. 'success' or a custom one from controller
-  result: T | null;  // Data payload or null
+  code: number; // HTTP status code (e.g., 200, 201)
+  message: string; // Short message, e.g. 'success' or a custom one from controller
+  result: T | null; // Data payload or null
 }
 
 @Injectable()

@@ -42,9 +42,8 @@ export class WebhooksService {
     // @InjectModel(Role)
     // private readonly roleModel: typeof Role,
     //private userService: UserService,
-    private notificationService: NotificationService, // private configService: ConfigService,
-  ) // private readonly s3: S3Service,
-  {}
+    private notificationService: NotificationService, // private configService: ConfigService, // private readonly s3: S3Service,
+  ) {}
 
   async summaryReadyWebhook(body: SummaryReadyBody) {
     const { userId, summary } = body || ({} as SummaryReadyBody);

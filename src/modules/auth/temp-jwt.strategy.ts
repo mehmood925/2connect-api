@@ -6,10 +6,10 @@ import { ConfigService } from '@nestjs/config';
 
 // Shape of the short-lived reset token payload
 type TempJwtPayload = {
-  sub: string;              // user id
-  kind: 'reset_password';   // ensure this strategy only accepts reset tokens
-  iat?: number;             // issued at
-  exp?: number;             // expiration
+  sub: string; // user id
+  kind: 'reset_password'; // ensure this strategy only accepts reset tokens
+  iat?: number; // issued at
+  exp?: number; // expiration
   // Optional if you set them when signing:
   // iss?: string;
   // aud?: string;
@@ -25,8 +25,8 @@ export class TempJwtStrategy extends PassportStrategy(Strategy, 'temp-jwt') {
       jwtFromRequest: ExtractJwt.fromAuthHeaderAsBearerToken(),
       ignoreExpiration: false, // reject expired tokens
       secretOrKey: config.get<string>('TEMP_JWT_SECRET'), // separate secret for temp tokens
-      issuer: config.get<string>('TEMP_JWT_ISS'),         // optional hardening if set at sign-time
-      audience: config.get<string>('TEMP_JWT_AUD'),       // optional hardening if set at sign-time
+      issuer: config.get<string>('TEMP_JWT_ISS'), // optional hardening if set at sign-time
+      audience: config.get<string>('TEMP_JWT_AUD'), // optional hardening if set at sign-time
       // clockTolerance: 5, // seconds of leeway for small clock skew (optional)
     });
   }

@@ -1,4 +1,9 @@
-import { Injectable, ExecutionContext, UnauthorizedException, ForbiddenException } from '@nestjs/common';
+import {
+  Injectable,
+  ExecutionContext,
+  UnauthorizedException,
+  ForbiddenException,
+} from '@nestjs/common';
 import { Response } from 'express';
 import { AuthGuard } from '@nestjs/passport';
 import { Reflector } from '@nestjs/core';
@@ -49,7 +54,7 @@ export class JwtRolesGuard extends AuthGuard('jwt') {
       return false;
     }
 
-    return requiredRoles.some((role) => user.role.name === role);
+    return requiredRoles.some(role => user.role.name === role);
   }
 
   /**

@@ -43,7 +43,7 @@ const base = {
   dialect: 'postgres',
   define: {
     underscored: true, // created_at, updated_at instead of camelCase
-    timestamps: true,  // auto-manage created_at/updated_at
+    timestamps: true, // auto-manage created_at/updated_at
   },
   pool: {
     max: getEnvVar('DB_POOL_MAX', 10),

@@ -273,7 +273,11 @@ export class AuthController {
     @Res({ passthrough: true }) res: Response,
   ) {
     const userId = req.user.id;
-    const response = this.authService.updatePassword(userId, dto.current_password, dto.new_password);
+    const response = this.authService.updatePassword(
+      userId,
+      dto.current_password,
+      dto.new_password,
+    );
     return response;
   }
 

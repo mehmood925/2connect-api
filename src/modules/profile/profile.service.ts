@@ -43,7 +43,7 @@ export class ProfileService {
   }
 
   async updateProfileData(userId: string, dto: UpdateProfileDto) {
-    await this.userService.update(dto, {
+    await this.userModel.update(dto, {
       where: {
         id: userId,
       },

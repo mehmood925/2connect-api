@@ -20,8 +20,8 @@ export function dobFromAge(age: number, now = new Date()): string {
 
   // Use UTC to prevent date shifts
   const y = now.getUTCFullYear() - n; // birth year
-  const m = now.getUTCMonth() + 1;    // 1-12
-  const d = now.getUTCDate();         // 1-31
+  const m = now.getUTCMonth() + 1; // 1-12
+  const d = now.getUTCDate(); // 1-31
 
   // Zero-pad month/day
   const mm = String(m).padStart(2, '0');
