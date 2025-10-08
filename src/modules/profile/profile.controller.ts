@@ -49,10 +49,7 @@ const MAX_BYTES = 5 * 1024 * 1024; // 5 MB
 @ApiTags('Profile')
 @Controller('profile')
 export class ProfileController {
-  constructor(
-    private readonly profileService: ProfileService,
-    private readonly s3: S3Service,
-  ) {}
+  constructor(private readonly profileService: ProfileService, private readonly s3: S3Service) {}
 
   /**
    * Summary: Return the current user's profile details.
@@ -85,7 +82,7 @@ export class ProfileController {
   @ApiBearerAuth()
   async stream(@Query('url') url: string, @Res() res: Response) {
     if (!url) throw new BadRequestException('Missing url');
-  await this.s3.streamToResponseByUrl(res, url, { inline: true });
+    await this.s3.streamToResponseByUrl(res, url, { inline: true });
   }
 
   /**
@@ -153,7 +150,10 @@ export class ProfileController {
     schema: {
       type: 'object',
       properties: {
-        url: { type: 'string', example: 'https://bucket.s3.ap-south-1.amazonaws.com/users/USER_ID/avatar/uuid.png' },
+        url: {
+          type: 'string',
+          example: 'https://bucket.s3.ap-south-1.amazonaws.com/users/USER_ID/avatar/uuid.png',
+        },
         key: { type: 'string', example: 'users/USER_ID/avatar/uuid.png' },
         size: { type: 'number', example: 234567 },
         contentType: { type: 'string', example: 'image/png' },

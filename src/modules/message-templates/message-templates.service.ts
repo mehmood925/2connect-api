@@ -6,8 +6,8 @@
  *
  * Summary:
  * - createMessageTemplate: Enforce per-user limit, deactivate others, create one active template (TX).
- * - getSingleMessageTemplate: Read one template for the user in a short read transaction (TX).
- * - getAllMessageTemplate: Read all templates for the user in a short read transaction (TX).
+ * - getSingleMessageTemplate: Read one template for the user (TX).
+ * - getAllMessageTemplate: Read all templates for the user (TX).
  * - updateMessageTemplate: Update fields, enforce active rules, ensure only one active when needed (TX).
  */
 
@@ -42,8 +42,10 @@ export class MessageTemplatesService {
    */
   async createMessageTemplate(userId: string, dto: CreateMessageTemplatesDto) {
     return this.sequelize.transaction(async (t: Transaction) => {
+      // STEP 1: Read per-user limit from config.
       const limit = Number(this.configService.get('MESSAGE_TEMPLATES_LIMIT', 5));
 
+      // STEP 2: Count existing templates for this user to enforce limit.
       const existingCount = await this.messageTemplateModel.count({
         where: { user_id: userId },
         transaction: t,
@@ -52,11 +54,13 @@ export class MessageTemplatesService {
         throw new BadRequestException('Maximum limit of message templates reached');
       }
 
+      // STEP 3: Deactivate all current templates for this user.
       await this.messageTemplateModel.update(
         { is_active: false },
         { where: { user_id: userId }, transaction: t },
       );
 
+      // STEP 4: Create the new template as active.
       const insertedRecord = await this.messageTemplateModel.create(
         {
           user_id: userId,
@@ -67,7 +71,9 @@ export class MessageTemplatesService {
         { transaction: t },
       );
 
+      // STEP 5: Return a plain object (final state).
       return insertedRecord.get({ plain: true });
+      // NOTE: Transaction commits if we reach here without throwing.
     });
   }
 
@@ -75,13 +81,14 @@ export class MessageTemplatesService {
    * getSingleMessageTemplate
    * ------------------------
    * Input: userId, id
-   * Action: Read single template for the user in a read transaction.
+   * Action: Read single template for the user.
    * Output: Template (or null).
    */
   async getSingleMessageTemplate(userId: string, id: string) {
     return this.sequelize.transaction(
       { isolationLevel: Transaction.ISOLATION_LEVELS.READ_COMMITTED },
-      async (t) => {
+      async t => {
+        // STEP 1: Find one template by id + user_id.
         const template: any = await this.messageTemplateModel.findOne({
           where: { id, user_id: userId },
           attributes: ['id', 'title', 'body', 'is_active'],
@@ -89,7 +96,10 @@ export class MessageTemplatesService {
           nest: true,
           transaction: t,
         });
+
+        // STEP 2: Return the template (null if not found).
         return template;
+        // NOTE: Transaction commits (read-only).
       },
     );
   }
@@ -98,13 +108,14 @@ export class MessageTemplatesService {
    * getAllMessageTemplate
    * ---------------------
    * Input: userId
-   * Action: Read all templates for the user in a read transaction.
+   * Action: Read all templates for the user.
    * Output: Array of templates.
    */
   async getAllMessageTemplate(userId: string) {
     return this.sequelize.transaction(
       { isolationLevel: Transaction.ISOLATION_LEVELS.READ_COMMITTED },
-      async (t) => {
+      async t => {
+        // STEP 1: Find all templates for this user.
         const templates: any = await this.messageTemplateModel.findAll({
           where: { user_id: userId },
           attributes: ['id', 'title', 'body', 'is_active'],
@@ -112,7 +123,10 @@ export class MessageTemplatesService {
           nest: true,
           transaction: t,
         });
+
+        // STEP 2: Return list.
         return templates;
+        // NOTE: Transaction commits (read-only).
       },
     );
   }
@@ -130,26 +144,33 @@ export class MessageTemplatesService {
    */
   async updateMessageTemplate(userId: string, dto: UpdateMessageTemplateDto, id: string) {
     return this.sequelize.transaction(async (t: Transaction) => {
+      // STEP 1: Load and lock the target template for update.
       const template = await this.messageTemplateModel.findOne({
         where: { id, user_id: userId },
         transaction: t,
         lock: t.LOCK.UPDATE,
       });
-      if (!template) throw new NotFoundException('Message template not found');
+      if (!template) {
+        throw new NotFoundException('Message template not found');
+      }
 
+      // STEP 2: Count other active templates for this user.
       const otherActiveCount = await this.messageTemplateModel.count({
         where: { user_id: userId, is_active: true, id: { [Op.ne]: id } },
         transaction: t,
       });
 
+      // STEP 3: Enforce "at least one active" rule.
       if (dto.is_active === false && otherActiveCount === 0) {
         throw new BadRequestException('At least one template must remain active.');
       }
 
+      // STEP 4: Prepare fields to update (only provided fields).
       const updates: Partial<MessageTemplate> = { is_active: dto.is_active };
       if (dto.title !== undefined) updates.title = dto.title;
       if (dto.body !== undefined) updates.body = dto.body;
 
+      // STEP 5: If activating this template, deactivate all others for this user.
       if (dto.is_active === true) {
         await this.messageTemplateModel.update(
           { is_active: false },
@@ -157,8 +178,12 @@ export class MessageTemplatesService {
         );
       }
 
+      // STEP 6: Persist updates to the current template.
       await template.update(updates, { transaction: t });
+
+      // STEP 7: Return final state.
       return template.get({ plain: true });
+      // NOTE: Transaction commits if we reach here without throwing.
     });
   }
 }

@@ -24,7 +24,6 @@ import { UserDocument } from 'src/common/entities/user-document.entity';
  * - getSummary: Read latest user summary inside a read transaction.
  */
 
-
 @Injectable()
 export class ProfileService {
   constructor(
@@ -46,7 +45,7 @@ export class ProfileService {
   async getProfileData(userId: string) {
     return this.sequelize.transaction(
       { isolationLevel: Transaction.ISOLATION_LEVELS.READ_COMMITTED },
-      async (t) => {
+      async t => {
         const user: any = await this.userModel.findOne({
           where: { id: userId },
           attributes: { exclude: ['password'] },
@@ -75,7 +74,7 @@ export class ProfileService {
    * Output: true on success.
    */
   async updateProfileData(userId: string, dto: UpdateProfileDto) {
-    await this.sequelize.transaction(async (t) => {
+    await this.sequelize.transaction(async t => {
       await this.userModel.update(dto, {
         where: { id: userId },
         transaction: t,
@@ -92,7 +91,7 @@ export class ProfileService {
    * Output: true on success.
    */
   async updateProfileAvatar(userId: string, dto: UpdateAvatarDto) {
-    await this.sequelize.transaction(async (t) => {
+    await this.sequelize.transaction(async t => {
       await this.userModel.update(
         { avatar: dto.url },
         {
@@ -144,7 +143,7 @@ export class ProfileService {
    * Output: true on success (throws if S3 delete fails).
    */
   async deleteProfileAvatar(url: string, userId?: string) {
-    await this.sequelize.transaction(async (t) => {
+    await this.sequelize.transaction(async t => {
       await this.userModel.update(
         { avatar: null },
         {
@@ -169,7 +168,7 @@ export class ProfileService {
   async getSummary(userId: string) {
     return this.sequelize.transaction(
       { isolationLevel: Transaction.ISOLATION_LEVELS.READ_COMMITTED },
-      async (t) => {
+      async t => {
         let summaryRecord: any = await this.userSummaryModel.findOne({
           where: { user_id: userId },
           attributes: ['id', 'summary', 'status', 'version'],
