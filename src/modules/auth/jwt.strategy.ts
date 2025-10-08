@@ -5,56 +5,77 @@ import { ConfigService } from '@nestjs/config';
 import { User } from 'src/common/entities/user.entity';
 import { Role } from 'src/common/entities/role.entity';
 
+/**
+ * JwtStrategy
+ * -----------
+ * Purpose:
+ * - Verify incoming JWTs and attach a minimal user snapshot to `req.user`.
+ *
+ * Summary:
+ * - Reads token from `Authorization: Bearer ...` or an httpOnly `access_token` cookie.
+ * - Uses HMAC secret from env and rejects expired tokens.
+ * - After token verification, loads user+role and blocks inactive/unknown users.
+ * - Keeps the attached user object small and safe (no sensitive fields).
+ */
+
 type JwtPayload = {
-  sub: string; // user id
-  email?: string; // optional, depends on your signer
-  iat?: number; // issued at
-  exp?: number; // expiration
-  // aud?: string;       // optional: audience if you set it
-  // iss?: string;       // optional: issuer if you set it
+  sub: string; // user id (required)
+  email?: string;
+  iat?: number; // issued at (seconds)
+  exp?: number; // expiration (seconds)
+  // aud?: string; // audience (if you set it at sign time)
+  // iss?: string; // issuer   (if you set it at sign time)
 };
 
 @Injectable()
 export class JwtStrategy extends PassportStrategy(Strategy) {
+  /**
+   * Summary: Configure how to extract and verify JWTs.
+   * Inputs: ConfigService (for secrets and optional iss/aud).
+   * Returns: n/a (calls super with strategy options).
+   * Notes: Prefers Bearer header; falls back to cookie for web flows.
+   */
   constructor(private configService: ConfigService) {
-    // Configure how to read JWT and how to verify it
     super({
-      // Read token from either Authorization header (Bearer) or httpOnly cookie
+      // 1) Where to read the token from (Bearer header → cookie fallback)
       jwtFromRequest: ExtractJwt.fromExtractors([
         (req: any) => {
+          // a) Try Authorization header
           const authHeader = req?.headers?.authorization;
-          const cookieToken = req?.cookies?.access_token;
-
-          // Prefer Bearer header for APIs/Native apps
           if (authHeader && authHeader.startsWith('Bearer ')) {
-            // SECURITY: never log tokens in prod
+            // SECURITY: never log raw tokens
             return authHeader.slice(7);
           }
-
-          // Web flows can use httpOnly cookie
+          // b) Try httpOnly cookie (for browser flows)
+          const cookieToken = req?.cookies?.access_token;
           if (cookieToken) return cookieToken;
 
-          // No token → return null so Passport fails gracefully
+          // c) No token found → let Passport handle as unauthorized
           return null;
         },
       ]),
+
+      // 2) Token verification settings
       ignoreExpiration: false, // reject expired tokens
       secretOrKey: configService.get<string>('JWT_SECRET'), // HMAC secret
-      // Optional hardening (enable if you set them at sign-time):
+
+      // 3) Optional extra checks (enable only if you also set them at sign time)
       // issuer: configService.get<string>('JWT_ISSUER'),
       // audience: configService.get<string>('JWT_AUDIENCE'),
-      // clockTolerance: 5, // seconds of leeway for clock skew
+      // clockTolerance: 5, // seconds of clock skew allowance
     });
   }
 
   /**
-   * After JWT is verified, load the minimal user snapshot we attach to `req.user`.
-   * Keep this lightweight (only the fields you need for guards/policies).
+   * Summary: After a JWT is verified, load and return a minimal user object.
+   * Inputs: JwtPayload (already verified by Passport).
+   * Returns: user snapshot (becomes `req.user`) or throws UnauthorizedException.
+   * Notes: Blocks unknown/inactive users; do not include sensitive fields.
    */
   async validate(payload: JwtPayload) {
-    // Fetch user + role; restrict columns for performance and safety
+    // 1) Fetch user with role; keep selected columns only (performance/safety)
     const user = await User.findByPk(payload.sub, {
-      include: [Role], // sequelize-typescript relation
+      include: [Role],
       attributes: [
         'id',
         'email',
@@ -64,20 +85,24 @@ export class JwtStrategy extends PassportStrategy(Strategy) {
         'is_active',
         'deleted_at',
       ],
-      raw: true, // flat object
-      nest: true, // keep included models nested (role.*)
+      raw: true, // return plain object
+      nest: true, // keep included models nested (e.g., role.*)
     });
 
-    // Block unknown users
-    if (!user) throw new UnauthorizedException('User not found');
+    // 2) Block unknown users
+    if (!user) {
+      throw new UnauthorizedException('User not found');
+    }
 
-    // Block disabled/deactivated users
-    if (!user.is_active) throw new UnauthorizedException('Account is not active');
+    // 3) Block disabled/deactivated users
+    if (!user.is_active) {
+      throw new UnauthorizedException('Account is not active');
+    }
 
-    // Optional: block soft-deleted users
+    // 4) (Optional) Block soft-deleted users
     // if (user.deleted_at) throw new UnauthorizedException('Account removed');
 
-    // DO NOT return sensitive fields; this object becomes req.user
+    // 5) Return minimal snapshot (this becomes req.user)
     return user;
   }
 }

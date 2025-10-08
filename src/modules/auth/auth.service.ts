@@ -24,6 +24,43 @@ import { DailyAnalyticsService } from 'src/modules/daily-analytics/daily-analyti
 import { SignupDto, SigninDto, GoogleSigninDto } from 'src/modules/auth/dto/auth.dto';
 import { VerificationCode } from 'src/common/entities/verification-code.entity';
 
+/**
+ * AuthService
+ * -----------
+ * Purpose:
+ * - Handle all authentication business logic: signup, signin, Google signin,
+ *   email/code flows (generate, resend, validate, consume), and password updates.
+ *
+ * Summary:
+ * - Runs critical flows in Sequelize transactions to keep them atomic and safe.
+ * - Generates time-bound verification/reset codes and marks old ones as consumed.
+ * - Verifies Google tokens (ID token or OAuth access token) and creates users if needed.
+ * - Issues JWT access tokens and short-lived reset tokens using configured secrets.
+ * - Updates user login/verification state and bumps daily analytics (signups/logins).
+ * - Validates password strength, hashes passwords with bcrypt, compares securely.
+ * - Never leaks account existence in forgot-password responses (privacy friendly).
+ *
+ * Key responsibilities:
+ * - User registration with role lookup and email verification code creation.
+ * - Signin with password check; if email not verified, returns a fresh OTP.
+ * - Google Signin: verify token, upsert user (provider=google), then issue JWT.
+ * - Email verification: validate+consume OTP and flag user as verified.
+ * - Resend verification: invalidate active codes and create a new one.
+ * - Forgot/reset password: issue reset code, validate+consume, set new password.
+ * - Update password: verify old password, then set a new hashed password.
+ *
+ * Notable implementation details:
+ * - Uses row-level locks and guarded UPDATEs to prevent double-use of codes.
+ * - Keeps transactions short (hashing is done before the write tx where needed).
+ * - Returns consistent, sanitized payloads (user fields + token when applicable).
+ * - Centralized helpers: assertPasswordStrength, validatePassword, createCode,
+ *   validateCode, consumeCode, invalidateOldCodes, generateToken, generateTempResetToken.
+ *
+ * Dependencies:
+ * - Sequelize (+ transactions), bcrypt, JwtService, OAuth2Client (Google),
+ *   ConfigService, DailyAnalyticsService, User/Role/VerificationCode models.
+ */
+
 @Injectable()
 export class AuthService {
   private googleClient: OAuth2Client;
@@ -378,6 +415,9 @@ export class AuthService {
 
       // 4) If not verified yet: issue OTP and bump analytics
       if (user.is_email_verified === false) {
+        //  Invalidate any existing active codes (same transaction)
+        await this.invalidateOldCodes(user.id, CodeTypeEnum.EMAIL_VERIFICATION, t);
+
         const verificationCode = await this.createCode(user.id, CodeTypeEnum.EMAIL_VERIFICATION, t);
         await this.dailyAnalyticsService.bumpToday('logins', { by: 1, transaction: t });
 
