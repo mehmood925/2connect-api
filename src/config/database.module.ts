@@ -1,3 +1,8 @@
+/**
+ * DatabaseModule: centralizes Sequelize (Postgres) setup for the app.
+ * It reads DB config from environment variables at runtime and builds a safe default pool.
+ */
+
 import { Module } from '@nestjs/common';
 import { ConfigModule, ConfigService } from '@nestjs/config';
 import { SequelizeModule } from '@nestjs/sequelize';
@@ -22,11 +27,8 @@ import { SequelizeModule } from '@nestjs/sequelize';
           database: configService.get<string>('DB_DATABASE') || 'reciprocity_db',
 
           // --- Model Loading ---
-          // autoLoadModels: true helps in MVP; switch to explicit model registration later
           autoLoadModels: true,
 
-          // NEVER run schema sync in prod. Use migrations instead.
-          // synchronize: isDev,
           synchronize: false,
 
           // SQL logs only in dev
@@ -52,7 +54,6 @@ import { SequelizeModule } from '@nestjs/sequelize';
           },
 
           // --- Timezone handling ---
-          // Keep UTC in backend; convert at edges (client/reporting)
           timezone: '+00:00',
         };
       },

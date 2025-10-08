@@ -15,12 +15,14 @@ import { ProfileModule } from 'src/modules/profile/profile.module';
 import { NotificationModule } from 'src/modules/notifications/notification.module';
 import { MessageTemplatesModule } from 'src/modules/message-templates/message-templates.module';
 import { WebhooksModule } from './modules/webhooks/webhooks.module';
+//import { DailyAnalyticsService } from './modules/daily-analytics/daily-analytics.service';
+import { DailyAnalyticsModule } from './modules/daily-analytics/daily-analytics.module';
 
 @Module({
   imports: [
     ConfigModule.forRoot({
       isGlobal: true,
-      load: [databaseConfig /*redisConfig*/],
+      load: [databaseConfig],
       envFilePath: ['.env'],
     }),
     DatabaseModule,
@@ -37,6 +39,8 @@ import { WebhooksModule } from './modules/webhooks/webhooks.module';
     NotificationModule,
     MessageTemplatesModule,
     WebhooksModule,
+    DailyAnalyticsModule,
   ],
+  providers: [],
 })
 export class AppModule {}

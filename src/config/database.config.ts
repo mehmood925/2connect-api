@@ -40,7 +40,6 @@ export default registerAs('database', () => ({
    * -----------------
    * Password for the database user.
    * Default: 'postgres'
-   * ⚠️ Always store passwords securely using environment variables (.env file or AWS Secrets Manager).
    */
   password: process.env.DB_PASSWORD || 'postgres',
 
@@ -48,7 +47,6 @@ export default registerAs('database', () => ({
    * Database Name
    * -------------
    * The specific database schema the app will connect to.
-   * Default: 'reciprocity_db' (project-specific default)
    */
   database: process.env.DB_DATABASE || 'reciprocity_db',
 

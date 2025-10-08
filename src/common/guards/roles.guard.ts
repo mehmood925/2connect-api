@@ -4,44 +4,48 @@ import { ROLES_KEY } from 'src/common/decorators/roles.decorator';
 import { RoleEnum } from 'src/common/enums';
 
 @Injectable()
-// Simple roles guard that reads roles from @Roles() and compares with request.user.role.title
+/**
+ * RolesGuard
+ * ----------
+ * Purpose:
+ * - Enforce role-based access using roles defined with @Roles(...).
+ *
+ * Summary:
+ * - Reads required roles from route/class metadata.
+ * - If no roles are required → allow.
+ * - Ensures request.user.role.title exists.
+ * - Allows only when user's role is in the required roles list; otherwise throws 403.
+ */
 export class RolesGuard implements CanActivate {
   constructor(private reflector: Reflector) {}
 
   /**
-   * Runs before the route handler.
-   * 1) Read required roles from metadata set by @Roles(...)
-   * 2) If none required → allow
-   * 3) Ensure user and user.role.title exist
-   * 4) Check if user's role is included in required roles
+   * Run before the route handler to check roles.
+   * 1) Get required roles from @Roles(...).
+   * 2) If none, allow.
+   * 3) Verify user and user.role.title.
+   * 4) Allow only if user's role is included.
    */
   canActivate(context: ExecutionContext): boolean {
-    // Read roles defined on method or class (method has priority)
     const requiredRoles = this.reflector.getAllAndOverride<RoleEnum[]>(ROLES_KEY, [
       context.getHandler(),
       context.getClass(),
     ]);
 
-    // If no roles are required, only authentication is needed
     if (!requiredRoles) return true;
 
-    // Access the user object set by an auth guard (e.g., JwtAuthGuard)
     const request = context.switchToHttp().getRequest();
     const user = request.user;
 
-    // If user or role is missing, we cannot check permissions
     if (!user || !user.role?.title) {
       throw new ForbiddenException('User role not found.');
     }
 
-    // True if user's role matches any of the required roles
     const hasRole = requiredRoles.includes(user.role.title);
     if (!hasRole) {
-      // Include required roles to make debugging easier
       throw new ForbiddenException(`Access denied. Required roles: ${requiredRoles.join(', ')}`);
     }
 
-    // All good
     return true;
   }
 }

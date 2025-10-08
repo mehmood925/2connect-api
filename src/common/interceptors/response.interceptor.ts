@@ -2,35 +2,41 @@ import { Injectable, NestInterceptor, ExecutionContext, CallHandler } from '@nes
 import { Observable } from 'rxjs';
 import { map } from 'rxjs/operators';
 
-// Standard API shape we want to send back from every route
+/**
+ * ResponseInterceptor
+ * -------------------
+ * Purpose:
+ * - Wrap all successful route responses in one consistent API shape.
+ *
+ * Summary:
+ * - Reads the HTTP status code from the Express response.
+ * - Returns { code, message, result }.
+ * - Uses controller-provided { message, result } when present; otherwise defaults to 'success' and the raw data.
+ */
+
+// Standard API shape for successful responses
 export interface ApiResponse<T> {
-  code: number;      // HTTP status code (e.g., 200, 201, 400)
-  message: string;   // Short human message (e.g., 'success' or a custom message)
-  result: T | null;  // Actual data payload (or null on empty responses)
+  code: number;      // HTTP status code (e.g., 200, 201)
+  message: string;   // Short message, e.g. 'success' or a custom one from controller
+  result: T | null;  // Data payload or null
 }
 
 @Injectable()
-// Interceptor to wrap all successful responses into a single consistent format
 export class ResponseInterceptor<T> implements NestInterceptor<T, ApiResponse<T>> {
   /**
-   * Runs after the route handler but before the response is sent.
-   * - Reads current HTTP status code from the response object
-   * - Wraps the handler's data into { code, message, result }
-   * - If the handler already sent { message, result }, we respect those
+   * Runs after the route handler but before sending the response.
+   * - Gets current status code from response.
+   * - Maps handler output to { code, message, result }.
    */
   intercept(context: ExecutionContext, next: CallHandler): Observable<ApiResponse<T>> {
-    // Switch to HTTP context to access Express response (for statusCode)
     const ctx = context.switchToHttp();
     const response = ctx.getResponse();
 
-    // Pipe the original handler output and map it to our ApiResponse envelope
     return next.handle().pipe(
       map((data: any) => {
         return {
-          code: response.statusCode,              // keep actual status set by controller
-          message: data?.message ?? 'success',    // allow controller to override message
-          // Prefer data.result if controller returns { result, message }
-          // else fallback to raw data, else null
+          code: response.statusCode,
+          message: data?.message ?? 'success',
           result: data?.result ?? data ?? null,
         };
       }),

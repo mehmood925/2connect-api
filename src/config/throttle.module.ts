@@ -4,23 +4,30 @@ import {
   ThrottlerModule as BaseThrottlerModule,
   ThrottlerModuleOptions,
 } from '@nestjs/throttler';
-// Optional Redis-backed storage (uncomment when you install it)
+// Redis-backed storage adapter import (disabled here)
 // import { ThrottlerStorageRedisService } from '@nestjs/throttler-storage-redis';
+
+/**
+ * Purpose
+ * -------
+ * Configures global API rate limiting using @nestjs/throttler with values read from environment variables.
+ * Exposes the configured ThrottlerModule for use across the application.
+ */
 
 @Module({
   imports: [
-    // Build rate-limit settings from environment at runtime
+    // Creates the Throttler configuration at runtime using ConfigService
     BaseThrottlerModule.forRootAsync({
       imports: [ConfigModule],
       inject: [ConfigService],
       useFactory: (config: ConfigService): ThrottlerModuleOptions => {
-        // simple flags
-        const ttl = Number(config.get<number>('THROTTLE_TTL') ?? 60);     // seconds
-        const limit = Number(config.get<number>('THROTTLE_LIMIT') ?? 10); // requests per ttl
+        // Read TTL and request limit from environment
+        const ttl = Number(config.get<number>('THROTTLE_TTL') ?? 60);     // time window in seconds
+        const limit = Number(config.get<number>('THROTTLE_LIMIT') ?? 10); // max requests per window
         const isTest = config.get<string>('NODE_ENV') === 'test';
 
         return {
-          // You can define multiple throttlers if needed (e.g., per-route groups)
+          // Single throttler definition; additional entries can define separate groups
           throttlers: [
             {
               ttl,
@@ -28,20 +35,19 @@ import {
             },
           ],
 
-          // Disable throttling in tests (optional)
+          // Skips throttling when running tests
           skipIf: () => isTest,
 
-          // Optional: customize the error text returned when limited
+          // Error message used when a request is rate limited
           errorMessage:
             config.get<string>('THROTTLE_ERROR_MESSAGE') ||
             'Too many requests. Please try again shortly.',
 
-          // ---- Optional: Redis storage (recommended for multi-instance deployments) ----
+          // Redis storage configuration (commented out); enables shared counters across instances
           // storage: new ThrottlerStorageRedisService({
           //   host: config.get<string>('REDIS_HOST') || 'localhost',
           //   port: Number(config.get<number>('REDIS_PORT') || 6379),
           //   password: config.get<string>('REDIS_PASSWORD') || undefined,
-          //   // enable TLS if your provider requires it
           //   tls: String(config.get('REDIS_TLS')) === 'true' ? {} : undefined,
           //   keyPrefix: config.get<string>('REDIS_PREFIX') || 'reciprocity:',
           // }),
@@ -49,7 +55,7 @@ import {
       },
     }),
   ],
-  // Re-export so other modules can import just this wrapper
+  // Re-exports the configured Throttler module
   exports: [BaseThrottlerModule],
 })
 export class ThrottlerModule {}

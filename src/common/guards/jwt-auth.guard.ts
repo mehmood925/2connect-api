@@ -3,36 +3,43 @@ import { AuthGuard } from '@nestjs/passport';
 import { Response } from 'express';
 
 @Injectable()
-// Extends Passport's built-in JWT guard to customize error handling and cookie cleanup
+/**
+ * JwtAuthGuard
+ * ------------
+ * Purpose:
+ * - Protect routes using the "jwt" passport strategy.
+ * - Provide clear 401 errors for invalid or expired tokens.
+ * - Clear the auth cookie when the token is expired.
+ *
+ * Summary:
+ * - On success: returns the authenticated user.
+ * - On failure (expired): clears "access_token" cookie and throws 401 with an explicit message.
+ * - On failure (invalid/missing): throws 401 with a generic message.
+ */
 export class JwtAuthGuard extends AuthGuard('jwt') {
   /**
-   * Called by Passport after it tries to authenticate the request.
-   * If `user` is present, auth succeeded and we return it.
-   * If `err` or `!user`, we throw 401 with a clear message.
+   * Called after Passport tries to authenticate the request.
    *
-   * @param err    Any error thrown by the underlying strategy
-   * @param user   The deserialized user object set by the strategy (if successful)
-   * @param info   Extra details from the strategy (e.g., TokenExpiredError)
+   * @param err   Error from the strategy (if any)
+   * @param user  User object set by the strategy when auth succeeds
+   * @param info  Extra details from the strategy (e.g., TokenExpiredError)
    * @param context Nest execution context (to access req/res)
    */
   handleRequest(err: any, user: any, info: any, context: any) {
-    // We only need `res` to clear the auth cookie on certain failures
     const res: Response = context.switchToHttp().getResponse();
 
-    // If the strategy threw an error or couldn't attach a user → unauthorized
     if (err || !user) {
-      // When JWT is expired, also clear the cookie so the client stops reusing it
       if (info?.name === 'TokenExpiredError') {
-        // Cookie name must match where you set it (e.g., in login flow)
-        res.clearCookie('access_token'); // httpOnly cookie holding the JWT
+        // Expired token: clear cookie and ask client to log in again
+        res.clearCookie('access_token');
         throw new UnauthorizedException('Access token expired. Please log in again.');
       }
 
-      // Any other invalid/missing token scenario
+      // Invalid or missing token
       throw new UnauthorizedException('Invalid or missing token');
     }
 
-    // Success path: attach the user to request lifecycle
+    // Authenticated: pass the user forward
     return user;
   }
 }

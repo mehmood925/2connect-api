@@ -3,72 +3,63 @@ import { Request, Response } from 'express';
 import { LoggerService } from 'src/common/logger/logger.service';
 
 /**
- * GlobalExceptionFilter
- * ---------------------
- * Purpose:
- * - Catch ALL thrown errors (framework + user code) and return a consistent JSON error response.
- * - Log meaningful details (status, message, stack) using the app's LoggerService.
- *
- * Register once (e.g., in main.ts):
- *   const app = await NestFactory.create(AppModule, { bufferLogs: true });
- *   app.useGlobalFilters(app.get(GlobalExceptionFilter));
- *
- * Notes:
- * - @Catch() without arguments makes this a catch-all filter.
- * - We do NOT leak internal details to clients. Stack traces are logged, not returned.
- * - Response shape: { code, message, result } — keep this consistent across the app.
+ * Purpose
+ * -------
+ * GlobalExceptionFilter catches all thrown errors, logs them with LoggerService,
+ * and returns a uniform JSON error response: { code, message, result }.
+ */
+
+/**
+ * @Catch() with no arguments makes this a catch-all filter for HTTP requests.
+ * It normalizes status and message for known HttpExceptions and generic Errors.
+ * Stack traces are logged; responses do not include internal details.
  */
 @Catch()
 export class GlobalExceptionFilter implements ExceptionFilter {
   constructor(private readonly logger: LoggerService) {}
 
   /**
-   * This method is invoked whenever an exception bubbles up to Nest's exception zone.
-   * We:
-   *  1) Normalize status + message (based on exception type).
-   *  2) Log it (with stack if available).
-   *  3) Return a safe, consistent JSON response to the client.
+   * Handles any exception reaching the HTTP layer.
+   * - Determines HTTP status and message.
+   * - Logs the error with optional stack.
+   * - Sends a JSON response with { code, message, result }.
    */
   catch(exception: unknown, host: ArgumentsHost) {
-    // Switch to HTTP context (we could also handle RPC/Ws contexts if needed)
+    // Switch to HTTP context
     const ctx = host.switchToHttp();
     const response = ctx.getResponse<Response>();
-    const request = ctx.getRequest<Request>(); // available if you later want to log path, method, correlationId, etc.
+    const request = ctx.getRequest<Request>();
 
-    // Default to 500/Internal Server Error
+    // Default status and message
     let status = HttpStatus.INTERNAL_SERVER_ERROR;
     let message: string | string[] = 'Internal server error';
 
-    // Handle known HttpExceptions (thrown by Nest or by you)
+    // HttpException branch
     if (exception instanceof HttpException) {
       status = exception.getStatus();
 
-      // getResponse() can return a string OR an object (often { statusCode, message, error })
-      // ValidationPipe usually sets `message` as string[]; keep as-is if array.
+      // getResponse() may be a string or an object
       const res = exception.getResponse();
       if (typeof res === 'object' && res !== null) {
-        // Prefer the "message" field if present (string or string[])
+        // Prefer "message" when present (string or string[])
         message = (res as any).message ?? JSON.stringify(res);
       } else {
-        // Plain string response
         message = res as string;
       }
     }
-    // Handle generic JS Errors
+    // Generic Error branch
     else if (exception instanceof Error) {
       message = exception.message || message;
     }
 
-    // Log error with stack (only if it's an Error instance).
-    // Context string helps trace log origin.
+    // Log error with optional stack trace
     this.logger.error(
       `HTTP ${status} - ${Array.isArray(message) ? message.join('; ') : message}`,
       exception instanceof Error ? exception.stack : undefined,
       'GlobalExceptionFilter',
     );
 
-    // Send a safe JSON error to the client.
-    // You may add fields like `timestamp` or `path: request.url` if desired.
+    // Send JSON error response
     response.status(status).json({
       code: status,
       message: Array.isArray(message) ? message : message || 'Something went wrong',
