@@ -1,12 +1,29 @@
+import { Sequelize } from 'sequelize-typescript';
+import { Transaction } from 'sequelize';
 import { BadRequestException, Injectable } from '@nestjs/common';
 import { InjectModel } from '@nestjs/sequelize';
-import { UserService } from 'src/modules/user/user.service';
 import { Role } from 'src/common/entities/role.entity';
 import { User } from 'src/common/entities/user.entity';
 import { UserSummaries } from 'src/common/entities/user-summaries.entity';
 import { UpdateProfileDto, UpdateAvatarDto } from 'src/modules/profile/dto/profile.dto';
 import { S3Service } from 'src/common/utils/s3.service';
 import { UserDocument } from 'src/common/entities/user-document.entity';
+
+/**
+ * ProfileService
+ * --------------
+ * Purpose:
+ * - Handle user profile operations for the Reciprocity app.
+ *
+ * Summary:
+ * - getProfileData: Read user profile with role and document link inside a read transaction.
+ * - updateProfileData: Update profile fields in a DB transaction.
+ * - updateProfileAvatar: Save avatar URL in a DB transaction.
+ * - uploadAvatar: Upload an avatar to S3 (no DB work).
+ * - deleteProfileAvatar: Null avatar in DB inside a transaction, then delete file from S3.
+ * - getSummary: Read latest user summary inside a read transaction.
+ */
+
 
 @Injectable()
 export class ProfileService {
@@ -16,59 +33,89 @@ export class ProfileService {
     @InjectModel(User)
     private userModel: typeof User,
     private readonly s3: S3Service,
-    private readonly userService: UserService,
+    private readonly sequelize: Sequelize, // used for transactions
   ) {}
 
+  /**
+   * getProfileData
+   * --------------
+   * Input: userId (string)
+   * Action: Read user, role, and document URL in a short read transaction.
+   * Output: User object (without password) or 400 if not found.
+   */
   async getProfileData(userId: string) {
-    const user: any = await this.userService.findOne({
-      where: {
-        id: userId,
-      },
-      attributes: { exclude: ['password'] },
-      include: [
-        {
-          model: Role,
-          attributes: ['id', 'title'],
-        },
-        {
-          model: UserDocument,
-          attributes: ['url'],
-        },
-      ],
-      raw: true,
-      nest: true,
-    });
-    if (!user) throw new BadRequestException('Something went worng. Try again in a few minutes');
-    return user;
-  }
+    return this.sequelize.transaction(
+      { isolationLevel: Transaction.ISOLATION_LEVELS.READ_COMMITTED },
+      async (t) => {
+        const user: any = await this.userModel.findOne({
+          where: { id: userId },
+          attributes: { exclude: ['password'] },
+          include: [
+            { model: Role, attributes: ['id', 'title'] },
+            { model: UserDocument, attributes: ['url'] },
+          ],
+          raw: true,
+          nest: true,
+          transaction: t,
+        });
 
-  async updateProfileData(userId: string, dto: UpdateProfileDto) {
-    await this.userModel.update(dto, {
-      where: {
-        id: userId,
-      },
-    });
-    return true;
-  }
-
-  async updateProfileAvatar(userId: string, dto: UpdateAvatarDto) {
-    await this.userModel.update(
-      {
-        avatar: dto.url,
-      },
-      {
-        where: {
-          id: userId,
-        },
+        if (!user) {
+          throw new BadRequestException('Something went worng. Try again in a few minutes');
+        }
+        return user;
       },
     );
+  }
+
+  /**
+   * updateProfileData
+   * -----------------
+   * Input: userId (string), dto (UpdateProfileDto)
+   * Action: Update user row inside a DB transaction.
+   * Output: true on success.
+   */
+  async updateProfileData(userId: string, dto: UpdateProfileDto) {
+    await this.sequelize.transaction(async (t) => {
+      await this.userModel.update(dto, {
+        where: { id: userId },
+        transaction: t,
+      });
+    });
     return true;
   }
 
+  /**
+   * updateProfileAvatar
+   * -------------------
+   * Input: userId (string), dto (UpdateAvatarDto)
+   * Action: Set avatar URL inside a DB transaction.
+   * Output: true on success.
+   */
+  async updateProfileAvatar(userId: string, dto: UpdateAvatarDto) {
+    await this.sequelize.transaction(async (t) => {
+      await this.userModel.update(
+        { avatar: dto.url },
+        {
+          where: { id: userId },
+          transaction: t,
+        },
+      );
+    });
+    return true;
+  }
+
+  /**
+   * uploadAvatar
+   * ------------
+   * Input: file (Express.Multer.File), userId? (string)
+   * Action: Upload to S3 and return file details (no DB transaction needed).
+   * Output: { url, key, size, contentType } for uploaded file.
+   */
   async uploadAvatar(file: Express.Multer.File, userId?: string) {
     const keyPrefix = userId
       ? `2connect/users/avatars/${userId}/`
       : `2connect/users/avatars/userId/`;
+
     const uploaded = await this.s3.uploadBuffer({
       buffer: file.buffer,
       contentType: file.mimetype,
@@ -84,34 +131,59 @@ export class ProfileService {
     };
   }
 
+  /**
+   * deleteProfileAvatar
+   * -------------------
+   * Input: url (string), userId? (string)
+   * Action:
+   *   1) Inside a DB transaction: set avatar to null for the user.
+   *   2) After commit: delete the file from S3 by URL.
+   * Note:
+   *   - S3 delete is outside DB transaction (external system).
+   *   - If S3 delete throws, the DB change remains (avatar stays null).
+   * Output: true on success (throws if S3 delete fails).
+   */
   async deleteProfileAvatar(url: string, userId?: string) {
-    // deletes from s3 and sets the url for avatar column to null in users table
-    await this.userModel.update(
-      {
-        avatar: null,
-      },
-      {
-        where: {
-          id: userId,
+    await this.sequelize.transaction(async (t) => {
+      await this.userModel.update(
+        { avatar: null },
+        {
+          where: { id: userId },
+          transaction: t,
         },
-      },
-    );
+      );
+    });
+
+    // external side-effect (cannot be rolled back by DB)
     await this.s3.deleteByUrl(url);
     return true;
   }
 
+  /**
+   * getSummary
+   * ----------
+   * Input: userId (string)
+   * Action: Read latest summary (by created_at DESC) in a read transaction and JSON.parse it if found.
+   * Output: Summary record with parsed summary, or null if none.
+   */
   async getSummary(userId: string) {
-    let summaryRecord: any = await this.userSummaryModel.findOne({
-      where: { user_id: userId },
-      attributes: ['id', 'summary', 'status', 'version'],
-      order: [['created_at', 'DESC']],
-      raw: true,
-      nest: true,
-    });
+    return this.sequelize.transaction(
+      { isolationLevel: Transaction.ISOLATION_LEVELS.READ_COMMITTED },
+      async (t) => {
+        let summaryRecord: any = await this.userSummaryModel.findOne({
+          where: { user_id: userId },
+          attributes: ['id', 'summary', 'status', 'version'],
+          order: [['created_at', 'DESC']],
+          raw: true,
+          nest: true,
+          transaction: t,
+        });
 
-    if (summaryRecord) {
-      summaryRecord.summary = JSON.parse(summaryRecord.summary);
-    }
-    return summaryRecord;
+        if (summaryRecord) {
+          summaryRecord.summary = JSON.parse(summaryRecord.summary);
+        }
+        return summaryRecord;
+      },
+    );
   }
 }

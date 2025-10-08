@@ -18,29 +18,51 @@ import * as multer from 'multer';
 import { FileInterceptor } from '@nestjs/platform-express';
 import { AuthGuard } from '@nestjs/passport';
 import { ApiTags, ApiResponse, ApiBearerAuth, ApiConsumes, ApiBody } from '@nestjs/swagger';
-import type { Response, Express } from 'express'; // NOTE: Response & Express types are used below
+import type { Response, Express } from 'express';
 import { ProfileService } from 'src/modules/profile/profile.service';
 import { RESPONSES } from 'src/common/responses';
 import { UpdateProfileDto, UpdateAvatarDto } from 'src/modules/profile/dto/profile.dto';
 import { S3Service } from 'src/common/utils/s3.service';
 
-// Allowed image types for avatar upload
-const ALLOWED_MIME = new Set<string>([
-  'image/jpeg', // covers .jpg and .jpeg
-  'image/png',
-]);
+/**
+ * ProfileController
+ * -----------------
+ * Purpose:
+ * - Expose profile-related endpoints: read profile, update profile, stream files,
+ *   upload/update/delete avatar, and fetch latest summary.
+ *
+ * Summary:
+ * - All endpoints require JWT via `AuthGuard('jwt')`.
+ * - For uploads, uses `FileInterceptor` with in-memory buffer + basic mime/size checks.
+ * - Delegates business logic and persistence to `ProfileService` and `S3Service`.
+ * - Uses Swagger decorators for better API docs and examples.
+ *
+ * Notes:
+ * - Keep controller thin; avoid data shaping/business rules here.
+ * - `@Res({ passthrough: true })` is kept to allow headers/cookies if needed.
+ */
 
+// Allowed image types for avatar upload
+const ALLOWED_MIME = new Set<string>(['image/jpeg', 'image/png']);
 const MAX_BYTES = 5 * 1024 * 1024; // 5 MB
 
-@ApiTags('Profile') // Swagger group
-@Controller('profile') // Route prefix: /profile
+@ApiTags('Profile')
+@Controller('profile')
 export class ProfileController {
-  // Inject ProfileService and S3Service
-  constructor(private readonly profileService: ProfileService, private readonly s3: S3Service) {}
+  constructor(
+    private readonly profileService: ProfileService,
+    private readonly s3: S3Service,
+  ) {}
 
-  @Get('get-profile') // GET /profile/get-profile
+  /**
+   * Summary: Return the current user's profile details.
+   * Inputs: JWT (req.user.id).
+   * Returns: Profile object.
+   * Notes: Requires `AuthGuard('jwt')`.
+   */
+  @Get('get-profile')
   @HttpCode(200)
-  @UseGuards(AuthGuard('jwt')) // Require JWT
+  @UseGuards(AuthGuard('jwt'))
   @ApiBearerAuth()
   @ApiResponse({
     status: RESPONSES.myProfileSuccess.code,
@@ -48,21 +70,31 @@ export class ProfileController {
     example: RESPONSES.myProfileSuccess,
   })
   async getProfileData(@Request() req, @Res({ passthrough: true }) res: Response) {
-    // NOTE: @Res is not used; safe to remove if not setting headers/cookies
     const userId = req.user.id;
-    // NOTE: add await so controller waits for service call to finish
     const response = await this.profileService.getProfileData(userId);
     return response;
   }
 
-  @Get('stream-file') // GET /profile/stream-file?url=...
+  /**
+   * Summary: Stream a file (by absolute S3 URL or proxy URL) to the client.
+   * Inputs: url (query string).
+   * Returns: Streams file content (inline).
+   */
+  @Get('stream-file')
+  @UseGuards(AuthGuard('jwt'))
+  @ApiBearerAuth()
   async stream(@Query('url') url: string, @Res() res: Response) {
     if (!url) throw new BadRequestException('Missing url');
-    // Inline = true to preview in browser; set inline=false to force download
-    await this.s3.streamToResponseByUrl(res, url, { inline: true });
+  await this.s3.streamToResponseByUrl(res, url, { inline: true });
   }
 
-  @Patch('update-profile') // PATCH /profile/update-profile
+  /**
+   * Summary: Update profile fields for the current user.
+   * Inputs: JWT (req.user.id), UpdateProfileDto.
+   * Returns: Success envelope + updated fields (as defined by service).
+   * Notes: DTO handles validation; controller just forwards to service.
+   */
+  @Patch('update-profile')
   @HttpCode(200)
   @UseGuards(AuthGuard('jwt'))
   @ApiBearerAuth()
@@ -73,26 +105,33 @@ export class ProfileController {
   })
   async updateProfileData(
     @Request() req,
-    @Body() dto: UpdateProfileDto, // Validated DTO for profile fields
+    @Body() dto: UpdateProfileDto,
     @Res({ passthrough: true }) res: Response,
   ) {
     const userId = req.user.id;
-    // NOTE: add await so errors bubble correctly
     const response = await this.profileService.updateProfileData(userId, dto);
     return response;
   }
 
-  @Post('upload-avatar') // POST /profile/upload-avatar
+  /**
+   * Summary: Upload an avatar image and return its storage metadata (URL/key).
+   * Inputs: JWT (req.user.id), multipart/form-data with `file`.
+   * Returns: { url, key, size, contentType }.
+   * Notes: Accepts JPEG/PNG up to 5MB; uses memory storage (MVP-friendly).
+   */
+  @Post('upload-avatar')
   @HttpCode(200)
   @UseGuards(AuthGuard('jwt'))
   @ApiBearerAuth()
-  @ApiConsumes('multipart/form-data') // Swagger: file upload
+  @ApiConsumes('multipart/form-data')
   @UseInterceptors(
     FileInterceptor('file', {
-      storage: multer.memoryStorage(), // Keep file in memory buffer
-      limits: { fileSize: MAX_BYTES }, // Enforce 5 MB limit
+      // 1) Keep file in memory buffer (simple + fast for small images)
+      storage: multer.memoryStorage(),
+      // 2) Enforce max size
+      limits: { fileSize: MAX_BYTES },
+      // 3) Accept only allowed MIME types
       fileFilter: (req, file, cb) => {
-        // Accept only images defined in ALLOWED_MIME
         if (!ALLOWED_MIME.has(file.mimetype)) {
           return cb(new BadRequestException('Only JPG, JPEG and PNG files are allowed'), false);
         }
@@ -105,9 +144,7 @@ export class ProfileController {
     schema: {
       type: 'object',
       required: ['file'],
-      properties: {
-        file: { type: 'string', format: 'binary' },
-      },
+      properties: { file: { type: 'string', format: 'binary' } },
     },
   })
   @ApiResponse({
@@ -116,29 +153,30 @@ export class ProfileController {
     schema: {
       type: 'object',
       properties: {
-        url: {
-          type: 'string',
-          example: 'https://bucket.s3.ap-south-1.amazonaws.com/users/USER_ID/avatar/uuid-file.png',
-        },
-        key: { type: 'string', example: 'users/USER_ID/avatar/uuid-file.png' },
+        url: { type: 'string', example: 'https://bucket.s3.ap-south-1.amazonaws.com/users/USER_ID/avatar/uuid.png' },
+        key: { type: 'string', example: 'users/USER_ID/avatar/uuid.png' },
         size: { type: 'number', example: 234567 },
         contentType: { type: 'string', example: 'image/png' },
       },
     },
   })
-  // NOTE: method name says "resume" but endpoint is "upload-avatar" → rename for clarity
   async uploadAvatar(@UploadedFile() file: Express.Multer.File, @Request() req: any) {
-    // Controller-level validation for presence and size
+    // 1) Basic presence/size checks (defense-in-depth; multer already limits size)
     if (!file) throw new BadRequestException('File is required');
     if (file.size > MAX_BYTES) throw new BadRequestException('File too large (max 5 MB)');
 
-    const userId = req?.user?.id as string | undefined; // Current user from JWT
-    // Forward to service for storage (e.g., S3) and metadata response
+    const userId = req?.user?.id as string | undefined;
     const response = await this.profileService.uploadAvatar(file, userId);
     return response;
   }
 
-  @Patch('update-avatar') // PATCH /profile/update-avatar
+  /**
+   * Summary: Update avatar metadata (e.g., set new URL or crop info).
+   * Inputs: JWT (req.user.id), UpdateAvatarDto.
+   * Returns: Success envelope.
+   * Notes: Use when the image is already uploaded and only metadata changes.
+   */
+  @Patch('update-avatar')
   @HttpCode(200)
   @UseGuards(AuthGuard('jwt'))
   @ApiBearerAuth()
@@ -149,7 +187,7 @@ export class ProfileController {
   })
   async updateProfileAvatar(
     @Request() req,
-    @Body() dto: UpdateAvatarDto, // e.g., { url: '...', crop: {...} }
+    @Body() dto: UpdateAvatarDto,
     @Res({ passthrough: true }) res: Response,
   ) {
     const userId = req.user.id;
@@ -157,7 +195,13 @@ export class ProfileController {
     return response;
   }
 
-  @Delete('delete-avatar') // DELETE /profile/delete-avatar?url=...
+  /**
+   * Summary: Delete the current user's avatar by URL.
+   * Inputs: JWT (req.user.id), url (query string).
+   * Returns: Success envelope.
+   * Notes: Service should validate ownership/authorization.
+   */
+  @Delete('delete-avatar')
   @HttpCode(200)
   @UseGuards(AuthGuard('jwt'))
   @ApiBearerAuth()
@@ -168,7 +212,7 @@ export class ProfileController {
   })
   async deleteProfileAvatar(
     @Request() req,
-    @Query('url') url: string, // Avatar URL to delete
+    @Query('url') url: string,
     @Res({ passthrough: true }) res: Response,
   ) {
     const userId = req.user.id;
@@ -176,7 +220,13 @@ export class ProfileController {
     return response;
   }
 
-  @Get('get-summary') // GET /profile/get-summary
+  /**
+   * Summary: Get the latest approved summary for the current user.
+   * Inputs: JWT (req.user.id).
+   * Returns: Summary object (shape defined by service).
+   * Notes: Read-only; useful for profile overview screens.
+   */
+  @Get('get-summary')
   @HttpCode(200)
   @UseGuards(AuthGuard('jwt'))
   @ApiBearerAuth()

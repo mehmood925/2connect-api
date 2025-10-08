@@ -5,6 +5,23 @@ import { Transaction, UniqueConstraintError } from 'sequelize';
 import { DailyAnalytics } from 'src/common/entities/daily-analytics.entity';
 
 /**
+ * DailyAnalyticsService
+ * ---------------------
+ * Purpose:
+ * - Maintain simple daily counters (signups, logins, matches, etc.) in a DATEONLY table.
+ *
+ * Summary:
+ * - Exposes a single helper `bumpToday(column, { by, transaction })` to atomically increment
+ *   today's counter. Handles first-write wins and concurrent requests safely.
+ * - Uses a unique constraint on (date) to avoid duplicate rows and handles races via retry.
+ * - Works inside an existing Sequelize transaction if provided.
+ *
+ * Notes:
+ * - Keep `COUNTER_COLUMNS` in sync with numeric columns on `DailyAnalytics`.
+ * - For heavy write throughput, consider batching or a queue; this is fine for MVP.
+ */
+
+/**
  * List of counters we allow incrementing.
  * Keep this in sync with DailyAnalytics numeric columns.
  */
@@ -32,16 +49,33 @@ export class DailyAnalyticsService {
     private readonly sequelize: Sequelize,
   ) {}
 
-  // 'YYYY-MM-DD' in UTC (matches DATEONLY)
+  /**
+   * Summary: Return today's date string in UTC as 'YYYY-MM-DD' (matches DATEONLY).
+   * Inputs: none.
+   * Returns: string (UTC date).
+   * Notes: Keeps analytics day boundary consistent regardless of server TZ.
+   */
   private todayUTC(): string {
     return new Date().toISOString().slice(0, 10);
   }
 
   /**
-   * Increment today's counter for a given column.
-   * - column must be one of COUNTER_COLUMNS
-   * - runs within optional transaction
-   * - race-safe with UNIQUE(date)
+   * Summary: Increment today's value of a given counter column.
+   * Inputs:
+   * - column: one of the allowed counter column names.
+   * - opts?: { by?: number; transaction?: Transaction }
+   * Returns: DailyAnalytics row for today (after increment).
+   *
+   * Flow:
+   *  0) Validate inputs (column is allowed; `by` is a positive integer).
+   *  1) Try to increment today's row (no-op if it doesn't exist yet).
+   *  2) Read today's row; if found, return it.
+   *  3) If not found, create it with the starting value.
+   *  4) If a race created it first (UniqueConstraintError), increment and return.
+   *
+   * Notes:
+   * - Safe under concurrency thanks to UNIQUE(date) + create/ retry.
+   * - Participates in caller's transaction when provided.
    */
   async bumpToday(
     column: CounterColumn,
@@ -59,23 +93,26 @@ export class DailyAnalyticsService {
       throw new Error(`'by' must be a positive integer`);
     }
 
-    // 1) Try to increment existing row
+    // 1) Try to increment existing row (if exists)
     await this.dailyModel.increment(column, {
       by,
       where: { date: today },
       transaction: tx,
     });
 
-    // 2) If the row exists, return it; if not, create it with the counter set
+    // 2) If the row exists, return it; if not, we'll create it
     let row = await this.dailyModel.findOne({ where: { date: today }, transaction: tx });
     if (row) return row;
 
-    // 3) Create first row for today
+    // 3) Create the row for today (first writer sets initial value)
     try {
-      row = await this.dailyModel.create({ date: today, [column]: by } as any, { transaction: tx });
+      row = await this.dailyModel.create(
+        { date: today, [column]: by } as any,
+        { transaction: tx },
+      );
       return row;
     } catch (err) {
-      // 4) Another request created it meanwhile → increment again and return
+      // 4) Another request created it in between: increment again and return
       if (err instanceof UniqueConstraintError) {
         await this.dailyModel.increment(column, { by, where: { date: today }, transaction: tx });
         const existing = await this.dailyModel.findOne({ where: { date: today }, transaction: tx });
