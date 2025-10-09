@@ -50,7 +50,7 @@ export enum CodeTypeEnum {
 export enum UserActivityEventsEnum {
   SIGN_UP = 'Signed Up', // done
   SIGN_IN = 'Signed In', // done
-  SIGN_OUT = 'Signed Out',
+  SIGN_OUT = 'Signed Out', // done
   EMAIL_VERIFIED = 'Email Verified', // done
   UPDATE_PASSWORD = 'Updated Password', // done
   RESET_PASSWORD = 'Reset Password', // done
@@ -62,6 +62,6 @@ export enum UserActivityEventsEnum {
   AI_SUMMARY_REQUESTED = 'Requested AI Summary', // done
   AI_SUMMARY_APPROVED = 'Approved AI Summary', // done
   ONBOARDING_COMPLETED = 'Completed Onboarding', // done
-  AI_TO_AI_CONVERSATION_INITIATED = 'Initiated AI-to-AI Conversaion',
-  USER_TO_USER_CONVERSATION_INITIATED = 'Initiated User-to-User Conversation',
+  // AI_TO_AI_CONVERSATION_INITIATED = 'Initiated AI-to-AI Conversaion',
+  // USER_TO_USER_CONVERSATION_INITIATED = 'Initiated User-to-User Conversation',
 }
