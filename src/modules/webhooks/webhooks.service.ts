@@ -1,78 +1,97 @@
-import {
-  BadRequestException,
-  Injectable,
-  NotFoundException,
-  InternalServerErrorException,
-} from '@nestjs/common';
+/**
+ * WebhooksService
+ * -------------------------------------------------------------
+ * Purpose:
+ * - Handle incoming webhook events from AI + Matching services.
+ * - Persist AI summaries (versioned) and insert match rows.
+ * - Notify users via FCM when summaries or matches are ready.
+ *
+ * Summary:
+ * - All DB writes are wrapped in Sequelize transactions for atomicity.
+ * - External I/O (FCM, HTTP) is performed after successful commits.
+ */
+
+import { BadRequestException, Injectable } from '@nestjs/common';
 import { InjectModel } from '@nestjs/sequelize';
+import { Op, Transaction } from 'sequelize';
+import { Sequelize } from 'sequelize-typescript';
+
 import { UserSummaries } from 'src/common/entities/user-summaries.entity';
 import { MatchBatch } from 'src/common/entities/match-batch.entity';
 import { Match } from 'src/common/entities/match.entity';
 import { NotificationService } from 'src/modules/notifications/notification.service';
 import { UserMatchesReadyWebhookDto } from 'src/modules/webhooks/dto/webhooks.dto';
 import { MatchBatchStatusEnum, MatchStatusEnum } from 'src/common/enums';
-import { Op, Transaction } from 'sequelize';
-import { Sequelize } from 'sequelize-typescript';
 
 type SummaryReadyBody = {
   userId: string;
-  summary: unknown; // any JSON-serializable payload
+  summary: unknown; // JSON-serializable payload
 };
 
 @Injectable()
 export class WebhooksService {
   constructor(
     private readonly sequelize: Sequelize,
-    // @InjectModel(UserDocument)
-    // private userDocumentModel: typeof UserDocument,
-    // @InjectModel(OnboardingSection)
-    // private onboardingSectionModel: typeof OnboardingSection,
+
     @InjectModel(UserSummaries)
     private userSummaryModel: typeof UserSummaries,
+
     @InjectModel(MatchBatch)
     private matchBatchModel: typeof MatchBatch,
+
     @InjectModel(Match)
     private matchModel: typeof Match,
-    // @InjectModel(OnboardingQuestion)
-    // private onboardingQuestionModel: typeof OnboardingQuestion,
-    // @InjectModel(UserOnboardingAnswer)
-    // private userOnboardingAnswerModel: typeof UserOnboardingAnswer,
-    // @InjectModel(User)
-    // private readonly userModel: typeof User,
-    // @InjectModel(Role)
-    // private readonly roleModel: typeof Role,
-    //private userService: UserService,
-    private notificationService: NotificationService, // private configService: ConfigService, // private readonly s3: S3Service,
+
+    private readonly notificationService: NotificationService,
   ) {}
 
+  /**
+   * summaryReadyWebhook
+   * -----------------------------------------------------------
+   * Summary:
+   * - Persist a new version of user's AI summary, then notify user.
+   *
+   * Steps:
+   * 1) Validate input (userId + summary).
+   * 2) TX: read latest version → create next version as "draft".
+   * 3) After commit: send FCM data-only message to the user.
+   *
+   * Flow:
+   * webhook → validate → TX(create summary) → commit → FCM notify → return true
+   */
   async summaryReadyWebhook(body: SummaryReadyBody) {
     const { userId, summary } = body || ({} as SummaryReadyBody);
     if (!userId || summary === undefined || summary === null) {
       throw new BadRequestException('userId and summary are required');
     }
 
-    // 1) Persist summary (versioned)
-    const latest: any = await this.userSummaryModel.findOne({
-      where: { user_id: userId },
-      attributes: ['version'],
-      order: [['version', 'DESC']],
-      raw: true,
-      nest: true,
+    // 1–2) persist inside a transaction
+    const { version, summaryStr } = await this.sequelize.transaction(async (tx: Transaction) => {
+      const latest: any = await this.userSummaryModel.findOne({
+        where: { user_id: userId },
+        attributes: ['version'],
+        order: [['version', 'DESC']],
+        raw: true,
+        transaction: tx,
+      });
+
+      const nextVersion = (latest?.version ?? 0) + 1;
+      const serialized = JSON.stringify(summary ?? {});
+
+      await this.userSummaryModel.create(
+        {
+          user_id: userId,
+          summary: serialized, // store as JSON string; change to JSONB column when available
+          status: 'draft',
+          version: nextVersion,
+        },
+        { transaction: tx },
+      );
+
+      return { version: nextVersion, summaryStr: serialized };
     });
 
-    const version = (latest?.version ?? 0) + 1;
-
-    let summaryStr = JSON.stringify(summary ?? {});
-
-    await this.userSummaryModel.create({
-      user_id: userId,
-      summary: summaryStr, // tip: store as JSONB later to avoid stringify
-      status: 'draft',
-      version,
-    });
-    // add count in daily_analytics (summaries)
-
-    // 2) Prepare FCM data payload
+    // 3) notify after successful commit
     const data: Record<string, string> = {
       type: 'SUMMARY_READY',
       userId: String(userId),
@@ -80,9 +99,7 @@ export class WebhooksService {
       summary: summaryStr,
     };
 
-    // 3) Send FCM to all user tokens (if any)
-    const tokens: any = await this.notificationService.getFcmTokens(userId);
-
+    const tokens = await this.notificationService.getFcmTokens(userId);
     if (Array.isArray(tokens) && tokens.length > 0) {
       await this.notificationService.sendToUser(
         String(userId),
@@ -91,23 +108,29 @@ export class WebhooksService {
         'Tap to review and approve.',
         data,
       );
-    } else {
-      console.log(`No FCM tokens found for user ${userId}`);
     }
 
     return true;
   }
 
-  private pairKey(a: string, b: string) {
-    return a < b ? `${a}|${b}` : `${b}|${a}`;
-  }
-
   /**
-   * Accepts:
-   * { batch_id: UUID, user_id: UUID, matches: [{ target_user_id: UUID }, ...] }
-   * - Ensures batch exists
-   * - Inserts new match rows (skips existing in either orientation)
-   * - Sends FCM with newly created matches (ids)
+   * userMatchesReadyWebhook
+   * -----------------------------------------------------------
+   * Summary:
+   * - Ensure batch exists and insert missing user match pairs.
+   * - Sends FCM with list of just-created matches.
+   *
+   * Steps:
+   * 1) Validate input (batch_id, user_id, matches[]).
+   * 2) Build map of target_id → target_designation.
+   * 3) TX:
+   *    a) upsert batch if not exists.
+   *    b) load existing pairs in either orientation (A|B or B|A).
+   *    c) insert only missing pairs normalized as (user_a=user_id, user_b=target).
+   * 4) After commit: send FCM with created items.
+   *
+   * Flow:
+   * webhook → validate → map targets → TX(upsert batch + insert matches) → commit → FCM → return
    */
   async userMatchesReadyWebhook(body: UserMatchesReadyWebhookDto) {
     const { batch_id, user_id, matches } = body || ({} as UserMatchesReadyWebhookDto);
@@ -115,25 +138,29 @@ export class WebhooksService {
       throw new BadRequestException('batch_id, user_id and matches[] are required');
     }
 
-    // Map: target_user_id -> target_user_designation (may be undefined/null)
+    // 2) collect targets and optional designations
     const byId = new Map<string, string | null>();
     for (const m of matches) {
       if (m?.target_user_id) byId.set(m.target_user_id, m.target_user_designation ?? null);
     }
-
     const targetIds = [...byId.keys()];
     if (targetIds.length === 0) {
       throw new BadRequestException('matches must contain at least one target_user_id');
     }
 
+    // helpers
     const todayUtcYYYYMMDD = new Date().toISOString().slice(0, 10);
-
     const pairKey = (a: string, b: string) => (a < b ? `${a}|${b}` : `${b}|${a}`);
 
-    return await this.sequelize.transaction(async (tx: Transaction) => {
-      // 1) ensure batch exists
+    // 3) all writes are transactional
+    const createdRows = await this.sequelize.transaction(async (tx: Transaction) => {
       const now = new Date();
-      const found = await this.matchBatchModel.findByPk(batch_id, { transaction: tx, raw: true });
+
+      // 3a) ensure batch exists
+      const found = await this.matchBatchModel.findByPk(batch_id, {
+        transaction: tx,
+        raw: true,
+      });
       if (!found) {
         await this.matchBatchModel.create(
           {
@@ -141,7 +168,6 @@ export class WebhooksService {
             status: MatchBatchStatusEnum.DRAFT,
             match_date: todayUtcYYYYMMDD,
             data: {},
-
             created_at: now,
             updated_at: now,
           },
@@ -149,7 +175,7 @@ export class WebhooksService {
         );
       }
 
-      // 2) find existing pairs for this batch in either orientation
+      // 3b) load existing pairs for this batch in either orientation
       const existingPairs = await this.matchModel.findAll({
         where: {
           batch_id,
@@ -167,15 +193,12 @@ export class WebhooksService {
         existingPairs.map(e => pairKey(e.user_a_id, e.user_b_id)),
       );
 
-      // 3) only insert targets not present already (A|B == B|A)
+      // 3c) prepare only missing rows; normalize as (A=user_id, B=target)
       const toInsertTargets = targetIds.filter(tid => !existingSet.has(pairKey(user_id, tid)));
 
       if (toInsertTargets.length === 0) {
-        await this.sendMatchesFcm(user_id, batch_id, [], tx);
-        return { inserted: 0, skipped: targetIds.length, items: [] };
+        return [] as Match[];
       }
-
-      // 4) prepare rows (normalize insert as user_a = user_id, user_b = target)
 
       const rows = toInsertTargets.map(tid => ({
         batch_id,
@@ -185,10 +208,10 @@ export class WebhooksService {
         user_b_feedback: null,
         user_a_persona_compatibility_score: null,
         user_b_persona_compatibility_score: null,
-        user_a_decision: null, // or MatchStatusEnum.PENDING
-        user_b_decision: null, // or MatchStatusEnum.PENDING
+        user_a_decision: null,
+        user_b_decision: null,
         user_a_designation: null,
-        user_b_designation: byId.get(tid) ?? null, // ⬅️ set from payload
+        user_b_designation: byId.get(tid) ?? null,
         user_a_objective: null,
         user_b_objective: null,
         ai_remarks_after_chat: null,
@@ -199,36 +222,48 @@ export class WebhooksService {
         updated_at: now,
       }));
 
-      // 5) insert and get created rows with IDs
       const created = await this.matchModel.bulkCreate(rows, {
         returning: true,
         transaction: tx,
-        // if you add a UNIQUE constraint on canonical pair per batch, you can enable:
-        // ignoreDuplicates: true,
       });
 
-      // 6) notify user with just-created matches
-      await this.sendMatchesFcm(user_id, batch_id, created, tx);
-
-      return {
-        inserted: created.length,
-        skipped: targetIds.length - created.length,
-        items: created.map(m => ({
-          id: m.id,
-          batch_id: m.batch_id,
-          user_a_id: m.user_a_id,
-          user_b_id: m.user_b_id,
-          user_b_designation: m.user_b_designation, // optional include
-          status: m.status,
-          perfect_match: m.perfect_match,
-          created_at: m.created_at,
-        })),
-      };
+      return created;
     });
+
+    // 4) notify after successful commit (data-only push)
+    await this.sendMatchesFcm(user_id, batch_id, createdRows);
+
+    return {
+      inserted: createdRows.length,
+      skipped: Math.max(0, targetIds.length - createdRows.length),
+      items: createdRows.map(m => ({
+        id: m.id,
+        batch_id: m.batch_id,
+        user_a_id: m.user_a_id,
+        user_b_id: m.user_b_id,
+        user_b_designation: m.user_b_designation,
+        status: m.status,
+        perfect_match: m.perfect_match,
+        created_at: m.created_at,
+      })),
+    };
   }
 
-  /** FCM helper: send data-only message with new matches (stringified for FCM) */
-  private async sendMatchesFcm(userId: string, batchId: string, created: Match[], tx: Transaction) {
+  /**
+   * sendMatchesFcm
+   * -----------------------------------------------------------
+   * Summary:
+   * - Send a data-only FCM notification with the newly created matches.
+   *
+   * Steps:
+   * 1) Build compact payload.
+   * 2) Fetch user's FCM tokens.
+   * 3) Send notification if tokens exist.
+   *
+   * Flow:
+   * items[] → payload → tokens → sendToUser
+   */
+  private async sendMatchesFcm(userId: string, batchId: string, created: Match[]) {
     const data: Record<string, string> = {
       type: 'MATCHES_READY',
       userId: String(userId),
@@ -242,8 +277,8 @@ export class WebhooksService {
           user_b_feedback: m.user_b_feedback,
           user_a_persona_compatibility_score: m.user_a_persona_compatibility_score,
           user_b_persona_compatibility_score: m.user_b_persona_compatibility_score,
-          user_a_decision: MatchStatusEnum.PENDING, // or MatchStatusEnum.PENDING if you prefer
-          user_b_decision: MatchStatusEnum.PENDING, // or MatchStatusEnum.PENDING
+          user_a_decision: MatchStatusEnum.PENDING,
+          user_b_decision: MatchStatusEnum.PENDING,
           user_a_designation: m.user_a_designation,
           user_b_designation: m.user_b_designation,
           user_a_objective: m.user_a_objective,
@@ -257,16 +292,14 @@ export class WebhooksService {
         })),
       ),
     };
-    console.log({ data });
 
     const tokens = await this.notificationService.getFcmTokens(userId);
-    console.log({ tokens });
     if (Array.isArray(tokens) && tokens.length > 0) {
       await this.notificationService.sendToUser(
         String(userId),
         tokens,
         'Your Matches are ready',
-        'Tap to review and approve.',
+        'Tap to review.',
         data,
       );
     }

@@ -43,7 +43,7 @@ export class MessageTemplatesService {
   async createMessageTemplate(userId: string, dto: CreateMessageTemplatesDto) {
     return this.sequelize.transaction(async (t: Transaction) => {
       // STEP 1: Read per-user limit from config.
-      const limit = Number(this.configService.get('MESSAGE_TEMPLATES_LIMIT', 5));
+      const limit = Number(this.configService.get('MESSAGE_TEMPLATES_LIMIT', 1));
 
       // STEP 2: Count existing templates for this user to enforce limit.
       const existingCount = await this.messageTemplateModel.count({
