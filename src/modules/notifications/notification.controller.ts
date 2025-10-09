@@ -1,3 +1,12 @@
+/**
+ * FcmController
+ * --------------
+ * Purpose: Handle notification-related endpoints for saving FCM tokens and sending push messages.
+ * Summary:
+ *  - POST /notification/save-fcm-token: Save the current user's FCM token.
+ *  - POST /notification/send-token: Send a push notification to a specific FCM token (to be deleted after testing, not to be included in prod).
+ */
+
 import { Controller, Post, Body, UseGuards, Request, Res, HttpCode } from '@nestjs/common';
 import { AuthGuard } from '@nestjs/passport';
 import { ApiBody, ApiResponse, ApiBearerAuth } from '@nestjs/swagger';
@@ -5,40 +14,37 @@ import { NotificationService } from 'src/modules/notifications/notification.serv
 import { saveFcmTokenDto } from 'src/modules/notifications/dto/notification.dto';
 import { RESPONSES } from 'src/common/responses';
 
-@Controller('notification') // Route prefix: all endpoints live under /notification
+@Controller('notification') // All routes here are under /notification
 export class FcmController {
-  // Inject our notification service to save tokens and send pushes
+  // Service used for saving tokens and sending notifications
   constructor(private readonly notificationService: NotificationService) {}
 
   @Post('save-fcm-token') // POST /notification/save-fcm-token
-  @HttpCode(200) // Return HTTP 200 on success
-  @UseGuards(AuthGuard('jwt')) // Require a valid JWT (user must be logged in)
-  @ApiBearerAuth() // Show bearer auth in Swagger UI
-  @ApiBody({ type: saveFcmTokenDto }) // Document request body schema in Swagger
+  @HttpCode(200) // Responds with HTTP 200 on success
+  @UseGuards(AuthGuard('jwt')) // Requires a valid JWT
+  @ApiBearerAuth() // Swagger: Bearer auth header
+  @ApiBody({ type: saveFcmTokenDto }) // Swagger: request body schema
   @ApiResponse({
-    // Document success response in Swagger (code + example object)
     status: RESPONSES.saveFcmTokenSucccess.code,
     description: RESPONSES.saveFcmTokenSucccess.message,
     example: RESPONSES.saveFcmTokenSucccess,
   })
   async saveFcmToken(
-    @Request() req, // Access the decoded JWT payload (e.g., req.user.id)
-    @Body() dto: saveFcmTokenDto, // Validated DTO with the FCM token string
-    @Res({ passthrough: true }) res: Response, // NOTE: not used below; safe to remove if not needed
+    @Request() req, // Contains decoded JWT (req.user)
+    @Body() dto: saveFcmTokenDto, // { token: string }
+    @Res({ passthrough: true }) res: Response, // Kept for compatibility with global response handling
   ) {
-    const userId = req.user.id; // Current user id from JWT
-    // NOTE: consider adding `await` so the controller waits for DB write/network call to finish
-    const response = this.notificationService.saveFcmToken(userId, dto.token);
-    return response; // Return standard response object (fits your global interceptor shape)
+    const userId = req.user.id; // Current authenticated user id
+    const response = this.notificationService.saveFcmToken(userId, dto.token); // Persist the token
+    return response; // Standard response object
   }
 
   @Post('send-token') // POST /notification/send-token
-  @HttpCode(200) // Return HTTP 200 on success
+  @HttpCode(200) // Responds with HTTP 200 on success
   async sendToToken(
-    // Simple body payload for ad-hoc sends (admin/internal tooling)
-    @Body() body: { token: string; title: string; body: string; data?: Record<string, string> },
+    @Body() body: { token: string; title: string; body: string; data?: Record<string, string> }, // Target token and payload
   ) {
-    // Forward to service that wraps the push provider (FCM/OneSignal/etc.)
+    // Dispatch a notification to the provided token
     return this.notificationService.sendToToken(body.token, body.title, body.body, body.data || {});
   }
 }
