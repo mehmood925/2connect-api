@@ -12,8 +12,8 @@
  */
 
 import { Controller, Request, HttpCode, Post, Body } from '@nestjs/common';
-import { WebhooksService } from './webhooks.service';
-import { UserMatchesReadyWebhookDto } from './dto/webhooks.dto';
+import { WebhooksService } from 'src/modules/webhooks/webhooks.service';
+import { UserMatchesReadyWebhookDto } from 'src/modules/webhooks/dto/webhooks.dto';
 
 @Controller('webhooks')
 export class WebhooksController {

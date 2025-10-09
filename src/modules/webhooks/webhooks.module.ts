@@ -1,6 +1,6 @@
 import { Module } from '@nestjs/common';
-import { WebhooksService } from './webhooks.service';
-import { WebhooksController } from './webhooks.controller';
+import { WebhooksService } from 'src/modules/webhooks/webhooks.service';
+import { WebhooksController } from 'src/modules/webhooks/webhooks.controller';
 import { SequelizeModule } from '@nestjs/sequelize';
 import { UserSummaries } from 'src/common/entities/user-summaries.entity';
 import { MatchBatch } from 'src/common/entities/match-batch.entity';

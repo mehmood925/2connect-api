@@ -14,9 +14,8 @@ import { DashboardModule } from 'src/modules/dashboard/dashboard.module';
 import { ProfileModule } from 'src/modules/profile/profile.module';
 import { NotificationModule } from 'src/modules/notifications/notification.module';
 import { MessageTemplatesModule } from 'src/modules/message-templates/message-templates.module';
-import { WebhooksModule } from './modules/webhooks/webhooks.module';
-//import { DailyAnalyticsService } from './modules/daily-analytics/daily-analytics.service';
-import { DailyAnalyticsModule } from './modules/daily-analytics/daily-analytics.module';
+import { WebhooksModule } from 'src/modules/webhooks/webhooks.module';
+import { DailyAnalyticsModule } from 'src/modules/daily-analytics/daily-analytics.module';
 
 @Module({
   imports: [

@@ -19,19 +19,14 @@ import {
 } from '@nestjs/common';
 import axios from 'axios';
 import { InjectModel } from '@nestjs/sequelize';
-import { ConfigService } from '@nestjs/config';
 import { Op, Transaction } from 'sequelize';
 import { Sequelize } from 'sequelize-typescript';
 import { OnboardingSection } from 'src/common/entities/onboarding-section.entity';
 import { OnboardingQuestion } from 'src/common/entities/onboarding-question.entity';
 import { UserOnboardingAnswer } from 'src/common/entities/user-onboarding-answer.entity';
 import { User } from 'src/common/entities/user.entity';
-import { UserSummaries } from 'src/common/entities/user-summaries.entity';
-import { Role } from 'src/common/entities/role.entity';
 import { SubmitOnboardingSectionDto } from 'src/modules/onboarding/dto/onboarding.dto';
 import { S3Service } from 'src/common/utils/s3.service';
-import { UserService } from 'src/modules/user/user.service';
-import { NotificationService } from 'src/modules/notifications/notification.service';
 import { UserDocument } from 'src/common/entities/user-document.entity';
 import { dobFromAge } from 'src/common/utils/dob.util';
 
