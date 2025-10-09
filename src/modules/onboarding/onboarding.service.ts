@@ -90,7 +90,7 @@ export class OnBoardingService {
   // ------------------------------------------------------------
   async getOnboardingQuestionsData(sectionId: string) {
     const section = await this.onboardingSectionModel.findOne({
-     where: { id: sectionId, is_active: true },
+      where: { id: sectionId, is_active: true },
       attributes: ['id', 'title', 'code', 'description', 'display_order'],
       include: [
         {
@@ -265,7 +265,11 @@ export class OnBoardingService {
       await this.userOnboardingAnswerModel.create(answerPayload, { transaction: t });
 
       // activity log
-      await this.userActivityLogsService.insertActivityLog(UserActivityEventsEnum.ONBOARDING_SUBMISSION, userId, t);
+      await this.userActivityLogsService.insertActivityLog(
+        UserActivityEventsEnum.ONBOARDING_SUBMISSION,
+        userId,
+        t,
+      );
 
       // compute progress (reads can use the same TX for consistency)
       const totalSections = await this.onboardingSectionModel.count({
@@ -283,8 +287,12 @@ export class OnBoardingService {
           { onboarding_status: 'completed' },
           { where: { id: userId }, transaction: t },
         );
-         // activity log
-      await this.userActivityLogsService.insertActivityLog(UserActivityEventsEnum.ONBOARDING_COMPLETED, userId, t);
+        // activity log
+        await this.userActivityLogsService.insertActivityLog(
+          UserActivityEventsEnum.ONBOARDING_COMPLETED,
+          userId,
+          t,
+        );
         return { onboarding_status: 'completed' as const };
       }
       return { onboarding_status: 'in_progress' as const };
@@ -300,9 +308,13 @@ export class OnBoardingService {
     await this.sequelize.transaction(async (t: Transaction) => {
       await this.userOnboardingAnswerModel.destroy({ where: { user_id: userId }, transaction: t });
       // activity log
-      await this.userActivityLogsService.insertActivityLog(UserActivityEventsEnum.ONBOARDING_RESET, userId, t);
+      await this.userActivityLogsService.insertActivityLog(
+        UserActivityEventsEnum.ONBOARDING_RESET,
+        userId,
+        t,
+      );
     });
-    
+
     return true;
   }
 
@@ -365,7 +377,11 @@ export class OnBoardingService {
       if (primaryGoal) updatePayload.objective = primaryGoal;
 
       // activity log
-      await this.userActivityLogsService.insertActivityLog(UserActivityEventsEnum.ONBOARDING_UPDATE, userId, t);
+      await this.userActivityLogsService.insertActivityLog(
+        UserActivityEventsEnum.ONBOARDING_UPDATE,
+        userId,
+        t,
+      );
       await this.userOnboardingAnswerModel.update(updatePayload, {
         where: { id: existingSection.id },
         transaction: t,
@@ -501,7 +517,11 @@ export class OnBoardingService {
       });
       await this.sequelize.transaction(async (t: Transaction) => {
         // activity log
-        await this.userActivityLogsService.insertActivityLog(UserActivityEventsEnum.AI_SUMMARY_REQUESTED, userId, t);
+        await this.userActivityLogsService.insertActivityLog(
+          UserActivityEventsEnum.AI_SUMMARY_REQUESTED,
+          userId,
+          t,
+        );
       });
 
       return true;
@@ -540,9 +560,13 @@ export class OnBoardingService {
         { headers: { 'Content-Type': 'application/json' } },
       );
 
-       await this.sequelize.transaction(async (t: Transaction) => {
+      await this.sequelize.transaction(async (t: Transaction) => {
         // activity log
-        await this.userActivityLogsService.insertActivityLog(UserActivityEventsEnum.AI_SUMMARY_APPROVED, userId, t);
+        await this.userActivityLogsService.insertActivityLog(
+          UserActivityEventsEnum.AI_SUMMARY_APPROVED,
+          userId,
+          t,
+        );
       });
       // daily_analytics increment could go here inside a TX if required
       return true;

@@ -76,7 +76,7 @@ export class AuthService {
     private readonly sequelize: Sequelize,
     private readonly jwtService: JwtService,
     private readonly dailyAnalyticsService: DailyAnalyticsService,
-     private readonly userActivityLogsService: UserActivityLogsService,
+    private readonly userActivityLogsService: UserActivityLogsService,
     private readonly configService: ConfigService,
   ) {
     this.googleClient = new OAuth2Client(this.configService.get('GOOGLE_CLIENT_ID'));
@@ -145,7 +145,11 @@ export class AuthService {
       await this.dailyAnalyticsService.bumpToday('signups', { by: 1, transaction: t });
 
       // 7) insert activity log
-      await this.userActivityLogsService.insertActivityLog(UserActivityEventsEnum.SIGN_UP, user.id, t);
+      await this.userActivityLogsService.insertActivityLog(
+        UserActivityEventsEnum.SIGN_UP,
+        user.id,
+        t,
+      );
 
       // 8) Send back user + code details
       return {
@@ -194,7 +198,11 @@ export class AuthService {
       user.is_email_verified = true;
 
       // 5) activity log
-      await this.userActivityLogsService.insertActivityLog(UserActivityEventsEnum.EMAIL_VERIFIED, user.id, t);
+      await this.userActivityLogsService.insertActivityLog(
+        UserActivityEventsEnum.EMAIL_VERIFIED,
+        user.id,
+        t,
+      );
 
       // 6) Issue token
       const accessToken = this.generateToken(user);
@@ -286,7 +294,11 @@ export class AuthService {
       await this.invalidateOldCodes(user.id, CodeTypeEnum.EMAIL_VERIFICATION, t);
 
       // 3) activity log
-      await this.userActivityLogsService.insertActivityLog(UserActivityEventsEnum.REQUESTED_VERIFICATION_CODE, user.id, t);
+      await this.userActivityLogsService.insertActivityLog(
+        UserActivityEventsEnum.REQUESTED_VERIFICATION_CODE,
+        user.id,
+        t,
+      );
 
       // 4) Create a brand new code (same transaction)
       //    Make sure your createCode signature supports a tx param.
@@ -425,7 +437,11 @@ export class AuthService {
       );
 
       // 4) activity log
-      await this.userActivityLogsService.insertActivityLog(UserActivityEventsEnum.SIGN_IN, user.id, t);
+      await this.userActivityLogsService.insertActivityLog(
+        UserActivityEventsEnum.SIGN_IN,
+        user.id,
+        t,
+      );
 
       // 5) If not verified yet: issue OTP and bump analytics
       if (user.is_email_verified === false) {
@@ -616,7 +632,11 @@ export class AuthService {
       const access_token = this.generateToken(user);
 
       // 3) activity log
-      await this.userActivityLogsService.insertActivityLog(UserActivityEventsEnum.SIGN_IN, user.id, t);
+      await this.userActivityLogsService.insertActivityLog(
+        UserActivityEventsEnum.SIGN_IN,
+        user.id,
+        t,
+      );
 
       return { user, access_token, googleData };
     });
@@ -715,7 +735,11 @@ export class AuthService {
       // await this.invalidateOldCodes(userId, CodeTypeEnum.PASSWORD_RESET, t);
 
       // 4) activity log
-      await this.userActivityLogsService.insertActivityLog(UserActivityEventsEnum.RESET_PASSWORD, userId, t);
+      await this.userActivityLogsService.insertActivityLog(
+        UserActivityEventsEnum.RESET_PASSWORD,
+        userId,
+        t,
+      );
 
       return true;
     });
@@ -750,7 +774,11 @@ export class AuthService {
       await this.userModel.update({ password: hashed }, { where: { id: userId }, transaction: t });
       // (Optional) await this.invalidateOldCodes(userId, CodeTypeEnum.PASSWORD_RESET, t);
       // 5) activity log
-      await this.userActivityLogsService.insertActivityLog(UserActivityEventsEnum.UPDATE_PASSWORD, userId, t);
+      await this.userActivityLogsService.insertActivityLog(
+        UserActivityEventsEnum.UPDATE_PASSWORD,
+        userId,
+        t,
+      );
       return true;
     });
   }
@@ -785,10 +813,13 @@ export class AuthService {
   }
 
   async logout(userId: string) {
-    
     return this.sequelize.transaction(async (t: Transaction) => {
       // activity log
-      await this.userActivityLogsService.insertActivityLog(UserActivityEventsEnum.SIGN_OUT, userId, t);
+      await this.userActivityLogsService.insertActivityLog(
+        UserActivityEventsEnum.SIGN_OUT,
+        userId,
+        t,
+      );
       return true;
     });
   }

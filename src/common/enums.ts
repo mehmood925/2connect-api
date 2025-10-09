@@ -61,7 +61,7 @@ export enum UserActivityEventsEnum {
   ONBOARDING_UPDATE = 'Updated Onboarding Section', // done
   AI_SUMMARY_REQUESTED = 'Requested AI Summary', // done
   AI_SUMMARY_APPROVED = 'Approved AI Summary', // done
-  ONBOARDING_COMPLETED = 'Completed Onboarding',
+  ONBOARDING_COMPLETED = 'Completed Onboarding', // done
   AI_TO_AI_CONVERSATION_INITIATED = 'Initiated AI-to-AI Conversaion',
   USER_TO_USER_CONVERSATION_INITIATED = 'Initiated User-to-User Conversation',
 }

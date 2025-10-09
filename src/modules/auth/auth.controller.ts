@@ -300,9 +300,7 @@ export class AuthController {
       secure: process.env.NODE_ENV === 'production',
       sameSite: 'strict',
     });
-     await this.authService.logout(
-      userId
-    );
+    await this.authService.logout(userId);
     return true;
   }
 }

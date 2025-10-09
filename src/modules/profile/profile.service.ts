@@ -83,7 +83,11 @@ export class ProfileService {
         transaction: t,
       });
       // activity log
-      await this.userActivityLogsService.insertActivityLog(UserActivityEventsEnum.UPDATE_PROFILE, userId, t);
+      await this.userActivityLogsService.insertActivityLog(
+        UserActivityEventsEnum.UPDATE_PROFILE,
+        userId,
+        t,
+      );
     });
     return true;
   }
