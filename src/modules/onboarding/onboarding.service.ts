@@ -90,16 +90,15 @@ export class OnBoardingService {
   // ------------------------------------------------------------
   async getOnboardingQuestionsData(sectionId: string) {
     const section = await this.onboardingSectionModel.findOne({
-      where: { id: sectionId, is_active: true },
+     where: { id: sectionId, is_active: true },
       attributes: ['id', 'title', 'code', 'description', 'display_order'],
       include: [
         {
           model: OnboardingQuestion,
           as: 'questions',
+          order: [['display_order', 'ASC']],
           where: { is_active: true },
           required: false,
-          separate: true, // ensures inner order applies to questions
-          order: [['display_order', 'ASC']],
         },
       ],
       order: [['display_order', 'ASC']],
