@@ -85,7 +85,7 @@ export class AuthController {
     example: RESPONSES.verifyEmailCodeExpiredResponse,
   })
   async verifyEmail(@Body() dto: VerifyEmailDto, @Res({ passthrough: true }) res: Response) {
-    const response = this.authService.verifyEmail(dto.email, dto.code);
+    const response = await this.authService.verifyEmail(dto.email, dto.code);
     return response;
   }
 
@@ -109,7 +109,7 @@ export class AuthController {
     @Body() body: ResendVerificationDto,
     @Res({ passthrough: true }) res: Response,
   ) {
-    const response = this.authService.resendVerificationCode(body.email);
+    const response = await this.authService.resendVerificationCode(body.email);
     return response;
   }
 
@@ -198,7 +198,7 @@ export class AuthController {
     example: RESPONSES.forgotPassworduccess,
   })
   async forgotPassword(@Body() dto: ForgotPasswordDto, @Res({ passthrough: true }) res: Response) {
-    const response = this.authService.forgotPassword(dto.email);
+    const response = await this.authService.forgotPassword(dto.email);
     return response;
   }
 
@@ -222,7 +222,7 @@ export class AuthController {
     @Body() dto: VerifyResetPasswordCodeDto,
     @Res({ passthrough: true }) res: Response,
   ) {
-    const response = this.authService.verifyResetPasswordCode(dto.email, dto.code);
+    const response = await this.authService.verifyResetPasswordCode(dto.email, dto.code);
     return response;
   }
 
@@ -245,7 +245,7 @@ export class AuthController {
     @Res({ passthrough: true }) res: Response,
   ) {
     const userId = req.user.id;
-    const response = this.authService.resetPassword(userId, dto.password);
+    const response = await this.authService.resetPassword(userId, dto.password);
     return response;
   }
 
@@ -273,7 +273,7 @@ export class AuthController {
     @Res({ passthrough: true }) res: Response,
   ) {
     const userId = req.user.id;
-    const response = this.authService.updatePassword(
+    const response = await this.authService.updatePassword(
       userId,
       dto.current_password,
       dto.new_password,
@@ -294,11 +294,15 @@ export class AuthController {
     example: RESPONSES.logoutSuccess,
   })
   async logout(@Request() req, @Res({ passthrough: true }) res: Response) {
+    const userId = req.user.id;
     res.clearCookie('access_token', {
       httpOnly: true,
       secure: process.env.NODE_ENV === 'production',
       sameSite: 'strict',
     });
+     await this.authService.logout(
+      userId
+    );
     return true;
   }
 }

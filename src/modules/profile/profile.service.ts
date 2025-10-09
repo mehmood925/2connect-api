@@ -8,6 +8,8 @@ import { UserSummaries } from 'src/common/entities/user-summaries.entity';
 import { UpdateProfileDto, UpdateAvatarDto } from 'src/modules/profile/dto/profile.dto';
 import { S3Service } from 'src/common/utils/s3.service';
 import { UserDocument } from 'src/common/entities/user-document.entity';
+import { UserActivityLogsService } from 'src/modules/user-activity-logs/user-activity-logs.service';
+import { UserActivityEventsEnum } from 'src/common/enums';
 
 /**
  * ProfileService
@@ -32,6 +34,7 @@ export class ProfileService {
     @InjectModel(User)
     private userModel: typeof User,
     private readonly s3: S3Service,
+    private readonly userActivityLogsService: UserActivityLogsService,
     private readonly sequelize: Sequelize, // used for transactions
   ) {}
 
@@ -79,6 +82,8 @@ export class ProfileService {
         where: { id: userId },
         transaction: t,
       });
+      // activity log
+      await this.userActivityLogsService.insertActivityLog(UserActivityEventsEnum.UPDATE_PROFILE, userId, t);
     });
     return true;
   }

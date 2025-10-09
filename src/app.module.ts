@@ -16,6 +16,7 @@ import { NotificationModule } from 'src/modules/notifications/notification.modul
 import { MessageTemplatesModule } from 'src/modules/message-templates/message-templates.module';
 import { WebhooksModule } from 'src/modules/webhooks/webhooks.module';
 import { DailyAnalyticsModule } from 'src/modules/daily-analytics/daily-analytics.module';
+import { UserActivityLogsModule } from './modules/user-activity-logs/user-activity-logs.module';
 
 @Module({
   imports: [
@@ -39,6 +40,7 @@ import { DailyAnalyticsModule } from 'src/modules/daily-analytics/daily-analytic
     MessageTemplatesModule,
     WebhooksModule,
     DailyAnalyticsModule,
+    UserActivityLogsModule,
   ],
   providers: [],
 })

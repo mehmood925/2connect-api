@@ -29,6 +29,8 @@ import { SubmitOnboardingSectionDto } from 'src/modules/onboarding/dto/onboardin
 import { S3Service } from 'src/common/utils/s3.service';
 import { UserDocument } from 'src/common/entities/user-document.entity';
 import { dobFromAge } from 'src/common/utils/dob.util';
+import { UserActivityLogsService } from 'src/modules/user-activity-logs/user-activity-logs.service';
+import { UserActivityEventsEnum } from 'src/common/enums';
 
 @Injectable()
 export class OnBoardingService {
@@ -39,6 +41,7 @@ export class OnBoardingService {
     @InjectModel(OnboardingSection)
     private onboardingSectionModel: typeof OnboardingSection,
 
+    private readonly userActivityLogsService: UserActivityLogsService,
     // @InjectModel(UserSummaries)
     // private userSummaryModel: typeof UserSummaries,
 
@@ -262,6 +265,9 @@ export class OnBoardingService {
       };
       await this.userOnboardingAnswerModel.create(answerPayload, { transaction: t });
 
+      // activity log
+      await this.userActivityLogsService.insertActivityLog(UserActivityEventsEnum.ONBOARDING_SUBMISSION, userId, t);
+
       // compute progress (reads can use the same TX for consistency)
       const totalSections = await this.onboardingSectionModel.count({
         where: { is_active: true },
@@ -278,6 +284,8 @@ export class OnBoardingService {
           { onboarding_status: 'completed' },
           { where: { id: userId }, transaction: t },
         );
+         // activity log
+      await this.userActivityLogsService.insertActivityLog(UserActivityEventsEnum.ONBOARDING_COMPLETED, userId, t);
         return { onboarding_status: 'completed' as const };
       }
       return { onboarding_status: 'in_progress' as const };
@@ -292,7 +300,10 @@ export class OnBoardingService {
   async resetOnboardingData(userId: string) {
     await this.sequelize.transaction(async (t: Transaction) => {
       await this.userOnboardingAnswerModel.destroy({ where: { user_id: userId }, transaction: t });
+      // activity log
+      await this.userActivityLogsService.insertActivityLog(UserActivityEventsEnum.ONBOARDING_RESET, userId, t);
     });
+    
     return true;
   }
 
@@ -354,6 +365,8 @@ export class OnBoardingService {
       const updatePayload: any = { answer: dto.answers };
       if (primaryGoal) updatePayload.objective = primaryGoal;
 
+      // activity log
+      await this.userActivityLogsService.insertActivityLog(UserActivityEventsEnum.ONBOARDING_UPDATE, userId, t);
       await this.userOnboardingAnswerModel.update(updatePayload, {
         where: { id: existingSection.id },
         transaction: t,
@@ -487,6 +500,11 @@ export class OnBoardingService {
         params,
         headers: { 'Content-Type': 'application/json' },
       });
+      await this.sequelize.transaction(async (t: Transaction) => {
+        // activity log
+        await this.userActivityLogsService.insertActivityLog(UserActivityEventsEnum.AI_SUMMARY_REQUESTED, userId, t);
+      });
+
       return true;
     } catch (error: any) {
       throw new InternalServerErrorException(`Failed to fetch AI summary: ${error.message}`);
@@ -523,6 +541,10 @@ export class OnBoardingService {
         { headers: { 'Content-Type': 'application/json' } },
       );
 
+       await this.sequelize.transaction(async (t: Transaction) => {
+        // activity log
+        await this.userActivityLogsService.insertActivityLog(UserActivityEventsEnum.AI_SUMMARY_APPROVED, userId, t);
+      });
       // daily_analytics increment could go here inside a TX if required
       return true;
     } catch (error: any) {

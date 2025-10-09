@@ -17,10 +17,11 @@ import {
   AccountNotActiveException,
   GoogleAuthException,
 } from 'src/modules/auth/exceptions/auth.exceptions';
-import { CodeTypeEnum, ProviderEnum } from 'src/common/enums';
+import { CodeTypeEnum, ProviderEnum, UserActivityEventsEnum } from 'src/common/enums';
 import { User } from 'src/common/entities/user.entity';
 import { Role } from 'src/common/entities/role.entity';
 import { DailyAnalyticsService } from 'src/modules/daily-analytics/daily-analytics.service';
+import { UserActivityLogsService } from 'src/modules/user-activity-logs/user-activity-logs.service';
 import { SignupDto, SigninDto, GoogleSigninDto } from 'src/modules/auth/dto/auth.dto';
 import { VerificationCode } from 'src/common/entities/verification-code.entity';
 
@@ -75,6 +76,7 @@ export class AuthService {
     private readonly sequelize: Sequelize,
     private readonly jwtService: JwtService,
     private readonly dailyAnalyticsService: DailyAnalyticsService,
+     private readonly userActivityLogsService: UserActivityLogsService,
     private readonly configService: ConfigService,
   ) {
     this.googleClient = new OAuth2Client(this.configService.get('GOOGLE_CLIENT_ID'));
@@ -99,7 +101,7 @@ export class AuthService {
    * Summary: Create a user account and email verification code in one atomic transaction.
    * Inputs: SignupDto.
    * Returns: { user, email_verification_code, expires_at }.
-   * Notes: Also bumps daily signups analytics inside the same transaction.
+   * Notes: Also bumps daily signups analytics and inserts activity log inside the same transaction.
    */
   async register(signupDto: SignupDto) {
     return this.sequelize.transaction(async t => {
@@ -142,7 +144,10 @@ export class AuthService {
       // 6) Bump analytics
       await this.dailyAnalyticsService.bumpToday('signups', { by: 1, transaction: t });
 
-      // 7) Send back user + code details
+      // 7) insert activity log
+      await this.userActivityLogsService.insertActivityLog(UserActivityEventsEnum.SIGN_UP, user.id, t);
+
+      // 8) Send back user + code details
       return {
         user,
         email_verification_code: verificationCode.code,
@@ -188,10 +193,13 @@ export class AuthService {
       );
       user.is_email_verified = true;
 
-      // 5) Issue token
+      // 5) activity log
+      await this.userActivityLogsService.insertActivityLog(UserActivityEventsEnum.EMAIL_VERIFIED, user.id, t);
+
+      // 6) Issue token
       const accessToken = this.generateToken(user);
 
-      // 6) Return sanitized user + token
+      // 7) Return sanitized user + token
       return {
         user: {
           id: user.id,
@@ -277,11 +285,14 @@ export class AuthService {
       // 2) Invalidate any existing active codes (same transaction)
       await this.invalidateOldCodes(user.id, CodeTypeEnum.EMAIL_VERIFICATION, t);
 
-      // 3) Create a brand new code (same transaction)
+      // 3) activity log
+      await this.userActivityLogsService.insertActivityLog(UserActivityEventsEnum.REQUESTED_VERIFICATION_CODE, user.id, t);
+
+      // 4) Create a brand new code (same transaction)
       //    Make sure your createCode signature supports a tx param.
       const verificationCode = await this.createCode(user.id, CodeTypeEnum.EMAIL_VERIFICATION, t);
 
-      // 4) Return the new code (and expiry) to the caller
+      // 5) Return the new code (and expiry) to the caller
       return {
         email_verification_code: verificationCode.code,
         expires_at: verificationCode.expires_at,
@@ -413,7 +424,10 @@ export class AuthService {
         { where: { id: user.id }, transaction: t },
       );
 
-      // 4) If not verified yet: issue OTP and bump analytics
+      // 4) activity log
+      await this.userActivityLogsService.insertActivityLog(UserActivityEventsEnum.SIGN_IN, user.id, t);
+
+      // 5) If not verified yet: issue OTP and bump analytics
       if (user.is_email_verified === false) {
         //  Invalidate any existing active codes (same transaction)
         await this.invalidateOldCodes(user.id, CodeTypeEnum.EMAIL_VERIFICATION, t);
@@ -436,7 +450,7 @@ export class AuthService {
         };
       }
 
-      // 5) Verified: bump analytics and return token
+      // 6) Verified: bump analytics and return token
       await this.dailyAnalyticsService.bumpToday('logins', { by: 1, transaction: t });
       const access_token = this.generateToken(user);
 
@@ -601,6 +615,9 @@ export class AuthService {
       // 2g) Issue token
       const access_token = this.generateToken(user);
 
+      // 3) activity log
+      await this.userActivityLogsService.insertActivityLog(UserActivityEventsEnum.SIGN_IN, user.id, t);
+
       return { user, access_token, googleData };
     });
   }
@@ -697,6 +714,9 @@ export class AuthService {
       // 3) (Optional) Invalidate any remaining reset codes for safety
       // await this.invalidateOldCodes(userId, CodeTypeEnum.PASSWORD_RESET, t);
 
+      // 4) activity log
+      await this.userActivityLogsService.insertActivityLog(UserActivityEventsEnum.RESET_PASSWORD, userId, t);
+
       return true;
     });
   }
@@ -729,6 +749,8 @@ export class AuthService {
     return this.sequelize.transaction(async (t: Transaction) => {
       await this.userModel.update({ password: hashed }, { where: { id: userId }, transaction: t });
       // (Optional) await this.invalidateOldCodes(userId, CodeTypeEnum.PASSWORD_RESET, t);
+      // 5) activity log
+      await this.userActivityLogsService.insertActivityLog(UserActivityEventsEnum.UPDATE_PASSWORD, userId, t);
       return true;
     });
   }
@@ -760,5 +782,14 @@ export class AuthService {
 
     const tempSigner = new JwtService({ secret, signOptions: { expiresIn, issuer, audience } });
     return tempSigner.sign({ sub: userId, kind: 'reset_password' });
+  }
+
+  async logout(userId: string) {
+    
+    return this.sequelize.transaction(async (t: Transaction) => {
+      // activity log
+      await this.userActivityLogsService.insertActivityLog(UserActivityEventsEnum.SIGN_OUT, userId, t);
+      return true;
+    });
   }
 }

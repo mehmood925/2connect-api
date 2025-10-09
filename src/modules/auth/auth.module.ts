@@ -11,10 +11,12 @@ import { UserModule } from 'src/modules/user/user.module';
 import { TempJwtStrategy } from 'src/modules/auth/temp-jwt.strategy';
 import { VerificationCode } from 'src/common/entities/verification-code.entity';
 import { DailyAnalyticsModule } from 'src/modules/daily-analytics/daily-analytics.module';
+import { UserActivityLogsModule } from 'src/modules/user-activity-logs/user-activity-logs.module';
 
 @Module({
   imports: [
     DailyAnalyticsModule,
+    UserActivityLogsModule,
     SequelizeModule.forFeature([User, Role, VerificationCode]),
     UserModule,
     JwtModule.registerAsync({

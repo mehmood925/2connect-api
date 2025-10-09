@@ -13,9 +13,11 @@ import { S3Service } from 'src/common/utils/s3.service';
 import { UserService } from 'src/modules/user/user.service';
 import { NotificationService } from 'src/modules/notifications/notification.service';
 import { UserDocument } from 'src/common/entities/user-document.entity';
+import { UserActivityLogsModule } from 'src/modules/user-activity-logs/user-activity-logs.module';
 
 @Module({
   imports: [
+    UserActivityLogsModule,
     SequelizeModule.forFeature([
       OnboardingQuestion,
       OnboardingSection,
