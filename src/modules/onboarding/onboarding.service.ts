@@ -174,18 +174,7 @@ export class OnBoardingService {
     return false;
   }
 
-  // ------------------------------------------------------------
-  // submitOnboardingSection
-  // Summary: first-time save for a section's answers; updates user status and DOB if age provided.
-  // TX Scope:
-  //  - ensure section not already submitted
-  //  - validate answers vs allowed question ids + extract primary_goal/age
-  //  - create UserOnboardingAnswer
-  //  - update Users.onboarding_status (+ date_of_birth if age present)
-  //  - compute progress and possibly mark completed
-  // Return: onboarding_status after save.
-  // ------------------------------------------------------------
-  async submitOnboardingSection(userId: string, dto: SubmitOnboardingSectionDto) {
+  async validateOnboardingSubmission(dto: SubmitOnboardingSectionDto) {
     // pre-checks that do not change state
     const duplicates = await this.hasDuplicateQuestionIds(dto.answers);
     if (duplicates) throw new BadRequestException('Duplicate question ids found');
@@ -205,6 +194,8 @@ export class OnBoardingService {
 
     let primaryGoal: string | null = null;
     let ageQuestionId: string | null = null;
+    let bioQuestionId: string | null = null;
+    let genderQuestionId: string | null = null;
 
     // validate and derive
     for (const item of dto.answers) {
@@ -216,8 +207,38 @@ export class OnBoardingService {
       const code = codeById.get(qid);
       if (code === 'primary_goal') primaryGoal = item?.answer?.value;
       if (code === 'age') ageQuestionId = qid;
+      if (code === 'resume_linkedin_bio') bioQuestionId = qid;
+      if (code === 'gender') genderQuestionId = qid;
+      
     }
+    return {
+      primaryGoal,
+      ageQuestionId,
+      bioQuestionId,
+      genderQuestionId,
+    }
+  }
 
+  // ------------------------------------------------------------
+  // submitOnboardingSection
+  // Summary: first-time save for a section's answers; updates user status and DOB if age provided.
+  // TX Scope:
+  //  - ensure section not already submitted
+  //  - validate answers vs allowed question ids + extract primary_goal/age
+  //  - create UserOnboardingAnswer
+  //  - update Users.onboarding_status (+ date_of_birth if age present)
+  //  - compute progress and possibly mark completed
+  // Return: onboarding_status after save.
+  // ------------------------------------------------------------
+  async submitOnboardingSection(userId: string, dto: SubmitOnboardingSectionDto) {
+    
+    const {
+      primaryGoal,
+      ageQuestionId,
+      bioQuestionId,
+      genderQuestionId,
+    } = await this.validateOnboardingSubmission(dto);
+    
     // transaction for all writes
     return this.sequelize.transaction(async (t: Transaction) => {
       // section must not already exist for this user
@@ -250,6 +271,36 @@ export class OnBoardingService {
           const dob = dobFromAge(age);
           await this.userModel.update(
             { date_of_birth: dob },
+            { where: { id: userId }, transaction: t },
+          );
+        }
+      }
+
+      // bio, linkedin update
+      if (bioQuestionId) {
+        const bio = dto.answers.find(q => q.question_id === bioQuestionId)?.answer?.value?.bio || null;
+        const linkedin = dto.answers.find(q => q.question_id === bioQuestionId)?.answer?.value?.linkedIn || null;
+        
+        if (bio !== null) {
+          await this.userModel.update(
+            { bio },
+            { where: { id: userId }, transaction: t },
+          );
+        }
+        if (linkedin !== null) {
+          await this.userModel.update(
+            { linkedin_profile: linkedin },
+            { where: { id: userId }, transaction: t },
+          );
+        }
+      }
+
+      if (genderQuestionId) {
+        const gender = dto.answers.find(q => q.question_id === genderQuestionId)?.answer?.value || null;
+        
+        if (gender !== null) {
+          await this.userModel.update(
+            { gender: gender.toLowerCase() },
             { where: { id: userId }, transaction: t },
           );
         }
@@ -300,6 +351,118 @@ export class OnBoardingService {
   }
 
   // ------------------------------------------------------------
+  // updateOnboardingSection
+  // Summary: update an already submitted section; can update objective if primary_goal present.
+  // TX Scope:
+  //  - ensure section exists
+  //  - validate answers vs allowed question ids
+  //  - update answer/objective in UserOnboardingAnswer
+  // ------------------------------------------------------------
+  async updateOnboardingSection(userId: string, dto: SubmitOnboardingSectionDto) {
+    
+    const {
+      primaryGoal,
+      ageQuestionId,
+      bioQuestionId,
+      genderQuestionId,
+    } = await this.validateOnboardingSubmission(dto);
+    
+    // const duplicates = await this.hasDuplicateQuestionIds(dto.answers);
+    // if (duplicates) throw new BadRequestException('Duplicate question ids found');
+    // if (!Array.isArray(dto.answers) || dto.answers.length === 0) {
+    //   throw new BadRequestException('answers must be a non-empty array');
+    // }
+
+    // // preload allowed ids + codes
+    // const qRows = await this.onboardingQuestionModel.findAll({
+    //   where: { section_id: dto.section_id, is_active: true },
+    //   attributes: ['id', 'code'],
+    //   raw: true,
+    // });
+    // const allowedIds = new Set(qRows.map(q => q.id));
+    // const codeById = new Map(qRows.map(q => [q.id, q.code as string | undefined]));
+
+    // let primaryGoal: string | null = null;
+    // for (const item of dto.answers) {
+    //   const qid = item?.question_id;
+    //   if (!qid) throw new BadRequestException('Each answer must have question_id');
+    //   if (!allowedIds.has(qid))
+    //     throw new BadRequestException(`question_id ${qid} does not belong to section`);
+    //   const code = codeById.get(qid);
+    //   if (code === 'primary_goal') primaryGoal = item?.answer?.value;
+    // }
+
+    await this.sequelize.transaction(async (t: Transaction) => {
+      const existingSection = await this.userOnboardingAnswerModel.findOne({
+        where: { user_id: userId, section_id: dto.section_id },
+        transaction: t,
+      });
+      if (!existingSection) throw new BadRequestException('section is not submitted');
+
+      const updatePayload: any = { answer: dto.answers };
+      if (primaryGoal) updatePayload.objective = primaryGoal;
+
+      // activity log
+      await this.userActivityLogsService.insertActivityLog(
+        UserActivityEventsEnum.ONBOARDING_UPDATE,
+        userId,
+        t,
+      );
+      await this.userOnboardingAnswerModel.update(updatePayload, {
+        where: { id: existingSection.id },
+        transaction: t,
+      });
+
+       // age -> dob update
+      if (ageQuestionId) {
+        const age = dto.answers.find(q => q.question_id === ageQuestionId)?.answer?.value;
+        if (age !== undefined && age !== null) {
+          const dob = dobFromAge(age);
+          await this.userModel.update(
+            { date_of_birth: dob },
+            { where: { id: userId }, transaction: t },
+          );
+        }
+      }
+
+       // bio, linkedin update
+      if (bioQuestionId) {
+        const bio = dto.answers.find(q => q.question_id === bioQuestionId)?.answer?.value?.bio || null;
+        const linkedin = dto.answers.find(q => q.question_id === bioQuestionId)?.answer?.value?.linkedIn || null;
+        if (bio !== null) {
+          await this.userModel.update(
+            { bio },
+            { where: { id: userId }, transaction: t },
+          );
+        }
+        if (linkedin !== null) {
+          await this.userModel.update(
+            { linkedin_profile: linkedin },
+            { where: { id: userId }, transaction: t },
+          );
+        }
+      }
+
+      if (genderQuestionId) {
+        const gender = dto.answers.find(q => q.question_id === genderQuestionId)?.answer?.value || null;
+        console.log({gender})
+        
+        if (gender !== null) {
+          await this.userModel.update(
+            { gender: gender.toLowerCase() },
+            { where: { id: userId }, transaction: t },
+          );
+        }
+      }
+
+
+    });
+
+    return true;
+  }
+
+
+    // ------------------------------------------------------------
   // resetOnboardingData
   // Summary: delete all answers for a user.
   // TX Scope: single destroy where user_id=userId.
@@ -332,64 +495,6 @@ export class OnBoardingService {
     return { progress };
   }
 
-  // ------------------------------------------------------------
-  // updateOnboardingSection
-  // Summary: update an already submitted section; can update objective if primary_goal present.
-  // TX Scope:
-  //  - ensure section exists
-  //  - validate answers vs allowed question ids
-  //  - update answer/objective in UserOnboardingAnswer
-  // ------------------------------------------------------------
-  async updateOnboardingSection(userId: string, dto: SubmitOnboardingSectionDto) {
-    const duplicates = await this.hasDuplicateQuestionIds(dto.answers);
-    if (duplicates) throw new BadRequestException('Duplicate question ids found');
-    if (!Array.isArray(dto.answers) || dto.answers.length === 0) {
-      throw new BadRequestException('answers must be a non-empty array');
-    }
-
-    // preload allowed ids + codes
-    const qRows = await this.onboardingQuestionModel.findAll({
-      where: { section_id: dto.section_id, is_active: true },
-      attributes: ['id', 'code'],
-      raw: true,
-    });
-    const allowedIds = new Set(qRows.map(q => q.id));
-    const codeById = new Map(qRows.map(q => [q.id, q.code as string | undefined]));
-
-    let primaryGoal: string | null = null;
-    for (const item of dto.answers) {
-      const qid = item?.question_id;
-      if (!qid) throw new BadRequestException('Each answer must have question_id');
-      if (!allowedIds.has(qid))
-        throw new BadRequestException(`question_id ${qid} does not belong to section`);
-      const code = codeById.get(qid);
-      if (code === 'primary_goal') primaryGoal = item?.answer?.value;
-    }
-
-    await this.sequelize.transaction(async (t: Transaction) => {
-      const existingSection = await this.userOnboardingAnswerModel.findOne({
-        where: { user_id: userId, section_id: dto.section_id },
-        transaction: t,
-      });
-      if (!existingSection) throw new BadRequestException('section is not submitted');
-
-      const updatePayload: any = { answer: dto.answers };
-      if (primaryGoal) updatePayload.objective = primaryGoal;
-
-      // activity log
-      await this.userActivityLogsService.insertActivityLog(
-        UserActivityEventsEnum.ONBOARDING_UPDATE,
-        userId,
-        t,
-      );
-      await this.userOnboardingAnswerModel.update(updatePayload, {
-        where: { id: existingSection.id },
-        transaction: t,
-      });
-    });
-
-    return true;
-  }
 
   // ------------------------------------------------------------
   // getOnboardingAnswersData
