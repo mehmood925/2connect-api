@@ -49,7 +49,6 @@ module.exports = {
       name: 'verification_codes_user_id_idx',
       using: 'BTREE',
     });
-    
   },
 
   down: async (queryInterface, Sequelize) => {

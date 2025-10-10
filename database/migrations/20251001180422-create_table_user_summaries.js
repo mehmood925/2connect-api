@@ -50,16 +50,15 @@ module.exports = {
       },
     });
 
-       await queryInterface.addIndex('user_summaries', ['user_id'], {
+    await queryInterface.addIndex('user_summaries', ['user_id'], {
       name: 'user_summaries_user_id_idx',
       using: 'BTREE',
     });
 
-      await queryInterface.addIndex('user_summaries', ['version'], {
+    await queryInterface.addIndex('user_summaries', ['version'], {
       name: 'user_summaries_version_idx',
       using: 'BTREE',
     });
-
   },
 
   async down(queryInterface) {

@@ -45,11 +45,10 @@ module.exports = {
       using: 'BTREE',
     });
 
-     await queryInterface.addIndex('user_activity_logs', ['event_time'], {
+    await queryInterface.addIndex('user_activity_logs', ['event_time'], {
       name: 'user_activity_logs_event_time_idx',
       using: 'BTREE',
     });
-
   },
 
   async down(queryInterface) {

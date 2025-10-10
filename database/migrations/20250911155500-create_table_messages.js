@@ -46,16 +46,15 @@ module.exports = {
       },
     });
 
-     await queryInterface.addIndex('messages', ['conversation_id'], {
+    await queryInterface.addIndex('messages', ['conversation_id'], {
       name: 'messages_conversation_id_idx',
       using: 'BTREE',
     });
 
-        await queryInterface.addIndex('messages', ['sender_id'], {
+    await queryInterface.addIndex('messages', ['sender_id'], {
       name: 'messages_sender_id_idx',
       using: 'BTREE',
     });
-    
   },
 
   async down(queryInterface) {

@@ -36,11 +36,10 @@ module.exports = {
       },
     });
 
-         await queryInterface.addIndex('match_batches', ['match_date'], {
+    await queryInterface.addIndex('match_batches', ['match_date'], {
       name: 'match_batches_match_date_idx',
       using: 'BTREE',
     });
-    
   },
 
   async down(queryInterface) {

@@ -31,7 +31,7 @@ module.exports = {
     });
   },
 
-  down: async (queryInterface) => {
+  down: async queryInterface => {
     await queryInterface.removeIndex('roles', 'roles_title_idx');
     await queryInterface.dropTable('roles');
   },

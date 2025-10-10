@@ -49,7 +49,6 @@ module.exports = {
       name: 'user_documents_user_id_idx',
       using: 'BTREE',
     });
-    
   },
 
   async down(queryInterface) {

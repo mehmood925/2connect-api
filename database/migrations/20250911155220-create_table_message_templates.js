@@ -46,11 +46,10 @@ module.exports = {
       },
     });
 
-          await queryInterface.addIndex('message_templates', ['user_id'], {
+    await queryInterface.addIndex('message_templates', ['user_id'], {
       name: 'message_templates_user_id_idx',
       using: 'BTREE',
     });
-    
   },
 
   async down(queryInterface) {

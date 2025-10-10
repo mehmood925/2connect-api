@@ -37,11 +37,10 @@ module.exports = {
       },
     });
 
-       await queryInterface.addIndex('user_fcm_tokens', ['user_id'], {
+    await queryInterface.addIndex('user_fcm_tokens', ['user_id'], {
       name: 'user_fcm_tokens_user_id_idx',
       using: 'BTREE',
     });
-    
   },
 
   async down(queryInterface) {

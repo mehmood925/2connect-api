@@ -84,24 +84,21 @@ module.exports = {
         defaultValue: DataTypes.NOW,
       },
     });
-    
-      await queryInterface.addIndex('onboarding_questions', ['section_id'], {
+
+    await queryInterface.addIndex('onboarding_questions', ['section_id'], {
       name: 'onboarding_questions_section_id_idx',
       using: 'BTREE',
     });
 
-
-     await queryInterface.addIndex('onboarding_questions', ['code'], {
+    await queryInterface.addIndex('onboarding_questions', ['code'], {
       name: 'onboarding_questions_code_idx',
       using: 'BTREE',
     });
 
-
-     await queryInterface.addIndex('onboarding_questions', ['prompt'], {
+    await queryInterface.addIndex('onboarding_questions', ['prompt'], {
       name: 'onboarding_questions_prompt_idx',
       using: 'BTREE',
     });
-
   },
 
   async down(queryInterface) {

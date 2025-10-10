@@ -115,41 +115,40 @@ module.exports = {
       },
     });
 
-         await queryInterface.addIndex('matches', ['batch_id'], {
+    await queryInterface.addIndex('matches', ['batch_id'], {
       name: 'matches_batch_id_idx',
       using: 'BTREE',
     });
 
-          await queryInterface.addIndex('matches', ['user_a_id'], {
+    await queryInterface.addIndex('matches', ['user_a_id'], {
       name: 'matches_user_a_id_idx',
       using: 'BTREE',
     });
 
-          await queryInterface.addIndex('matches', ['user_b_id'], {
+    await queryInterface.addIndex('matches', ['user_b_id'], {
       name: 'matches_user_b_id_idx',
       using: 'BTREE',
     });
 
-           await queryInterface.addIndex('matches', ['perfect_match'], {
+    await queryInterface.addIndex('matches', ['perfect_match'], {
       name: 'matches_perfect_match_idx',
       using: 'BTREE',
     });
 
-           await queryInterface.addIndex('matches', ['status'], {
+    await queryInterface.addIndex('matches', ['status'], {
       name: 'matches_status_idx',
       using: 'BTREE',
     });
 
-           await queryInterface.addIndex('matches', ['user_a_decision'], {
+    await queryInterface.addIndex('matches', ['user_a_decision'], {
       name: 'matches_user_a_decision_idx',
       using: 'BTREE',
     });
 
-           await queryInterface.addIndex('matches', ['user_b_decision'], {
+    await queryInterface.addIndex('matches', ['user_b_decision'], {
       name: 'matches_user_b_decision_idx',
       using: 'BTREE',
     });
-    
   },
 
   async down(queryInterface) {

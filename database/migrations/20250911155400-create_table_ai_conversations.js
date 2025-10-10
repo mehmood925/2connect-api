@@ -81,11 +81,11 @@ module.exports = {
       },
     });
 
-           await queryInterface.addIndex('ai_conversations', ['user_a_id'], {
+    await queryInterface.addIndex('ai_conversations', ['user_a_id'], {
       name: 'ai_conversations_user_a_id_idx',
       using: 'BTREE',
     });
-          
+
     await queryInterface.addIndex('ai_conversations', ['user_b_id'], {
       name: 'ai_conversations_user_b_id_idx',
       using: 'BTREE',
@@ -95,7 +95,6 @@ module.exports = {
       name: 'ai_conversations_match_id_idx',
       using: 'BTREE',
     });
-
   },
 
   async down(queryInterface) {

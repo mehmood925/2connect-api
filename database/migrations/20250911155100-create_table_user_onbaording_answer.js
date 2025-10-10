@@ -51,27 +51,35 @@ module.exports = {
       },
     });
 
-       await queryInterface.addIndex('user_onboarding_answers', ['user_id'], {
+    await queryInterface.addIndex('user_onboarding_answers', ['user_id'], {
       name: 'user_onboarding_answers_user_id_idx',
       using: 'BTREE',
     });
 
-       await queryInterface.addIndex('user_onboarding_answers', ['section_id'], {
+    await queryInterface.addIndex('user_onboarding_answers', ['section_id'], {
       name: 'user_onboarding_answers_section_id_idx',
       using: 'BTREE',
     });
 
-       await queryInterface.addIndex('user_onboarding_answers', ['objective'], {
+    await queryInterface.addIndex('user_onboarding_answers', ['objective'], {
       name: 'user_onboarding_answers_objective_idx',
       using: 'BTREE',
     });
-    
   },
 
   async down(queryInterface) {
-    await queryInterface.removeIndex('user_onboarding_answers', 'user_onboarding_answers_objective_idx');
-    await queryInterface.removeIndex('user_onboarding_answers', 'user_onboarding_answers_section_id_idx');
-    await queryInterface.removeIndex('user_onboarding_answers', 'user_onboarding_answers_user_id_idx');
+    await queryInterface.removeIndex(
+      'user_onboarding_answers',
+      'user_onboarding_answers_objective_idx',
+    );
+    await queryInterface.removeIndex(
+      'user_onboarding_answers',
+      'user_onboarding_answers_section_id_idx',
+    );
+    await queryInterface.removeIndex(
+      'user_onboarding_answers',
+      'user_onboarding_answers_user_id_idx',
+    );
     await queryInterface.dropTable('user_onboarding_answers');
   },
 };

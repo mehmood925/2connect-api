@@ -79,11 +79,10 @@ module.exports = {
       },
     });
 
-        await queryInterface.addIndex('daily_analytics', ['date'], {
+    await queryInterface.addIndex('daily_analytics', ['date'], {
       name: 'daily_analytics_date_idx',
       using: 'BTREE',
     });
-    
   },
 
   async down(queryInterface) {
