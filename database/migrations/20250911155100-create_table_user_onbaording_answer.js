@@ -56,7 +56,6 @@ module.exports = {
       name: 'user_onboarding_answers_section_id_idx',
       using: 'BTREE',
     });
-
   },
 
   async down(queryInterface) {

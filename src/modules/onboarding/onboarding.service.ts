@@ -175,273 +175,261 @@ export class OnBoardingService {
   }
 
   /**
- * validateOnboardingSubmission
- * ------------------------------------------------------------
- * Summary:
- * - Validate incoming answers for a section and derive useful ids/values.
- *
- * Inputs:
- * - dto: SubmitOnboardingSectionDto
- *
- * Returns:
- * - {
- *     primaryGoal: string | null,
- *     ageQuestionId: string | null,
- *     bioQuestionId: string | null,
- *     genderQuestionId: string | null,
- *     answersById: Map<string, any> // normalized values by question_id
- *   }
- *
- * Steps:
- *  1) Check duplicates and non-empty answers[].
- *  2) Load allowed question ids + codes once.
- *  3) Validate each answer belongs to section.
- *  4) Capture special question ids (goal, age, bio/linkedin, gender).
- *  5) Build answersById map with normalized values (prefers answer.value).
- */
-async validateOnboardingSubmission(dto: SubmitOnboardingSectionDto) {
-  // 1) Pre-checks (no DB state change)
-  const duplicates = await this.hasDuplicateQuestionIds(dto.answers);
-  if (duplicates) throw new BadRequestException('Duplicate question ids found');
+   * validateOnboardingSubmission
+   * ------------------------------------------------------------
+   * Summary:
+   * - Validate incoming answers for a section and derive useful ids/values.
+   *
+   * Inputs:
+   * - dto: SubmitOnboardingSectionDto
+   *
+   * Returns:
+   * - {
+   *     primaryGoal: string | null,
+   *     ageQuestionId: string | null,
+   *     bioQuestionId: string | null,
+   *     genderQuestionId: string | null,
+   *     answersById: Map<string, any> // normalized values by question_id
+   *   }
+   *
+   * Steps:
+   *  1) Check duplicates and non-empty answers[].
+   *  2) Load allowed question ids + codes once.
+   *  3) Validate each answer belongs to section.
+   *  4) Capture special question ids (goal, age, bio/linkedin, gender).
+   *  5) Build answersById map with normalized values (prefers answer.value).
+   */
+  async validateOnboardingSubmission(dto: SubmitOnboardingSectionDto) {
+    // 1) Pre-checks (no DB state change)
+    const duplicates = await this.hasDuplicateQuestionIds(dto.answers);
+    if (duplicates) throw new BadRequestException('Duplicate question ids found');
 
-  if (!Array.isArray(dto.answers) || dto.answers.length === 0) {
-    throw new BadRequestException('answers must be a non-empty array');
-  }
-
-  // 2) Load allowed ids + codes
-  const qRows = await this.onboardingQuestionModel.findAll({
-    where: { section_id: dto.section_id, is_active: true },
-    attributes: ['id', 'code'],
-    raw: true,
-  });
-
-  const allowedIds = new Set(qRows.map(q => q.id));
-  const codeById = new Map<string, string | undefined>(qRows.map(q => [q.id, q.code as string | undefined]));
-
-  // Helpers
-  const normalized = (ans: any) =>
-    ans && typeof ans === 'object' && 'value' in ans ? ans.value : ans;
-
-  // 3) Validate + 4) Derive ids + 5) Build answersById
-  let objective: string | null = null;
-  let age: string | null = null;
-  let linkedin: string | null = null;
-  let bio: string | null = null;
-  let gender: string | null = null;
-  // const answersById = new Map<string, any>();
-
-  for (const item of dto.answers) {
-    const qid = item?.question_id;
-    if (!qid) throw new BadRequestException('Each answer must have question_id');
-    if (!allowedIds.has(qid)) {
-      throw new BadRequestException(`question_id ${qid} does not belong to section`);
+    if (!Array.isArray(dto.answers) || dto.answers.length === 0) {
+      throw new BadRequestException('answers must be a non-empty array');
     }
 
-    const code = codeById.get(qid);
-    if (code === 'gender') gender = item?.answer?.value ?? normalized(item?.answer);
-    if (code === 'age') age = item?.answer?.value ?? null;
-    if (code === 'primary_goal') objective = item?.answer?.value ?? null;
-    if (code === 'resume_linkedin_bio') {
-      bio = item?.answer?.value.bio ?? null;
-      linkedin = item?.answer?.value.linkedIn ?? null;
-    }
-  }
-
-  return {
-    gender,
-    age,
-    objective,
-    bio,
-    linkedin,
-  };
-}
-
-/**
- * submitOnboardingSection
- * ------------------------------------------------------------
- * Summary:
- * - First-time save for a section’s answers. Updates user fields (dob, bio, linkedin, gender),
- *   onboarding status, creates the answer row, logs activity, and checks completion.
- *
- * TX Scope:
- * - Ensure section not already submitted.
- * - Upsert user fields (single update payload).
- * - Create UserOnboardingAnswer.
- * - Update Users.onboarding_status.
- * - Compute progress; if 100% => mark completed and log.
- *
- * Returns:
- * - { onboarding_status: 'in_progress' | 'completed' }
- */
-async submitOnboardingSection(userId: string, dto: SubmitOnboardingSectionDto) {
-  const {
-   gender,
-    age,
-    objective,
-    bio,
-    linkedin,
-  } = await this.validateOnboardingSubmission(dto);
-
-  // All writes in a single transaction
-  return this.sequelize.transaction(async (t: Transaction) => {
-    // Section must not exist for this user yet
-    const existingSection = await this.userOnboardingAnswerModel.findOne({
-      where: { user_id: userId, section_id: dto.section_id },
-      transaction: t,
-    });
-    if (existingSection) throw new BadRequestException('section is already submitted');
-
-    // Bootstrap onboarding status if needed
-    const user = await this.userModel.findOne({
-      where: { id: userId },
-      attributes: ['id', 'onboarding_status'],
-      transaction: t,
+    // 2) Load allowed ids + codes
+    const qRows = await this.onboardingQuestionModel.findAll({
+      where: { section_id: dto.section_id, is_active: true },
+      attributes: ['id', 'code'],
       raw: true,
     });
 
-    const userUpdatePayload: any = {};
+    const allowedIds = new Set(qRows.map(q => q.id));
+    const codeById = new Map<string, string | undefined>(
+      qRows.map(q => [q.id, q.code as string | undefined]),
+    );
 
-    if (user?.onboarding_status === 'not_started') {
-      userUpdatePayload.onboarding_status = 'in_progress';
+    // Helpers
+    const normalized = (ans: any) =>
+      ans && typeof ans === 'object' && 'value' in ans ? ans.value : ans;
+
+    // 3) Validate + 4) Derive ids + 5) Build answersById
+    let objective: string | null = null;
+    let age: string | null = null;
+    let linkedin: string | null = null;
+    let bio: string | null = null;
+    let gender: string | null = null;
+    // const answersById = new Map<string, any>();
+
+    for (const item of dto.answers) {
+      const qid = item?.question_id;
+      if (!qid) throw new BadRequestException('Each answer must have question_id');
+      if (!allowedIds.has(qid)) {
+        throw new BadRequestException(`question_id ${qid} does not belong to section`);
+      }
+
+      const code = codeById.get(qid);
+      if (code === 'gender') gender = item?.answer?.value ?? normalized(item?.answer);
+      if (code === 'age') age = item?.answer?.value ?? null;
+      if (code === 'primary_goal') objective = item?.answer?.value ?? null;
+      if (code === 'resume_linkedin_bio') {
+        bio = item?.answer?.value.bio ?? null;
+        linkedin = item?.answer?.value.linkedIn ?? null;
+      }
     }
 
-    // gender
-    if (gender) userUpdatePayload.gender = gender.toLowerCase();;
+    return {
+      gender,
+      age,
+      objective,
+      bio,
+      linkedin,
+    };
+  }
 
-    // Age → DOB
-    if (age) userUpdatePayload.date_of_birth = dobFromAge(age);
+  /**
+   * submitOnboardingSection
+   * ------------------------------------------------------------
+   * Summary:
+   * - First-time save for a section’s answers. Updates user fields (dob, bio, linkedin, gender),
+   *   onboarding status, creates the answer row, logs activity, and checks completion.
+   *
+   * TX Scope:
+   * - Ensure section not already submitted.
+   * - Upsert user fields (single update payload).
+   * - Create UserOnboardingAnswer.
+   * - Update Users.onboarding_status.
+   * - Compute progress; if 100% => mark completed and log.
+   *
+   * Returns:
+   * - { onboarding_status: 'in_progress' | 'completed' }
+   */
+  async submitOnboardingSection(userId: string, dto: SubmitOnboardingSectionDto) {
+    const { gender, age, objective, bio, linkedin } = await this.validateOnboardingSubmission(dto);
 
-    // Bio
-    if (bio) userUpdatePayload.bio = bio;
-    
-    // linkedIn
-    if (linkedin) userUpdatePayload.linkedin_profile = linkedin;
+    // All writes in a single transaction
+    return this.sequelize.transaction(async (t: Transaction) => {
+      // Section must not exist for this user yet
+      const existingSection = await this.userOnboardingAnswerModel.findOne({
+        where: { user_id: userId, section_id: dto.section_id },
+        transaction: t,
+      });
+      if (existingSection) throw new BadRequestException('section is already submitted');
 
-    // objective
-    if (objective) userUpdatePayload.objective = objective;
+      // Bootstrap onboarding status if needed
+      const user = await this.userModel.findOne({
+        where: { id: userId },
+        attributes: ['id', 'onboarding_status'],
+        transaction: t,
+        raw: true,
+      });
 
-    // Create the answer row
-    await this.userOnboardingAnswerModel.create(
-      {
-        user_id: userId,
-        section_id: dto.section_id,
-        answer: dto.answers,
-      },
-      { transaction: t },
-    );
+      const userUpdatePayload: any = {};
 
-    // Activity log: onboarding submission
-    await this.userActivityLogsService.insertActivityLog(
-      UserActivityEventsEnum.ONBOARDING_SUBMISSION,
-      userId,
-      t,
-    );
+      if (user?.onboarding_status === 'not_started') {
+        userUpdatePayload.onboarding_status = 'in_progress';
+      }
 
-    // Compute progress and possibly mark completed
-    const [totalSections, userSections] = await Promise.all([
-      this.onboardingSectionModel.count({ where: { is_active: true }, transaction: t }),
-      this.userOnboardingAnswerModel.count({ where: { user_id: userId }, transaction: t }),
-    ]);
+      // gender
+      if (gender) userUpdatePayload.gender = gender.toLowerCase();
 
-    const progress = (userSections / Math.max(1, totalSections)) * 100;
+      // Age → DOB
+      if (age) userUpdatePayload.date_of_birth = dobFromAge(age);
 
-    if (progress >= 100) {
-      userUpdatePayload.onboarding_status = 'completed';
-      
-      // user activity
+      // Bio
+      if (bio) userUpdatePayload.bio = bio;
+
+      // linkedIn
+      if (linkedin) userUpdatePayload.linkedin_profile = linkedin;
+
+      // objective
+      if (objective) userUpdatePayload.objective = objective;
+
+      // Create the answer row
+      await this.userOnboardingAnswerModel.create(
+        {
+          user_id: userId,
+          section_id: dto.section_id,
+          answer: dto.answers,
+        },
+        { transaction: t },
+      );
+
+      // Activity log: onboarding submission
       await this.userActivityLogsService.insertActivityLog(
-        UserActivityEventsEnum.ONBOARDING_COMPLETED,
+        UserActivityEventsEnum.ONBOARDING_SUBMISSION,
         userId,
         t,
       );
-    }
 
-     // Persist user updates in a single UPDATE if any fields collected
-    if (Object.keys(userUpdatePayload).length > 0) {
-      await this.userModel.update(userUpdatePayload, { where: { id: userId }, transaction: t });
-    }
+      // Compute progress and possibly mark completed
+      const [totalSections, userSections] = await Promise.all([
+        this.onboardingSectionModel.count({ where: { is_active: true }, transaction: t }),
+        this.userOnboardingAnswerModel.count({ where: { user_id: userId }, transaction: t }),
+      ]);
 
-    return (progress >= 100) ? { onboarding_status: 'completed' as const } : { onboarding_status: 'in_progress' as const };
-  });
-}
+      const progress = (userSections / Math.max(1, totalSections)) * 100;
 
-/**
- * updateOnboardingSection
- * ------------------------------------------------------------
- * Summary:
- * - Update an already submitted section. Optionally updates user fields (dob, bio, linkedin, gender),
- *   updates the answer row/objective, and logs activity.
- *
- * TX Scope:
- * - Ensure section exists.
- * - Upsert user fields (single update payload).
- * - Update UserOnboardingAnswer (answer + optional objective).
- * - Log ONBOARDING_UPDATE.
- *
- * Returns:
- * - true
- */
-async updateOnboardingSection(userId: string, dto: SubmitOnboardingSectionDto) {
-  const {
-    gender,
-    age,
-    objective,
-    bio,
-    linkedin,
-  } = await this.validateOnboardingSubmission(dto);
+      if (progress >= 100) {
+        userUpdatePayload.onboarding_status = 'completed';
 
-  await this.sequelize.transaction(async (t: Transaction) => {
-    // Must exist to update
-    const existingSection = await this.userOnboardingAnswerModel.findOne({
-      where: { user_id: userId, section_id: dto.section_id },
-      transaction: t,
+        // user activity
+        await this.userActivityLogsService.insertActivityLog(
+          UserActivityEventsEnum.ONBOARDING_COMPLETED,
+          userId,
+          t,
+        );
+      }
+
+      // Persist user updates in a single UPDATE if any fields collected
+      if (Object.keys(userUpdatePayload).length > 0) {
+        await this.userModel.update(userUpdatePayload, { where: { id: userId }, transaction: t });
+      }
+
+      return progress >= 100
+        ? { onboarding_status: 'completed' as const }
+        : { onboarding_status: 'in_progress' as const };
     });
-    if (!existingSection) throw new BadRequestException('section is not submitted');
+  }
 
-   
+  /**
+   * updateOnboardingSection
+   * ------------------------------------------------------------
+   * Summary:
+   * - Update an already submitted section. Optionally updates user fields (dob, bio, linkedin, gender),
+   *   updates the answer row/objective, and logs activity.
+   *
+   * TX Scope:
+   * - Ensure section exists.
+   * - Upsert user fields (single update payload).
+   * - Update UserOnboardingAnswer (answer + optional objective).
+   * - Log ONBOARDING_UPDATE.
+   *
+   * Returns:
+   * - true
+   */
+  async updateOnboardingSection(userId: string, dto: SubmitOnboardingSectionDto) {
+    const { gender, age, objective, bio, linkedin } = await this.validateOnboardingSubmission(dto);
 
-    // User updates (DOB, bio, linkedin, gender) in a single UPDATE if present
-    const userUpdatePayload: any = {};
+    await this.sequelize.transaction(async (t: Transaction) => {
+      // Must exist to update
+      const existingSection = await this.userOnboardingAnswerModel.findOne({
+        where: { user_id: userId, section_id: dto.section_id },
+        transaction: t,
+      });
+      if (!existingSection) throw new BadRequestException('section is not submitted');
 
-    // gender
-    if (gender) userUpdatePayload.gender = gender.toLowerCase();;
+      // User updates (DOB, bio, linkedin, gender) in a single UPDATE if present
+      const userUpdatePayload: any = {};
 
-    // Age → DOB
-    if (age) userUpdatePayload.date_of_birth = dobFromAge(age);
+      // gender
+      if (gender) userUpdatePayload.gender = gender.toLowerCase();
 
-    // Bio
-    if (bio) userUpdatePayload.bio = bio;
-    
-    // linkedIn
-    if (linkedin) userUpdatePayload.linkedin_profile = linkedin;
+      // Age → DOB
+      if (age) userUpdatePayload.date_of_birth = dobFromAge(age);
 
-    // objective
-    if (objective) userUpdatePayload.objective = objective;
+      // Bio
+      if (bio) userUpdatePayload.bio = bio;
 
-    // Log activity first (still inside TX)
-    await this.userActivityLogsService.insertActivityLog(
-      UserActivityEventsEnum.ONBOARDING_UPDATE,
-      userId,
-      t,
-    );
+      // linkedIn
+      if (linkedin) userUpdatePayload.linkedin_profile = linkedin;
 
-    // Apply updates
-    await this.userOnboardingAnswerModel.update(
-      { answer: dto.answers },
-      { where: { id: existingSection.id }, transaction: t },
-    );
+      // objective
+      if (objective) userUpdatePayload.objective = objective;
 
-    if (Object.keys(userUpdatePayload).length > 0) {
-      await this.userModel.update(userUpdatePayload, { where: { id: userId }, transaction: t });
-    }
-  });
+      // Log activity first (still inside TX)
+      await this.userActivityLogsService.insertActivityLog(
+        UserActivityEventsEnum.ONBOARDING_UPDATE,
+        userId,
+        t,
+      );
 
-  return true;
-}
+      // Apply updates
+      await this.userOnboardingAnswerModel.update(
+        { answer: dto.answers },
+        { where: { id: existingSection.id }, transaction: t },
+      );
 
+      if (Object.keys(userUpdatePayload).length > 0) {
+        await this.userModel.update(userUpdatePayload, { where: { id: userId }, transaction: t });
+      }
+    });
 
+    return true;
+  }
 
-    // ------------------------------------------------------------
+  // ------------------------------------------------------------
   // resetOnboardingData
   // Summary: delete all answers for a user.
   // TX Scope: single destroy where user_id=userId.
@@ -473,7 +461,6 @@ async updateOnboardingSection(userId: string, dto: SubmitOnboardingSectionDto) {
     const progress = (userSections / Math.max(1, totalSections)) * 100;
     return { progress };
   }
-
 
   // ------------------------------------------------------------
   // getOnboardingAnswersData
@@ -577,8 +564,8 @@ async updateOnboardingSection(userId: string, dto: SubmitOnboardingSectionDto) {
     const answerData = await this.getOnboardingAnswersData(userId);
     if (!answerData) throw new BadRequestException('Answer data not found');
 
-    const aiServiceRequestSummaryUrl = process.env.AI_SERVICE_REQUEST_SUMMARY_URL || 'http';
-    if (!aiServiceRequestSummaryUrl) {
+    const aiServiceUrl = process.env.AI_SERVICE_URL || 'http';
+    if (!aiServiceUrl) {
       throw new InternalServerErrorException('AI service URL not configured');
     }
 
@@ -595,7 +582,7 @@ async updateOnboardingSection(userId: string, dto: SubmitOnboardingSectionDto) {
 
     try {
       const params = { user_id: userId, resume_link: resumeLink, questions };
-      await axios.get(aiServiceRequestSummaryUrl, {
+      await axios.get(aiServiceUrl + '/user/register', {
         params,
         headers: { 'Content-Type': 'application/json' },
       });
@@ -623,23 +610,20 @@ async updateOnboardingSection(userId: string, dto: SubmitOnboardingSectionDto) {
   // TX: external calls only; daily analytics increment can be added inside a TX if needed.
   // ------------------------------------------------------------
   async approveAiSummary(userId: string, summaryId: string) {
-    const aiServiceApproveSummaryUrl = process.env.AI_SERVICE_APPROVE_SUMMARY_URL || '';
-    if (!aiServiceApproveSummaryUrl) {
-      throw new InternalServerErrorException('AI service URL not configured');
-    }
-    const aiServiceRequestPersonaUrl = process.env.AI_SERVICE_REQUEST_PERSONA_URL || '';
-    if (!aiServiceRequestPersonaUrl) {
+    const aiServiceUrl = process.env.AI_SERVICE_URL || 'http';
+    if (!aiServiceUrl) {
       throw new InternalServerErrorException('AI service URL not configured');
     }
 
     try {
-      await axios.get(aiServiceApproveSummaryUrl, {
+      await axios.get(aiServiceUrl + '/approve/summary', {
         params: { userId, summaryId },
         headers: { 'Content-Type': 'application/json' },
       });
 
+      /* Optional */
       await axios.post(
-        aiServiceRequestPersonaUrl,
+        aiServiceUrl + '/generate/persona',
         { userId },
         { headers: { 'Content-Type': 'application/json' } },
       );

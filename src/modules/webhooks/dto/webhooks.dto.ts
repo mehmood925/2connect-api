@@ -34,6 +34,24 @@ export class MatchItemDto {
   target_user_designation!: string; // keep snake_case to match incoming JSON
 }
 
+export class MatchesItemDto {
+  @ApiProperty({ format: 'uuid', example: '8d8b7b26-4c9f-4a1e-8f1b-4d0f0a2b9eaa' })
+  @IsUUID()
+  user_a_id!: string; // keep snake_case to match incoming JSON
+
+  @ApiProperty({ format: 'string', example: 'Product Manager' })
+  @IsString()
+  user_a_designation!: string; // keep snake_case to match incoming JSON
+
+  @ApiProperty({ format: 'uuid', example: '8d8b7b26-4c9f-4a1e-8f1b-4d0f0a2b9eaa' })
+  @IsUUID()
+  user_b_id!: string; // keep snake_case to match incoming JSON
+
+  @ApiProperty({ format: 'string', example: 'Product Manager' })
+  @IsString()
+  user_b_designation!: string; // keep snake_case to match incoming JSON
+}
+
 export class UserMatchesReadyWebhookDto {
   @ApiProperty({ format: 'uuid', example: '1b4e28ba-2fa1-11d2-883f-0016d3cca427' })
   @IsUUID()
@@ -50,4 +68,18 @@ export class UserMatchesReadyWebhookDto {
   @Type(() => MatchItemDto)
   @ArrayUnique((i: MatchItemDto) => i.target_user_id) // prevent duplicates
   matches!: MatchItemDto[];
+}
+
+export class MatchesReadyWebhookDto {
+  @ApiProperty({ format: 'uuid', example: '1b4e28ba-2fa1-11d2-883f-0016d3cca427' })
+  @IsUUID()
+  batch_id!: string;
+
+  @ApiProperty({ type: [MatchesItemDto] })
+  @IsArray()
+  @ArrayNotEmpty()
+  @ValidateNested({ each: true })
+  @Type(() => MatchesItemDto)
+  // @ArrayUnique((i: MatchesItemDto) => i.user_a_id) // prevent duplicates
+  matches!: MatchesItemDto[];
 }

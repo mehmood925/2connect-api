@@ -132,7 +132,7 @@ module.exports = {
       using: 'BTREE',
     });
 
-      await queryInterface.addIndex('users', ['objective'], {
+    await queryInterface.addIndex('users', ['objective'], {
       name: 'users_objective_idx',
       using: 'BTREE',
     });

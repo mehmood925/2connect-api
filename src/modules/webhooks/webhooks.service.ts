@@ -20,7 +20,10 @@ import { UserSummaries } from 'src/common/entities/user-summaries.entity';
 import { MatchBatch } from 'src/common/entities/match-batch.entity';
 import { Match } from 'src/common/entities/match.entity';
 import { NotificationService } from 'src/modules/notifications/notification.service';
-import { UserMatchesReadyWebhookDto } from 'src/modules/webhooks/dto/webhooks.dto';
+import {
+  UserMatchesReadyWebhookDto,
+  MatchesReadyWebhookDto,
+} from 'src/modules/webhooks/dto/webhooks.dto';
 import { MatchBatchStatusEnum, MatchStatusEnum } from 'src/common/enums';
 
 type SummaryReadyBody = {
@@ -165,7 +168,7 @@ export class WebhooksService {
         await this.matchBatchModel.create(
           {
             id: batch_id,
-            status: MatchBatchStatusEnum.DRAFT,
+            status: MatchBatchStatusEnum.COMPLETED,
             match_date: todayUtcYYYYMMDD,
             data: {},
             created_at: now,
@@ -303,5 +306,168 @@ export class WebhooksService {
         data,
       );
     }
+  }
+
+  /**
+   * matchesReadyWebhook
+   * ------------------------------------------------------------
+   * Summary:
+   * - Accepts a batch of ready matches and saves missing pairs to DB.
+   *
+   * Payload:
+   * {
+   *   batch_id: UUID,
+   *   matches: [
+   *     { user_a_id: UUID, user_a_designation?: string,
+   *       user_b_id: UUID, user_b_designation?: string },
+   *     ...
+   *   ]
+   * }
+   *
+   * Steps:
+   *  1) Validate input; normalize and de-duplicate pairs (order-independent).
+   *  2) TX: ensure batch row exists (create if missing).
+   *  3) TX: load existing pairs for this batch; build a canonical Set.
+   *  4) TX: insert only missing pairs using provided A/B + designations.
+   *  5) Return summary (inserted, skipped, items).
+   */
+  async matchesReadyWebhook(body: MatchesReadyWebhookDto) {
+    const { batch_id, matches } = body || ({} as MatchesReadyWebhookDto);
+    if (!batch_id || !Array.isArray(matches) || matches.length === 0) {
+      throw new BadRequestException('batch_id and matches[] are required');
+    }
+
+    // Helper: canonical key so A|B == B|A
+    const pairKey = (a: string, b: string) => (a < b ? `${a}|${b}` : `${b}|${a}`);
+
+    // 1) Normalize + de-duplicate incoming pairs
+    type InPair = {
+      user_a_id: string;
+      user_b_id: string;
+      user_a_designation?: string | null;
+      user_b_designation?: string | null;
+    };
+
+    const incoming: InPair[] = [];
+    const seenIncoming = new Set<string>();
+    const allUserIds = new Set<string>();
+
+    for (const m of matches) {
+      const ua = m?.user_a_id?.trim?.();
+      const ub = m?.user_b_id?.trim?.();
+      if (!ua || !ub || ua === ub) continue; // skip invalid/self pairs
+
+      const k = pairKey(ua, ub);
+      if (seenIncoming.has(k)) continue;
+      seenIncoming.add(k);
+
+      incoming.push({
+        user_a_id: ua,
+        user_b_id: ub,
+        user_a_designation: m?.user_a_designation ?? null,
+        user_b_designation: m?.user_b_designation ?? null,
+      });
+
+      allUserIds.add(ua);
+      allUserIds.add(ub);
+    }
+
+    if (incoming.length === 0) {
+      throw new BadRequestException('matches[] must contain at least one valid pair');
+    }
+
+    const todayUtcYYYYMMDD = new Date().toISOString().slice(0, 10);
+
+    // 2–4) Transaction for DB writes
+    const createdRows = await this.sequelize.transaction(async (tx: Transaction) => {
+      const now = new Date();
+
+      // 2) Ensure batch exists
+      const existingBatch = await this.matchBatchModel.findByPk(batch_id, {
+        transaction: tx,
+        raw: true,
+      });
+
+      if (!existingBatch) {
+        await this.matchBatchModel.create(
+          {
+            id: batch_id,
+            status: MatchBatchStatusEnum.COMPLETED, // batch delivered/ready
+            match_date: todayUtcYYYYMMDD,
+            data: {},
+            created_at: now,
+            updated_at: now,
+          },
+          { transaction: tx },
+        );
+      }
+
+      // 3) Load existing pairs for this batch; restrict by involved user ids
+      const ids = [...allUserIds];
+      const existingPairs = await this.matchModel.findAll({
+        where: {
+          batch_id,
+          [Op.or]: [{ user_a_id: { [Op.in]: ids } }, { user_b_id: { [Op.in]: ids } }],
+        },
+        attributes: ['user_a_id', 'user_b_id'],
+        raw: true,
+        transaction: tx,
+      });
+
+      const existingSet = new Set<string>(
+        existingPairs.map(e => pairKey(e.user_a_id, e.user_b_id)),
+      );
+
+      // 4) Prepare only missing rows (use provided A/B orientation as-is)
+      const rows = incoming
+        .filter(p => !existingSet.has(pairKey(p.user_a_id, p.user_b_id)))
+        .map(p => ({
+          batch_id,
+          user_a_id: p.user_a_id,
+          user_b_id: p.user_b_id,
+          user_a_feedback: null,
+          user_b_feedback: null,
+          user_a_persona_compatibility_score: null,
+          user_b_persona_compatibility_score: null,
+          user_a_decision: MatchStatusEnum.PENDING,
+          user_b_decision: MatchStatusEnum.PENDING,
+          user_a_designation: p.user_a_designation ?? null,
+          user_b_designation: p.user_b_designation ?? null,
+          user_a_objective: null,
+          user_b_objective: null,
+          ai_remarks_after_chat: null,
+          user_to_user_conversation: false,
+          status: MatchStatusEnum.PENDING,
+          perfect_match: false,
+          created_at: now,
+          updated_at: now,
+        }));
+
+      if (rows.length === 0) return [] as Match[];
+
+      const created = await this.matchModel.bulkCreate(rows, {
+        returning: true,
+        transaction: tx,
+      });
+
+      return created;
+    });
+
+    // 5) Response summary (no FCM here, scope is "save to DB")
+    return {
+      inserted: createdRows.length,
+      skipped: Math.max(0, incoming.length - createdRows.length),
+      items: createdRows.map(m => ({
+        id: m.id,
+        batch_id: m.batch_id,
+        user_a_id: m.user_a_id,
+        user_b_id: m.user_b_id,
+        user_a_designation: m.user_a_designation,
+        user_b_designation: m.user_b_designation,
+        status: m.status,
+        perfect_match: m.perfect_match,
+        created_at: m.created_at,
+      })),
+    };
   }
 }

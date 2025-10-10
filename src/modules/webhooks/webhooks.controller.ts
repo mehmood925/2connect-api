@@ -11,9 +11,20 @@
  * - Delegates processing to WebhooksService.
  */
 
-import { Controller, Request, HttpCode, Post, Body } from '@nestjs/common';
+import {
+  Controller,
+  Request,
+  HttpCode,
+  Post,
+  Body,
+  Headers,
+  UnauthorizedException,
+} from '@nestjs/common';
 import { WebhooksService } from 'src/modules/webhooks/webhooks.service';
-import { UserMatchesReadyWebhookDto } from 'src/modules/webhooks/dto/webhooks.dto';
+import {
+  UserMatchesReadyWebhookDto,
+  MatchesReadyWebhookDto,
+} from 'src/modules/webhooks/dto/webhooks.dto';
 
 @Controller('webhooks')
 export class WebhooksController {
@@ -28,7 +39,15 @@ export class WebhooksController {
    */
   @Post('summary-ready')
   @HttpCode(200)
-  async summaryReadyWebhook(@Request() _req: any, @Body() body: any) {
+  async summaryReadyWebhook(
+    @Request() _req: any,
+    @Body() body: any,
+    @Headers('x-api-key') apiKey?: string,
+  ) {
+    if (!apiKey || apiKey !== process.env.AI_SERVICE_WEBHOOK_API_KEY) {
+      throw new UnauthorizedException('Invalid API key');
+    }
+
     const response = await this.webhooksService.summaryReadyWebhook(body);
     return response;
   }
@@ -42,8 +61,38 @@ export class WebhooksController {
    */
   @Post('user-matches-ready')
   @HttpCode(200)
-  async userMatchesReadyWebhook(@Request() _req: any, @Body() body: UserMatchesReadyWebhookDto) {
+  async userMatchesReadyWebhook(
+    @Request() _req: any,
+    @Body() body: UserMatchesReadyWebhookDto,
+    @Headers('x-api-key') apiKey?: string,
+  ) {
+    if (!apiKey || apiKey !== process.env.AI_SERVICE_WEBHOOK_API_KEY) {
+      throw new UnauthorizedException('Invalid API key');
+    }
+
     const response = await this.webhooksService.userMatchesReadyWebhook(body);
+    return response;
+  }
+
+  /**
+   * POST /webhooks/user-matches-ready
+   * Summary:
+   * - Accepts user-matches batch payload and forwards to service.
+   * Steps:
+   * - Read body → call service.userMatchesReadyWebhook → return result.
+   */
+  @Post('matches-ready')
+  @HttpCode(200)
+  async matchesReadyWebhook(
+    @Request() _req: any,
+    @Body() body: MatchesReadyWebhookDto,
+    @Headers('x-api-key') apiKey?: string,
+  ) {
+    if (!apiKey || apiKey !== process.env.AI_SERVICE_WEBHOOK_API_KEY) {
+      throw new UnauthorizedException('Invalid API key');
+    }
+
+    const response = await this.webhooksService.matchesReadyWebhook(body);
     return response;
   }
 }
