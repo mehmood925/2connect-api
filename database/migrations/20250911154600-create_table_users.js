@@ -66,6 +66,10 @@ module.exports = {
         type: Sequelize.TEXT,
         allowNull: true,
       },
+      objective: {
+        type: Sequelize.STRING(255),
+        allowNull: true,
+      },
       gender: {
         type: Sequelize.ENUM(...Object.values(GenderEnum)),
         allowNull: true,
@@ -127,9 +131,15 @@ module.exports = {
       name: 'users_is_active_idx',
       using: 'BTREE',
     });
+
+      await queryInterface.addIndex('users', ['objective'], {
+      name: 'users_objective_idx',
+      using: 'BTREE',
+    });
   },
 
   down: async queryInterface => {
+    await queryInterface.removeIndex('users', 'users_objective_idx');
     await queryInterface.removeIndex('users', 'users_is_active_idx');
     await queryInterface.removeIndex('users', 'users_onboarding_status_idx');
     await queryInterface.dropTable('users');

@@ -35,10 +35,6 @@ module.exports = {
         type: DataTypes.JSONB,
         allowNull: false,
       },
-      objective: {
-        type: DataTypes.STRING(255),
-        allowNull: true,
-      },
       created_at: {
         type: DataTypes.DATE,
         allowNull: false,
@@ -61,17 +57,9 @@ module.exports = {
       using: 'BTREE',
     });
 
-    await queryInterface.addIndex('user_onboarding_answers', ['objective'], {
-      name: 'user_onboarding_answers_objective_idx',
-      using: 'BTREE',
-    });
   },
 
   async down(queryInterface) {
-    await queryInterface.removeIndex(
-      'user_onboarding_answers',
-      'user_onboarding_answers_objective_idx',
-    );
     await queryInterface.removeIndex(
       'user_onboarding_answers',
       'user_onboarding_answers_section_id_idx',

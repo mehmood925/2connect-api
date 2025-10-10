@@ -100,6 +100,12 @@ export class User extends Model {
   declare bio: string;
 
   @Column({
+    type: DataType.STRING(255),
+    allowNull: true,
+  })
+  declare objective: string;
+
+  @Column({
     type: DataType.ENUM(...Object.values(GenderEnum)),
     allowNull: true,
   })

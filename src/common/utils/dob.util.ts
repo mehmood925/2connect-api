@@ -10,7 +10,7 @@
  * - Returns a Sequelize DATEONLY-friendly string.
  */
 
-export function dobFromAge(age: number, now = new Date()): string {
+export function dobFromAge(age: string, now = new Date()): string {
   const n = Number(age);
 
   // Validate input: integer in range [0, 130]
