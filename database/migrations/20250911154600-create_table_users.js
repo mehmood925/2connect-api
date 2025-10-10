@@ -58,14 +58,18 @@ module.exports = {
         type: Sequelize.TEXT,
         allowNull: true,
       },
+      linkedin_profile: {
+        type: Sequelize.TEXT,
+        allowNull: true,
+      },
+      bio: {
+        type: Sequelize.TEXT,
+        allowNull: true,
+      },
       gender: {
         type: Sequelize.ENUM(...Object.values(GenderEnum)),
         allowNull: true,
       },
-      // age: {
-      //   type: Sequelize.INTEGER,
-      //   allowNull: true,
-      // },
       date_of_birth: {
         type: Sequelize.DATEONLY,
         allowNull: true,
@@ -113,9 +117,21 @@ module.exports = {
         allowNull: true,
       },
     });
+
+    await queryInterface.addIndex('users', ['onboarding_status'], {
+      name: 'users_onboarding_status_idx',
+      using: 'BTREE',
+    });
+
+    await queryInterface.addIndex('users', ['is_active'], {
+      name: 'users_is_active_idx',
+      using: 'BTREE',
+    });
   },
 
   down: async queryInterface => {
+    await queryInterface.removeIndex('users', 'users_is_active_idx');
+    await queryInterface.removeIndex('users', 'users_onboarding_status_idx');
     await queryInterface.dropTable('users');
   },
 };

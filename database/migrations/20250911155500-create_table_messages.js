@@ -45,9 +45,22 @@ module.exports = {
         defaultValue: DataTypes.NOW,
       },
     });
+
+     await queryInterface.addIndex('messages', ['conversation_id'], {
+      name: 'messages_conversation_id_idx',
+      using: 'BTREE',
+    });
+
+        await queryInterface.addIndex('messages', ['sender_id'], {
+      name: 'messages_sender_id_idx',
+      using: 'BTREE',
+    });
+    
   },
 
   async down(queryInterface) {
+    await queryInterface.removeIndex('messages', 'messages_sender_id_idx');
+    await queryInterface.removeIndex('messages', 'messages_conversation_id_idx');
     await queryInterface.dropTable('messages');
   },
 };

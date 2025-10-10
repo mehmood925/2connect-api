@@ -88,16 +88,22 @@ export class User extends Model {
   declare avatar: string;
 
   @Column({
+    type: DataType.TEXT,
+    allowNull: true,
+  })
+  declare linkedin_profile: string;
+
+  @Column({
+    type: DataType.TEXT,
+    allowNull: true,
+  })
+  declare bio: string;
+
+  @Column({
     type: DataType.ENUM(...Object.values(GenderEnum)),
     allowNull: true,
   })
   declare gender: GenderEnum;
-
-  // @Column({
-  //   type: DataType.INTEGER,
-  //   allowNull: true,
-  // })
-  // declare age: number;
 
   @Column({
     type: DataType.DATEONLY,

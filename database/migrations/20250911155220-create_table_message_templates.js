@@ -45,9 +45,16 @@ module.exports = {
         defaultValue: Sequelize.literal('CURRENT_TIMESTAMP'),
       },
     });
+
+          await queryInterface.addIndex('message_templates', ['user_id'], {
+      name: 'message_templates_user_id_idx',
+      using: 'BTREE',
+    });
+    
   },
 
   async down(queryInterface) {
+    await queryInterface.removeIndex('message_templates', 'message_templates_user_id_idx');
     await queryInterface.dropTable('message_templates');
   },
 };

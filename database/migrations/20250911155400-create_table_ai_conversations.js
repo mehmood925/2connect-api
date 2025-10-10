@@ -80,9 +80,28 @@ module.exports = {
         defaultValue: DataTypes.NOW,
       },
     });
+
+           await queryInterface.addIndex('ai_conversations', ['user_a_id'], {
+      name: 'ai_conversations_user_a_id_idx',
+      using: 'BTREE',
+    });
+          
+    await queryInterface.addIndex('ai_conversations', ['user_b_id'], {
+      name: 'ai_conversations_user_b_id_idx',
+      using: 'BTREE',
+    });
+
+    await queryInterface.addIndex('ai_conversations', ['match_id'], {
+      name: 'ai_conversations_match_id_idx',
+      using: 'BTREE',
+    });
+
   },
 
   async down(queryInterface) {
+    await queryInterface.removeIndex('ai_conversations', 'ai_conversations_match_id_idx');
+    await queryInterface.removeIndex('ai_conversations', 'ai_conversations_user_b_id_idx');
+    await queryInterface.removeIndex('ai_conversations', 'ai_conversations_user_a_id_idx');
     await queryInterface.dropTable('ai_conversations');
   },
 };

@@ -1,5 +1,4 @@
 'use strict';
-
 module.exports = {
   up: async (queryInterface, Sequelize) => {
     await queryInterface.createTable('roles', {
@@ -12,7 +11,7 @@ module.exports = {
       title: {
         type: Sequelize.STRING(100),
         allowNull: false,
-        unique: true,
+        unique: true, // creates a unique index at DB level
       },
       created_at: {
         allowNull: false,
@@ -25,9 +24,15 @@ module.exports = {
         defaultValue: Sequelize.NOW,
       },
     });
+
+    await queryInterface.addIndex('roles', ['title'], {
+      name: 'roles_title_idx',
+      using: 'BTREE',
+    });
   },
 
-  down: async queryInterface => {
+  down: async (queryInterface) => {
+    await queryInterface.removeIndex('roles', 'roles_title_idx');
     await queryInterface.dropTable('roles');
   },
 };

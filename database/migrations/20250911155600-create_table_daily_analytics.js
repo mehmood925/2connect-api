@@ -78,9 +78,16 @@ module.exports = {
         defaultValue: DataTypes.NOW,
       },
     });
+
+        await queryInterface.addIndex('daily_analytics', ['date'], {
+      name: 'daily_analytics_date_idx',
+      using: 'BTREE',
+    });
+    
   },
 
   async down(queryInterface) {
+    await queryInterface.removeIndex('daily_analytics', 'daily_analytics_date_idx');
     await queryInterface.dropTable('daily_analytics');
   },
 };
