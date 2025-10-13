@@ -584,7 +584,7 @@ export class OnBoardingService {
       const params = { user_id: userId, resume_link: resumeLink, questions };
       await axios.get(aiServiceUrl + '/user/register', {
         params,
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 'Content-Type': 'application/json', 'x-api-key': process.env.AI_SERVICE_API_KEY },
       });
       await this.sequelize.transaction(async (t: Transaction) => {
         // activity log
