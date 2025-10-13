@@ -77,16 +77,16 @@ export class AiConversation extends Model {
   declare status: ConversationStatusEnum;
 
   @Column({
-    type: DataType.JSONB,
+    type: DataType.STRING(255),
     allowNull: true,
   })
-  declare ai_chat_summary: Record<string, any>;
+  declare ai_remarks: string;
 
   @Column({
-    type: DataType.JSONB,
+    type: DataType.STRING(255),
     allowNull: true,
   })
-  declare ai_chat_metrics: Record<string, any>;
+  declare compatibility_score: string;
 
   @Column({
     type: DataType.BOOLEAN,

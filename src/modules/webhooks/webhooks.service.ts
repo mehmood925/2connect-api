@@ -18,23 +18,31 @@ import { Sequelize } from 'sequelize-typescript';
 
 import { UserSummaries } from 'src/common/entities/user-summaries.entity';
 import { MatchBatch } from 'src/common/entities/match-batch.entity';
+import { AiConversation } from 'src/common/entities/ai-conversation.entity';
+import { Message } from 'src/common/entities/message.entity';
 import { Match } from 'src/common/entities/match.entity';
 import { NotificationService } from 'src/modules/notifications/notification.service';
 import {
   UserMatchesReadyWebhookDto,
   MatchesReadyWebhookDto,
   SummaryReadyDto,
+  AiChatReadyDto,
 } from 'src/modules/webhooks/dto/webhooks.dto';
-import { MatchBatchStatusEnum, MatchStatusEnum } from 'src/common/enums';
-
+import { MatchBatchStatusEnum, MatchStatusEnum, ConversationStatusEnum } from 'src/common/enums';
 
 @Injectable()
 export class WebhooksService {
   constructor(
     private readonly sequelize: Sequelize,
 
+    @InjectModel(Message)
+    private messageModel: typeof Message,
+
     @InjectModel(UserSummaries)
     private userSummaryModel: typeof UserSummaries,
+
+    @InjectModel(AiConversation)
+    private aiConversationModel: typeof AiConversation,
 
     @InjectModel(MatchBatch)
     private matchBatchModel: typeof MatchBatch,
@@ -466,6 +474,166 @@ export class WebhooksService {
         perfect_match: m.perfect_match,
         created_at: m.created_at,
       })),
+    };
+  }
+
+  /**
+   * aiChatReadyWebhook
+   * -----------------------------------------------------------
+   * Summary:
+   * - Persist an AI chat (conversation + messages) between two users, then notify both.
+   *
+   * Steps:
+   * 1) Validate input (initiator_id, responder_id, match_id, messages[]).
+   * 2) TX: find-or-create conversation (initiator -> user_a, responder -> user_b),
+   *        bulk insert messages tied to the conversation.
+   * 3) After commit: FCM to both users with API-like payload.
+   *
+   * Flow:
+   * webhook → validate → TX(upsert conv + insert messages) → commit → FCM notify → return
+   */
+  async aiChatReadyWebhook(body: AiChatReadyDto) {
+    const {
+      initiator_id,
+      responder_id,
+      match_id,
+      conversation_data,
+      ai_remarks,
+      compatibility_score,
+    } = body || ({} as AiChatReadyDto);
+
+    // 1) basic validation
+    if (
+      !initiator_id ||
+      !responder_id ||
+      !match_id ||
+      !Array.isArray(conversation_data) ||
+      conversation_data.length === 0
+    ) {
+      throw new BadRequestException(
+        'initiator_id, responder_id, match_id and conversation_data[] are required',
+      );
+    }
+
+    // Make sure every message is authored by one of the two users
+    const invalid = conversation_data.find(
+      m => m?.sender_id !== initiator_id && m?.sender_id !== responder_id,
+    );
+    if (invalid)
+      throw new BadRequestException(
+        'messages[].sender_id must be either initiator_id or responder_id',
+      );
+
+    // 2) persist inside a transaction (initiator -> user_a, responder -> user_b)
+    const { conversation, savedMessages } = await this.sequelize.transaction(
+      async (tx: Transaction) => {
+        // Idempotent-ish: reuse OPEN conversation for same pair + match_id if exists.
+        // (If you want strict idempotency, add a unique index on (match_id, user_a_id, user_b_id))
+        let conv = await this.aiConversationModel.findOne({
+          where: {
+            user_a_id: initiator_id,
+            user_b_id: responder_id,
+            match_id,
+            status: ConversationStatusEnum.OPEN,
+          },
+          transaction: tx,
+        });
+
+        if (conv) throw new BadRequestException('Conversation already exists');
+
+        conv = await this.aiConversationModel.create(
+          {
+            user_a_id: initiator_id,
+            user_b_id: responder_id,
+            match_id,
+            status: ConversationStatusEnum.OPEN,
+            ai_remarks,
+            compatibility_score,
+            user_to_user_conversation: false,
+            created_at: new Date(),
+            updated_at: new Date(),
+          },
+          { transaction: tx },
+        );
+
+        // Prepare message rows
+        const rows = conversation_data.map(m => ({
+          conversation_id: conv.id,
+          sender_id: m.sender_id,
+          content: m.content,
+          metadata: m.metadata ?? null,
+          created_at: new Date(),
+          updated_at: new Date(),
+        }));
+
+        // Insert messages in bulk
+        const created = await this.messageModel.bulkCreate(rows, { transaction: tx });
+
+        return { conversation: conv, savedMessages: created };
+      },
+    );
+
+    // 3) notify both users AFTER COMMIT
+    // Build API-like data payload for frontend consumers
+    const payload = {
+      conversation: {
+        id: conversation.id,
+        match_id: conversation.match_id,
+        user_a_id: conversation.user_a_id,
+        user_b_id: conversation.user_b_id,
+        status: conversation.status,
+        ai_remarks: conversation.ai_remarks, // e.g., { tag: "Strong fit" }
+        compatibility_score: conversation.compatibility_score ?? null,
+        user_to_user_conversation: conversation.user_to_user_conversation,
+        messages: savedMessages.map(m => ({
+          id: m.id,
+          sender_id: m.sender_id,
+          content: m.content,
+          metadata: m.metadata ?? null,
+          created_at: m.created_at, // depending on your naming
+        })),
+      },
+    };
+
+    // FCM data-only message (keep symmetric for both users)
+    const data: Record<string, string> = {
+      type: 'AI_CHAT_READY',
+      match_id: String(conversation.match_id),
+      conversation_id: String(conversation.id),
+      user_a_id: String(conversation.user_a_id),
+      user_b_id: String(conversation.user_b_id),
+      payload: JSON.stringify(payload),
+    };
+
+    // Send to initiator (user_a)
+    const user_a_tokens = await this.notificationService.getFcmTokens(conversation.user_a_id);
+    if (Array.isArray(user_a_tokens) && user_a_tokens.length > 0) {
+      await this.notificationService.sendToUser(
+        String(conversation.user_a_id),
+        user_a_tokens,
+        'New AI chat',
+        'Tap to view conversation.',
+        data,
+      );
+    }
+
+    // Send to responder (user_b)
+    const user_b_tokens = await this.notificationService.getFcmTokens(conversation.user_b_id);
+    if (Array.isArray(user_b_tokens) && user_b_tokens.length > 0) {
+      await this.notificationService.sendToUser(
+        String(conversation.user_b_id),
+        user_b_tokens,
+        'New AI chat',
+        'Tap to view conversation.',
+        data,
+      );
+    }
+
+    // Return an API-like response to the webhook caller as well
+    return {
+      code: 200,
+      message: 'ok',
+      result: payload,
     };
   }
 }

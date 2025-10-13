@@ -9,6 +9,8 @@ import {
   ArrayUnique,
   ValidatorConstraintInterface,
   IsString,
+  ArrayMinSize,
+  IsOptional,
 } from 'class-validator';
 import { ApiProperty } from '@nestjs/swagger';
 
@@ -89,11 +91,45 @@ export class SummaryReadyDto {
   @IsUUID()
   user_id: string;
 
-   @ApiProperty({ format: 'uuid', example: '8d8b7b26-4c9f-4a1e-8f1b-4d0f0a2b9eaa' })
+  @ApiProperty({ format: 'uuid', example: '8d8b7b26-4c9f-4a1e-8f1b-4d0f0a2b9eaa' })
   @IsUUID()
   summary_id: string;
 
   @ApiProperty({ format: 'string', example: 'Sample Summary' })
   @IsString()
   summary: string;
+}
+
+export class AiChatMessageDto {
+  @IsUUID()
+  sender_id!: string; // must be either initiator_id or responder_id
+
+  @IsString()
+  content!: string;
+
+  @IsOptional()
+  metadata?: Record<string, any>;
+}
+
+export class AiChatReadyDto {
+  @IsUUID()
+  initiator_id!: string; // will be mapped to user_a_id
+
+  @IsUUID()
+  responder_id!: string; // will be mapped to user_b_id
+
+  @IsUUID()
+  match_id!: string;
+
+  @IsString()
+  ai_remarks!: string; // 2–3 words, short AI comment like: "Strong fit"
+
+  @IsArray()
+  @ArrayMinSize(1)
+  @ValidateNested({ each: true })
+  @Type(() => AiChatMessageDto)
+  conversation_data: AiChatMessageDto[];
+
+  @IsOptional()
+  compatibility_score?: number; // optional AI metrics (tokens, cost, etc.)
 }

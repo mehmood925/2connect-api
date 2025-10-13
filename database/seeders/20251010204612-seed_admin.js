@@ -12,7 +12,7 @@ module.exports = {
   up: async (queryInterface, Sequelize) => {
     // 1. Find admin role id
     const [roles] = await queryInterface.sequelize.query(
-      `SELECT id FROM roles WHERE title = 'admin' LIMIT 1;`
+      `SELECT id FROM roles WHERE title = 'admin' LIMIT 1;`,
     );
 
     if (!roles || roles.length === 0) {
@@ -45,15 +45,11 @@ module.exports = {
           updated_at: new Date(),
         },
       ],
-      {}
+      {},
     );
   },
 
   down: async (queryInterface, Sequelize) => {
-    await queryInterface.bulkDelete(
-      'users',
-      { email: 'admin@reciprocity.ai' },
-      {}
-    );
+    await queryInterface.bulkDelete('users', { email: 'admin@reciprocity.ai' }, {});
   },
 };

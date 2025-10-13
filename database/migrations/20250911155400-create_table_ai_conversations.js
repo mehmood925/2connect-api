@@ -57,12 +57,12 @@ module.exports = {
         allowNull: false,
         defaultValue: conversationStatusEnum.OPEN,
       },
-      at_chat_summary: {
-        type: DataTypes.JSONB,
+      ai_remarks: {
+        type: DataTypes.STRING(255),
         allowNull: true,
       },
-      at_chat_metrics: {
-        type: DataTypes.JSONB,
+      compatibility_score: {
+        type: DataTypes.STRING(255),
         allowNull: true,
       },
       user_to_user_conversation: {
