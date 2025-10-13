@@ -616,17 +616,10 @@ export class OnBoardingService {
     }
 
     try {
-      await axios.get(aiServiceUrl + '/approve/summary', {
+      const response = await axios.get(aiServiceUrl + '/approve/summary', {
         params: { userId, summaryId },
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 'Content-Type': 'application/json', 'x-api-key': process.env.AI_SERVICE_API_KEY },
       });
-
-      /* Optional */
-      await axios.post(
-        aiServiceUrl + '/generate/persona',
-        { userId },
-        { headers: { 'Content-Type': 'application/json' } },
-      );
 
       await this.sequelize.transaction(async (t: Transaction) => {
         // activity log
@@ -637,7 +630,7 @@ export class OnBoardingService {
         );
       });
       // daily_analytics increment could go here inside a TX if required
-      return true;
+      return response;
     } catch (error: any) {
       throw new InternalServerErrorException(`Failed to approve AI summary: ${error.message}`);
     }

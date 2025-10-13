@@ -24,6 +24,7 @@ import { WebhooksService } from 'src/modules/webhooks/webhooks.service';
 import {
   UserMatchesReadyWebhookDto,
   MatchesReadyWebhookDto,
+  SummaryReadyDto,
 } from 'src/modules/webhooks/dto/webhooks.dto';
 
 @Controller('webhooks')
@@ -41,7 +42,7 @@ export class WebhooksController {
   @HttpCode(200)
   async summaryReadyWebhook(
     @Request() _req: any,
-    @Body() body: any,
+    @Body() body: SummaryReadyDto,
     @Headers('x-api-key') apiKey?: string,
   ) {
     if (!apiKey || apiKey !== process.env.AI_SERVICE_WEBHOOK_API_KEY) {

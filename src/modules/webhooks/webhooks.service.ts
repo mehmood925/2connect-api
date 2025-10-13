@@ -23,13 +23,10 @@ import { NotificationService } from 'src/modules/notifications/notification.serv
 import {
   UserMatchesReadyWebhookDto,
   MatchesReadyWebhookDto,
+  SummaryReadyDto,
 } from 'src/modules/webhooks/dto/webhooks.dto';
 import { MatchBatchStatusEnum, MatchStatusEnum } from 'src/common/enums';
 
-type SummaryReadyBody = {
-  userId: string;
-  summary: unknown; // JSON-serializable payload
-};
 
 @Injectable()
 export class WebhooksService {
@@ -62,16 +59,16 @@ export class WebhooksService {
    * Flow:
    * webhook → validate → TX(create summary) → commit → FCM notify → return true
    */
-  async summaryReadyWebhook(body: SummaryReadyBody) {
-    const { userId, summary } = body || ({} as SummaryReadyBody);
-    if (!userId || summary === undefined || summary === null) {
+  async summaryReadyWebhook(body: SummaryReadyDto) {
+    const { user_id, summary_id, summary } = body || ({} as SummaryReadyDto);
+    if (!user_id || summary || summary_id === undefined || summary === null) {
       throw new BadRequestException('userId and summary are required');
     }
 
     // 1–2) persist inside a transaction
     const { version, summaryStr } = await this.sequelize.transaction(async (tx: Transaction) => {
       const latest: any = await this.userSummaryModel.findOne({
-        where: { user_id: userId },
+        where: { user_id },
         attributes: ['version'],
         order: [['version', 'DESC']],
         raw: true,
@@ -83,7 +80,8 @@ export class WebhooksService {
 
       await this.userSummaryModel.create(
         {
-          user_id: userId,
+          id: summary_id,
+          user_id,
           summary: serialized, // store as JSON string; change to JSONB column when available
           status: 'draft',
           version: nextVersion,
@@ -97,15 +95,15 @@ export class WebhooksService {
     // 3) notify after successful commit
     const data: Record<string, string> = {
       type: 'SUMMARY_READY',
-      userId: String(userId),
+      userId: String(user_id),
       version: String(version),
       summary: summaryStr,
     };
 
-    const tokens = await this.notificationService.getFcmTokens(userId);
+    const tokens = await this.notificationService.getFcmTokens(user_id);
     if (Array.isArray(tokens) && tokens.length > 0) {
       await this.notificationService.sendToUser(
-        String(userId),
+        String(user_id),
         tokens,
         'Your AI summary is ready',
         'Tap to review and approve.',
