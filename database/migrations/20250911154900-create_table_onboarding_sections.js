@@ -43,9 +43,21 @@ module.exports = {
         defaultValue: DataTypes.NOW,
       },
     });
+
+    await queryInterface.addIndex('onboarding_sections', ['title'], {
+      name: 'onboarding_sections_title_idx',
+      using: 'BTREE',
+    });
+
+    await queryInterface.addIndex('onboarding_sections', ['code'], {
+      name: 'onboarding_sections_code_idx',
+      using: 'BTREE',
+    });
   },
 
   async down(queryInterface) {
+    await queryInterface.removeIndex('onboarding_sections', 'onboarding_sections_code_idx');
+    await queryInterface.removeIndex('onboarding_sections', 'onboarding_sections_title_idx');
     await queryInterface.dropTable('onboarding_sections');
   },
 };

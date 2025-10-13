@@ -42,11 +42,18 @@ module.exports = {
         type: DataTypes.DATE,
         allowNull: false,
         defaultValue: DataTypes.NOW,
-      }
+      },
+    });
+
+    await queryInterface.addIndex('user_documents', ['user_id'], {
+      name: 'user_documents_user_id_idx',
+      using: 'BTREE',
     });
   },
 
   async down(queryInterface) {
+    await queryInterface.removeIndex('user_documents', 'user_documents_user_id_idx');
+
     await queryInterface.dropTable('user_documents');
   },
 };

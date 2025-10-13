@@ -39,9 +39,22 @@ module.exports = {
         defaultValue: DataTypes.NOW,
       },
     });
+
+    await queryInterface.addIndex('user_activity_logs', ['user_id'], {
+      name: 'user_activity_logs_user_id_idx',
+      using: 'BTREE',
+    });
+
+    await queryInterface.addIndex('user_activity_logs', ['event_time'], {
+      name: 'user_activity_logs_event_time_idx',
+      using: 'BTREE',
+    });
   },
 
   async down(queryInterface) {
+    await queryInterface.removeIndex('user_activity_logs', 'user_activity_logs_event_time_idx');
+    await queryInterface.removeIndex('user_activity_logs', 'user_activity_logs_user_id_idx');
+
     await queryInterface.dropTable('user_activity_logs');
   },
 };

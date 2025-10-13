@@ -2,17 +2,17 @@
 const ProviderEnum = {
   PASSWORD: 'password',
   GOOOGLE: 'google',
-}
+};
 const GenderEnum = {
   MALE: 'male',
   FEMALE: 'female',
   OTHER: 'other',
-}
+};
 const OnboardingStatusEnum = {
   NOT_STARTED: 'not_started',
   IN_PROGRESS: 'in_progress',
   COMPLETED: 'completed',
-}
+};
 module.exports = {
   up: async (queryInterface, Sequelize) => {
     await queryInterface.createTable('users', {
@@ -54,16 +54,28 @@ module.exports = {
         type: Sequelize.STRING(255),
         allowNull: true,
       },
+      avatar: {
+        type: Sequelize.TEXT,
+        allowNull: true,
+      },
+      linkedin_profile: {
+        type: Sequelize.TEXT,
+        allowNull: true,
+      },
+      bio: {
+        type: Sequelize.TEXT,
+        allowNull: true,
+      },
+      objective: {
+        type: Sequelize.STRING(255),
+        allowNull: true,
+      },
       gender: {
         type: Sequelize.ENUM(...Object.values(GenderEnum)),
         allowNull: true,
       },
-      age: {
-        type: Sequelize.INTEGER,
-        allowNull: true,
-      },
       date_of_birth: {
-        type: Sequelize.DATE,
+        type: Sequelize.DATEONLY,
         allowNull: true,
       },
       is_email_verified: {
@@ -109,9 +121,27 @@ module.exports = {
         allowNull: true,
       },
     });
+
+    await queryInterface.addIndex('users', ['onboarding_status'], {
+      name: 'users_onboarding_status_idx',
+      using: 'BTREE',
+    });
+
+    await queryInterface.addIndex('users', ['is_active'], {
+      name: 'users_is_active_idx',
+      using: 'BTREE',
+    });
+
+    await queryInterface.addIndex('users', ['objective'], {
+      name: 'users_objective_idx',
+      using: 'BTREE',
+    });
   },
 
   down: async queryInterface => {
+    await queryInterface.removeIndex('users', 'users_objective_idx');
+    await queryInterface.removeIndex('users', 'users_is_active_idx');
+    await queryInterface.removeIndex('users', 'users_onboarding_status_idx');
     await queryInterface.dropTable('users');
   },
 };

@@ -36,9 +36,15 @@ module.exports = {
         defaultValue: DataTypes.NOW,
       },
     });
+
+    await queryInterface.addIndex('user_fcm_tokens', ['user_id'], {
+      name: 'user_fcm_tokens_user_id_idx',
+      using: 'BTREE',
+    });
   },
 
   async down(queryInterface) {
+    await queryInterface.removeIndex('user_fcm_tokens', 'user_fcm_tokens_user_id_idx');
     await queryInterface.dropTable('user_fcm_tokens');
   },
 };

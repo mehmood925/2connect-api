@@ -1,9 +1,9 @@
 import { Controller, Post, Body, Res, UseGuards, Request, HttpCode } from '@nestjs/common';
-import { ApiTags, ApiOperation, ApiResponse, ApiBody, ApiBearerAuth } from '@nestjs/swagger';
+import { ApiTags, ApiResponse, ApiBody, ApiBearerAuth } from '@nestjs/swagger';
 import { AuthGuard } from '@nestjs/passport';
 import type { Response } from 'express';
-import { AuthService } from './auth.service';
-import { RESPONSES } from '../../common/responses';
+import { AuthService } from 'src/modules/auth/auth.service';
+import { RESPONSES } from 'src/common/responses';
 import {
   SigninDto,
   SignupDto,
@@ -14,13 +14,30 @@ import {
   VerifyEmailDto,
   ResendVerificationDto,
   VerifyResetPasswordCodeDto,
-} from './dto/auth.dto';
+} from 'src/modules/auth/dto/auth.dto';
 
+/**
+ * AuthController
+ * --------------
+ * Purpose:
+ * - Expose public authentication endpoints for signup, signin, Google signin,
+ *   email verification, password reset, password update, and logout.
+ *
+ * Summary:
+ * - Uses DTOs for validation and Swagger decorators for docs.
+ * - Sets/clears an HTTP-only "access_token" cookie where needed.
+ * - Uses `@Res({ passthrough: true })` so cookies can be set while returning JSON.
+ * - Delegates business logic to AuthService; controller stays thin.
+ */
 @ApiTags('Authentication')
 @Controller('auth')
 export class AuthController {
   constructor(private readonly authService: AuthService) {}
 
+  /**
+   * Email/password signup.
+   * Returns safe user fields and email verification metadata.
+   */
   @Post('signup')
   @ApiBody({ type: SignupDto })
   @ApiResponse({
@@ -36,6 +53,7 @@ export class AuthController {
   async register(@Body() signupDto: SignupDto, @Res({ passthrough: true }) res: Response) {
     const response = await this.authService.register(signupDto);
     const { user, email_verification_code, expires_at } = response;
+
     return {
       user: {
         id: user.id,
@@ -50,6 +68,9 @@ export class AuthController {
     };
   }
 
+  /**
+   * Verify email using the received code.
+   */
   @Post('verify-email')
   @HttpCode(200)
   @ApiBody({ type: VerifyEmailDto })
@@ -64,10 +85,13 @@ export class AuthController {
     example: RESPONSES.verifyEmailCodeExpiredResponse,
   })
   async verifyEmail(@Body() dto: VerifyEmailDto, @Res({ passthrough: true }) res: Response) {
-    const response = this.authService.verifyEmail(dto.email, dto.code);
+    const response = await this.authService.verifyEmail(dto.email, dto.code);
     return response;
   }
 
+  /**
+   * Resend email verification code.
+   */
   @Post('resend-email-verification-code')
   @HttpCode(200)
   @ApiBody({ type: ResendVerificationDto })
@@ -85,10 +109,14 @@ export class AuthController {
     @Body() body: ResendVerificationDto,
     @Res({ passthrough: true }) res: Response,
   ) {
-    const response = this.authService.resendVerificationCode(body.email);
+    const response = await this.authService.resendVerificationCode(body.email);
     return response;
   }
 
+  /**
+   * Email/password signin.
+   * Sets an HTTP-only cookie and returns the service response.
+   */
   @Post('signin')
   @HttpCode(200)
   @ApiBody({ type: SigninDto })
@@ -104,6 +132,7 @@ export class AuthController {
   })
   async signIn(@Body() signinDto: SigninDto, @Res({ passthrough: true }) res: Response) {
     const response = await this.authService.signin(signinDto);
+
     if (response.access_token)
       res.cookie('access_token', response.access_token, {
         httpOnly: true,
@@ -111,9 +140,14 @@ export class AuthController {
         sameSite: 'strict',
         maxAge: 96 * 60 * 60 * 1000,
       });
+
     return response;
   }
 
+  /**
+   * Google sign-in/up.
+   * Sets an HTTP-only cookie and returns a minimal user payload.
+   */
   @Post('google-signin')
   @HttpCode(200)
   @ApiBody({ type: GoogleSigninDto })
@@ -127,7 +161,7 @@ export class AuthController {
     @Res({ passthrough: true }) res: Response,
   ) {
     const response = await this.authService.googleSignIn(googleSigninDto);
-    const { user, access_token } = response;
+    const { user, access_token, googleData } = response;
 
     res.cookie('access_token', access_token, {
       httpOnly: true,
@@ -148,9 +182,13 @@ export class AuthController {
         },
       },
       access_token,
+      googleData,
     };
   }
 
+  /**
+   * Forgot password: send code or link to email.
+   */
   @Post('forgot-password')
   @HttpCode(200)
   @ApiBody({ type: ForgotPasswordDto })
@@ -160,10 +198,13 @@ export class AuthController {
     example: RESPONSES.forgotPassworduccess,
   })
   async forgotPassword(@Body() dto: ForgotPasswordDto, @Res({ passthrough: true }) res: Response) {
-    const response = this.authService.forgotPassword(dto.email);
+    const response = await this.authService.forgotPassword(dto.email);
     return response;
   }
 
+  /**
+   * Verify the code sent for resetting password.
+   */
   @Post('verify-reset-password-code')
   @HttpCode(200)
   @ApiBody({ type: VerifyResetPasswordCodeDto })
@@ -181,10 +222,13 @@ export class AuthController {
     @Body() dto: VerifyResetPasswordCodeDto,
     @Res({ passthrough: true }) res: Response,
   ) {
-    const response = this.authService.verifyResetPasswordCode(dto.email, dto.code);
+    const response = await this.authService.verifyResetPasswordCode(dto.email, dto.code);
     return response;
   }
 
+  /**
+   * Reset password using a short-lived token (guard = 'temp-jwt').
+   */
   @Post('reset-password')
   @HttpCode(200)
   @UseGuards(AuthGuard('temp-jwt'))
@@ -201,10 +245,13 @@ export class AuthController {
     @Res({ passthrough: true }) res: Response,
   ) {
     const userId = req.user.id;
-    const response = this.authService.resetPassword(userId, dto.password);
+    const response = await this.authService.resetPassword(userId, dto.password);
     return response;
   }
 
+  /**
+   * Update password for authenticated users (guard = 'jwt').
+   */
   @Post('update-password')
   @HttpCode(200)
   @UseGuards(AuthGuard('jwt'))
@@ -226,7 +273,7 @@ export class AuthController {
     @Res({ passthrough: true }) res: Response,
   ) {
     const userId = req.user.id;
-    const response = this.authService.updatePassword(
+    const response = await this.authService.updatePassword(
       userId,
       dto.current_password,
       dto.new_password,
@@ -234,6 +281,9 @@ export class AuthController {
     return response;
   }
 
+  /**
+   * Logout current session by clearing the access token cookie.
+   */
   @Post('logout')
   @HttpCode(200)
   @UseGuards(AuthGuard('jwt'))
@@ -244,11 +294,13 @@ export class AuthController {
     example: RESPONSES.logoutSuccess,
   })
   async logout(@Request() req, @Res({ passthrough: true }) res: Response) {
+    const userId = req.user.id;
     res.clearCookie('access_token', {
       httpOnly: true,
       secure: process.env.NODE_ENV === 'production',
       sameSite: 'strict',
     });
+    await this.authService.logout(userId);
     return true;
   }
 }
