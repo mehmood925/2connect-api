@@ -5,7 +5,7 @@ const MatchBatchStatusEnum = {
   DRAFT: 'draft',
   IN_PROGRESS: 'in_progress',
   COMPLETED: 'completed',
-}
+};
 
 module.exports = {
   async up(queryInterface) {
@@ -35,9 +35,15 @@ module.exports = {
         defaultValue: DataTypes.NOW,
       },
     });
+
+    await queryInterface.addIndex('match_batches', ['match_date'], {
+      name: 'match_batches_match_date_idx',
+      using: 'BTREE',
+    });
   },
 
   async down(queryInterface) {
+    await queryInterface.removeIndex('match_batches', 'match_batches_match_date_idx');
     await queryInterface.dropTable('match_batches');
   },
 };

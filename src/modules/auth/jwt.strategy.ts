@@ -2,40 +2,78 @@ import { ExtractJwt, Strategy } from 'passport-jwt';
 import { PassportStrategy } from '@nestjs/passport';
 import { Injectable, UnauthorizedException } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
-import { User } from 'src/modules/user/entities/user.entity';
-import { Role } from 'src/modules/user/entities/role.entity';
+import { User } from 'src/common/entities/user.entity';
+import { Role } from 'src/common/entities/role.entity';
+
+/**
+ * JwtStrategy
+ * -----------
+ * Purpose:
+ * - Verify incoming JWTs and attach a minimal user snapshot to `req.user`.
+ *
+ * Summary:
+ * - Reads token from `Authorization: Bearer ...` or an httpOnly `access_token` cookie.
+ * - Uses HMAC secret from env and rejects expired tokens.
+ * - After token verification, loads user+role and blocks inactive/unknown users.
+ * - Keeps the attached user object small and safe (no sensitive fields).
+ */
+
+type JwtPayload = {
+  sub: string; // user id (required)
+  email?: string;
+  iat?: number; // issued at (seconds)
+  exp?: number; // expiration (seconds)
+  // aud?: string; // audience (if you set it at sign time)
+  // iss?: string; // issuer   (if you set it at sign time)
+};
 
 @Injectable()
 export class JwtStrategy extends PassportStrategy(Strategy) {
+  /**
+   * Summary: Configure how to extract and verify JWTs.
+   * Inputs: ConfigService (for secrets and optional iss/aud).
+   * Returns: n/a (calls super with strategy options).
+   * Notes: Prefers Bearer header; falls back to cookie for web flows.
+   */
   constructor(private configService: ConfigService) {
     super({
+      // 1) Where to read the token from (Bearer header → cookie fallback)
       jwtFromRequest: ExtractJwt.fromExtractors([
-        req => {
-          const cookieToken = req?.cookies?.access_token;
+        (req: any) => {
+          // a) Try Authorization header
           const authHeader = req?.headers?.authorization;
-
-          console.log('JwtStrategy → Extracting token', req.cookies, req.headers);
-
           if (authHeader && authHeader.startsWith('Bearer ')) {
-            console.log('→ Token from Authorization header', authHeader.slice(7));
+            // SECURITY: never log raw tokens
             return authHeader.slice(7);
           }
+          // b) Try httpOnly cookie (for browser flows)
+          const cookieToken = req?.cookies?.access_token;
+          if (cookieToken) return cookieToken;
 
-          if (cookieToken) {
-            console.log('→ Token from cookie', cookieToken);
-            return cookieToken;
-          }
-
-          console.log('→ No token found');
+          // c) No token found → let Passport handle as unauthorized
           return null;
         },
       ]),
-      ignoreExpiration: false,
-      secretOrKey: configService.get('JWT_SECRET'),
+
+      // 2) Token verification settings
+      ignoreExpiration: false, // reject expired tokens
+      secretOrKey: configService.get<string>('JWT_SECRET'), // HMAC secret
+
+      // 3) Optional extra checks (enable only if you also set them at sign time)
+      // issuer: configService.get<string>('JWT_ISSUER'),
+      // audience: configService.get<string>('JWT_AUDIENCE'),
+      // clockTolerance: 5, // seconds of clock skew allowance
     });
   }
 
-  async validate(payload: any) {
+  /**
+   * Summary: After a JWT is verified, load and return a minimal user object.
+   * Inputs: JwtPayload (already verified by Passport).
+   * Returns: user snapshot (becomes `req.user`) or throws UnauthorizedException.
+   * Notes: Blocks unknown/inactive users; do not include sensitive fields.
+   */
+  async validate(payload: JwtPayload) {
+    // 1) Fetch user with role; keep selected columns only (performance/safety)
     const user = await User.findByPk(payload.sub, {
       include: [Role],
       attributes: [
@@ -47,17 +85,24 @@ export class JwtStrategy extends PassportStrategy(Strategy) {
         'is_active',
         'deleted_at',
       ],
-      raw: true,
-      nest: true,
+      raw: true, // return plain object
+      nest: true, // keep included models nested (e.g., role.*)
     });
 
-    if (!user) throw new UnauthorizedException('User not found');
+    // 2) Block unknown users
+    if (!user) {
+      throw new UnauthorizedException('User not found');
+    }
 
-    const isActive = user.is_active;
-    if (!isActive) throw new UnauthorizedException('Account is not active');
+    // 3) Block disabled/deactivated users
+    if (!user.is_active) {
+      throw new UnauthorizedException('Account is not active');
+    }
 
-    console.log('JwtStrategy → Validated user role:', user.role?.title);
+    // 4) (Optional) Block soft-deleted users
+    // if (user.deleted_at) throw new UnauthorizedException('Account removed');
 
+    // 5) Return minimal snapshot (this becomes req.user)
     return user;
   }
 }

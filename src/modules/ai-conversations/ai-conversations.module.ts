@@ -1,10 +1,10 @@
 import { Module } from '@nestjs/common';
-import { AiConversationsService } from './ai-conversations.service';
-import { AiConversationsController } from './ai-conversations.controller';
-import { AiConversation } from './entities/ai-conversation.entity';
 import { SequelizeModule } from '@nestjs/sequelize';
-import { User } from 'src/modules/user/entities/user.entity';
-import { Message } from './entities/message.entity';
+import { AiConversationsService } from 'src/modules/ai-conversations/ai-conversations.service';
+import { AiConversationsController } from 'src/modules/ai-conversations/ai-conversations.controller';
+import { AiConversation } from 'src/common/entities/ai-conversation.entity';
+import { User } from 'src/common/entities/user.entity';
+import { Message } from 'src/common/entities/message.entity';
 
 @Module({
   imports: [SequelizeModule.forFeature([AiConversation, User, Message])],
