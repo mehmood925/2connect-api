@@ -25,12 +25,13 @@ import { OnboardingSection } from 'src/common/entities/onboarding-section.entity
 import { OnboardingQuestion } from 'src/common/entities/onboarding-question.entity';
 import { UserOnboardingAnswer } from 'src/common/entities/user-onboarding-answer.entity';
 import { User } from 'src/common/entities/user.entity';
+import { UserSummaries } from 'src/common/entities/user-summaries.entity';
 import { SubmitOnboardingSectionDto } from 'src/modules/onboarding/dto/onboarding.dto';
 import { S3Service } from 'src/common/utils/s3.service';
 import { UserDocument } from 'src/common/entities/user-document.entity';
 import { dobFromAge } from 'src/common/utils/dob.util';
 import { UserActivityLogsService } from 'src/modules/user-activity-logs/user-activity-logs.service';
-import { UserActivityEventsEnum } from 'src/common/enums';
+import { SummaryStatusEnum, UserActivityEventsEnum } from 'src/common/enums';
 
 @Injectable()
 export class OnBoardingService {
@@ -42,8 +43,8 @@ export class OnBoardingService {
     private onboardingSectionModel: typeof OnboardingSection,
 
     private readonly userActivityLogsService: UserActivityLogsService,
-    // @InjectModel(UserSummaries)
-    // private userSummaryModel: typeof UserSummaries,
+    @InjectModel(UserSummaries)
+    private userSummaryModel: typeof UserSummaries,
 
     @InjectModel(OnboardingQuestion)
     private onboardingQuestionModel: typeof OnboardingQuestion,
@@ -634,9 +635,10 @@ export class OnBoardingService {
           userId,
           t,
         );
+        await this.userSummaryModel.update({status: SummaryStatusEnum.APPROVED}, {where: {id: summaryId}})
       });
       // daily_analytics increment could go here inside a TX if required
-      return response;
+      return true;
     } catch (error: any) {
       throw new InternalServerErrorException(`Failed to approve AI summary: ${error.message}`);
     }

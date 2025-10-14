@@ -69,8 +69,8 @@ export class WebhooksService {
    */
   async summaryReadyWebhook(body: SummaryReadyDto) {
     const { user_id, summary_id, summary } = body || ({} as SummaryReadyDto);
-    if (!user_id || summary || summary_id === undefined || summary === null) {
-      throw new BadRequestException('userId and summary are required');
+    if (!user_id || !summary || !summary_id) {
+      throw new BadRequestException('user_id, summary_id and summary are required');
     }
 
     // 1–2) persist inside a transaction
