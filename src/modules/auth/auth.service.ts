@@ -641,7 +641,7 @@ export class AuthService {
       return { 
         user, 
         access_token, 
-        // googleData 
+        googleData 
       };
     });
   }
