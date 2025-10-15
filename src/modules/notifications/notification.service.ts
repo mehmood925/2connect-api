@@ -139,16 +139,28 @@ export class NotificationService {
    * Summary: Send a push notification to a single device token.
    * Returns: { messageId } on success; throws on failure.
    */
-  async sendToToken(token: string, title: string, body: string, data: Record<string, string> = {}) {
+  async sendToToken(userId: string, title: string, body: string, data: Record<string, string> = {}) {
     try {
       // Send a single message with notification and optional data payload
-      const res = await admin.messaging().send({
-        token,
-        notification: { title, body },
+      const tokens = await this.getFcmTokens(userId);
+      if (!Array.isArray(tokens) || tokens.length === 0) {
+        return true;
+      }
+      const res = await this.sendToUser(
+        userId,
+        tokens,
+        title,
+        body,
         data,
-        android: { priority: 'high' },
-        apns: { payload: { aps: { sound: 'default' } } },
-      });
+      );
+    
+      // const res = await admin.messaging().send({
+      //   token,
+      //   notification: { title, body },
+      //   data,
+      //   android: { priority: 'high' },
+      //   apns: { payload: { aps: { sound: 'default' } } },
+      // });
 
       // Return the Firebase message id
       return { messageId: res };
