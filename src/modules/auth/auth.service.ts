@@ -638,7 +638,11 @@ export class AuthService {
         t,
       );
 
-      return { user, access_token, googleData };
+      return { 
+        user, 
+        access_token, 
+        // googleData 
+      };
     });
   }
 
