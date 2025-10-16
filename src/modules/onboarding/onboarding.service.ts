@@ -583,13 +583,14 @@ export class OnBoardingService {
 
     try {
       const params = { user_id: userId, resume_link: resumeLink, questions };
-      // await axios.get(aiServiceUrl + '/user/register', {
-      //   params,
-      //   headers: {
-      //     'Content-Type': 'application/json',
-      //     'x-api-key': process.env.AI_SERVICE_API_KEY,
-      //   },
-      // });
+      const resp = await axios.get(aiServiceUrl + '/user/register', {
+        params,
+        headers: {
+          'Content-Type': 'application/json',
+          'x-api-key': process.env.AI_SERVICE_API_KEY,
+        },
+      });
+      console.log({response_from_ai_service_request_ai_summary: resp});
       await this.sequelize.transaction(async (t: Transaction) => {
         // activity log
         await this.userActivityLogsService.insertActivityLog(
@@ -620,13 +621,15 @@ export class OnBoardingService {
     }
 
     try {
-      // const response = await axios.get(aiServiceUrl + '/approve/summary', {
-      //   params: { userId, summaryId },
-      //   headers: {
-      //     'Content-Type': 'application/json',
-      //     'x-api-key': process.env.AI_SERVICE_API_KEY,
-      //   },
-      // });
+      const resp = await axios.get(aiServiceUrl + '/approve/summary', {
+        params: { user_id: userId, summary_id: summaryId },
+        headers: {
+          'Content-Type': 'application/json',
+          'x-api-key': process.env.AI_SERVICE_API_KEY,
+        },
+      });
+
+      console.log({response_from_ai_service_approve_ai_summary: resp});
 
       await this.sequelize.transaction(async (t: Transaction) => {
         // activity log
