@@ -24,6 +24,7 @@ import { DailyAnalyticsService } from 'src/modules/daily-analytics/daily-analyti
 import { UserActivityLogsService } from 'src/modules/user-activity-logs/user-activity-logs.service';
 import { SignupDto, SigninDto, GoogleSigninDto } from 'src/modules/auth/dto/auth.dto';
 import { VerificationCode } from 'src/common/entities/verification-code.entity';
+import { MailService } from 'src/modules/mail/mail.service';
 
 /**
  * AuthService
@@ -75,6 +76,7 @@ export class AuthService {
     @InjectModel(Role) private readonly roleModel: typeof Role,
     private readonly sequelize: Sequelize,
     private readonly jwtService: JwtService,
+    private readonly mailService: MailService,
     private readonly dailyAnalyticsService: DailyAnalyticsService,
     private readonly userActivityLogsService: UserActivityLogsService,
     private readonly configService: ConfigService,
@@ -151,7 +153,11 @@ export class AuthService {
         t,
       );
 
-      // 8) Send back user + code details
+      // 8) send email
+      const response = await this.mailService.sendAccountVerificationEmail(signupDto.email, verificationCode.code);
+      console.log({response_from_email: response})
+
+      // 9) Send back user + code details
       return {
         user,
         email_verification_code: verificationCode.code,

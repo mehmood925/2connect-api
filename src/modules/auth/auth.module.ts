@@ -11,6 +11,7 @@ import { UserModule } from 'src/modules/user/user.module';
 import { TempJwtStrategy } from 'src/modules/auth/temp-jwt.strategy';
 import { VerificationCode } from 'src/common/entities/verification-code.entity';
 import { DailyAnalyticsModule } from 'src/modules/daily-analytics/daily-analytics.module';
+import { MailModule } from 'src/modules/mail/mail.module';
 import { UserActivityLogsModule } from 'src/modules/user-activity-logs/user-activity-logs.module';
 
 @Module({
@@ -19,6 +20,7 @@ import { UserActivityLogsModule } from 'src/modules/user-activity-logs/user-acti
     UserActivityLogsModule,
     SequelizeModule.forFeature([User, Role, VerificationCode]),
     UserModule,
+    MailModule,
     JwtModule.registerAsync({
       imports: [ConfigModule],
       useFactory: async (configService: ConfigService) => ({
