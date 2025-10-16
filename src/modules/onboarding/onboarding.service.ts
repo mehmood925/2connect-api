@@ -582,8 +582,15 @@ export class OnBoardingService {
     }
 
     try {
-      const params = { user_id: userId, resume_link: resumeLink, questions };
-      
+       const latest: any = await this.userSummaryModel.findOne({
+        where: { user_id: userId },
+        attributes: ['version'],
+        order: [['version', 'DESC']],
+        raw: true,
+      });
+      console.log({latest})
+      const params = { user_id: userId, update: latest ? true : false, resume_link: resumeLink, questions };
+     console.log({params})
       const resp = await axios.post(
         `${aiServiceUrl}/user/register`,
         params, // <- body
