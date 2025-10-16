@@ -99,4 +99,4 @@ export const forgotPasswordTemplate = `<!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 
       <!-- /Outer wrapper -->
     </center>
   </body>
-</html>`
+</html>`;

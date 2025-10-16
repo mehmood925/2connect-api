@@ -99,4 +99,4 @@ export const VerifyEmailTemplate = `<!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0
       <!-- /Outer wrapper -->
     </center>
   </body>
-</html>`
+</html>`;

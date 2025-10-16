@@ -91,9 +91,9 @@ export class SummaryReadyDto {
   @IsUUID()
   user_id: string;
 
-  @ApiProperty({ format: 'uuid', example: '8d8b7b26-4c9f-4a1e-8f1b-4d0f0a2b9eaa' })
-  @IsUUID()
-  summary_id: string;
+  // @ApiProperty({ format: 'uuid', example: '8d8b7b26-4c9f-4a1e-8f1b-4d0f0a2b9eaa' })
+  // @IsUUID()
+  // summary_id: string;
 
   @ApiProperty({ format: 'string', example: 'Sample Summary' })
   @IsString()

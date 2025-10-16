@@ -154,8 +154,11 @@ export class AuthService {
       );
 
       // 8) send email
-      const response = await this.mailService.sendAccountVerificationEmail(signupDto.email, verificationCode.code);
-      console.log({response_from_email: response})
+      const response = await this.mailService.sendAccountVerificationEmail(
+        signupDto.email,
+        verificationCode.code,
+      );
+      console.log({ response_from_email: response });
 
       // 9) Send back user + code details
       return {
@@ -644,10 +647,10 @@ export class AuthService {
         t,
       );
 
-      return { 
-        user, 
-        access_token, 
-        googleData 
+      return {
+        user,
+        access_token,
+        googleData,
       };
     });
   }

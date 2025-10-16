@@ -11,7 +11,16 @@ import { NotificationService } from 'src/modules/notifications/notification.serv
 import { UserFcmToken } from 'src/common/entities/user-fcm-token.entity';
 
 @Module({
-  imports: [SequelizeModule.forFeature([UserSummaries, UserFcmToken, MatchBatch, Match, AiConversation, Message])],
+  imports: [
+    SequelizeModule.forFeature([
+      UserSummaries,
+      UserFcmToken,
+      MatchBatch,
+      Match,
+      AiConversation,
+      Message,
+    ]),
+  ],
   controllers: [WebhooksController],
   providers: [WebhooksService, NotificationService],
 })

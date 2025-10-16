@@ -1841,4 +1841,4 @@ export const newApprovalTemplate = `<!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0
       &nbsp; &nbsp; &nbsp; &nbsp; &nbsp; &nbsp; &nbsp; &nbsp; &nbsp; &nbsp;
     </div>
   </body>
-</html>`
+</html>`;
