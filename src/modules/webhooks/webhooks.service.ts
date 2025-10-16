@@ -69,8 +69,8 @@ export class WebhooksService {
    */
   async summaryReadyWebhook(body: SummaryReadyDto) {
     const { user_id, summary_id, summary } = body || ({} as SummaryReadyDto);
-    if (!user_id || summary || summary_id === undefined || summary === null) {
-      throw new BadRequestException('userId and summary are required');
+    if (!user_id || !summary || !summary_id) {
+      throw new BadRequestException('user_id, summary_id and summary are required');
     }
 
     // 1–2) persist inside a transaction
@@ -242,7 +242,7 @@ export class WebhooksService {
     // 4) notify after successful commit (data-only push)
     await this.sendMatchesFcm(user_id, batch_id, createdRows);
 
-    return {
+    console.log({
       inserted: createdRows.length,
       skipped: Math.max(0, targetIds.length - createdRows.length),
       items: createdRows.map(m => ({
@@ -255,7 +255,9 @@ export class WebhooksService {
         perfect_match: m.perfect_match,
         created_at: m.created_at,
       })),
-    };
+    })
+
+    return true;
   }
 
   /**
@@ -460,7 +462,7 @@ export class WebhooksService {
     });
 
     // 5) Response summary (no FCM here, scope is "save to DB")
-    return {
+    console.log({
       inserted: createdRows.length,
       skipped: Math.max(0, incoming.length - createdRows.length),
       items: createdRows.map(m => ({
@@ -474,7 +476,9 @@ export class WebhooksService {
         perfect_match: m.perfect_match,
         created_at: m.created_at,
       })),
-    };
+    });
+
+    return true;
   }
 
   /**
