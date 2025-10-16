@@ -45,6 +45,11 @@ export class FcmController {
     @Body() body: { userId: string; title: string; body: string; data?: Record<string, string> }, // Target token and payload
   ) {
     // Dispatch a notification to the provided token
-    return this.notificationService.sendToToken(body.userId, body.title, body.body, body.data || {});
+    return this.notificationService.sendToToken(
+      body.userId,
+      body.title,
+      body.body,
+      body.data || {},
+    );
   }
 }

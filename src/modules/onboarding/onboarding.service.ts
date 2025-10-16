@@ -583,14 +583,19 @@ export class OnBoardingService {
 
     try {
       const params = { user_id: userId, resume_link: resumeLink, questions };
-      const resp = await axios.get(aiServiceUrl + '/user/register', {
-        params,
-        headers: {
-          'Content-Type': 'application/json',
-          'x-api-key': process.env.AI_SERVICE_API_KEY,
+      
+      const resp = await axios.post(
+        `${aiServiceUrl}/user/register`,
+        params, // <- body
+        {
+          headers: {
+            'X-Api-Key': process.env.AI_SERVICE_API_KEY!, // header name per spec
+            // 'Content-Type' is auto-set for objects, no need to set
+          },
+          timeout: 10_000, // optional: avoid hanging forever
         },
-      });
-      console.log({response_from_ai_service_request_ai_summary: resp});
+      );
+      console.log({ response_from_ai_service_request_ai_summary: resp.data });
       await this.sequelize.transaction(async (t: Transaction) => {
         // activity log
         await this.userActivityLogsService.insertActivityLog(
@@ -600,7 +605,7 @@ export class OnBoardingService {
         );
       });
 
-      return true;
+      return resp.data;
     } catch (error: any) {
       throw new InternalServerErrorException(`Failed to fetch AI summary: ${error.message}`);
     }
@@ -621,16 +626,19 @@ export class OnBoardingService {
     }
 
     try {
-      const resp = await axios.get(aiServiceUrl + '/approve/summary', {
-        params: { user_id: userId, summary_id: summaryId },
-        headers: {
-          'Content-Type': 'application/json',
-          'x-api-key': process.env.AI_SERVICE_API_KEY,
+      const resp = await axios.post(
+        `${aiServiceUrl}/user/approve-summary`,
+        { user_id: userId }, // <- body
+        {
+          headers: {
+            'X-Api-Key': process.env.AI_SERVICE_API_KEY!, // header name per spec
+            // 'Content-Type' is auto-set for objects, no need to set
+          },
+          timeout: 10_000, // optional: avoid hanging forever
         },
-      });
-
-      console.log({response_from_ai_service_approve_ai_summary: resp});
-
+      );
+      console.log({ response_from_ai_service_approve_ai_summary: resp.data });
+ 
       await this.sequelize.transaction(async (t: Transaction) => {
         // activity log
         await this.userActivityLogsService.insertActivityLog(
@@ -638,7 +646,10 @@ export class OnBoardingService {
           userId,
           t,
         );
-        await this.userSummaryModel.update({status: SummaryStatusEnum.APPROVED}, {where: {id: summaryId}})
+        await this.userSummaryModel.update(
+          { status: SummaryStatusEnum.APPROVED },
+          { where: { id: summaryId } },
+        );
       });
       // daily_analytics increment could go here inside a TX if required
       return true;

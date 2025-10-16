@@ -68,11 +68,12 @@ export class WebhooksService {
    * webhook → validate → TX(create summary) → commit → FCM notify → return true
    */
   async summaryReadyWebhook(body: SummaryReadyDto) {
-    const { user_id, summary_id, summary } = body || ({} as SummaryReadyDto);
-    if (!user_id || !summary || !summary_id) {
+    console.log("++++++ SUMMARY READY WEBHOOK ++++++++++")
+    console.log({body})
+    const { user_id, summary } = body || ({} as SummaryReadyDto);
+    if (!user_id || !summary) {
       throw new BadRequestException('user_id, summary_id and summary are required');
     }
-
     // 1–2) persist inside a transaction
     const { version, summaryStr } = await this.sequelize.transaction(async (tx: Transaction) => {
       const latest: any = await this.userSummaryModel.findOne({
@@ -82,13 +83,14 @@ export class WebhooksService {
         raw: true,
         transaction: tx,
       });
-
+      console.log({latest})
       const nextVersion = (latest?.version ?? 0) + 1;
       const serialized = JSON.stringify(summary ?? {});
+      console.log({nextVersion})
+      console.log({serialized})
 
       await this.userSummaryModel.create(
         {
-          id: summary_id,
           user_id,
           summary: serialized, // store as JSON string; change to JSONB column when available
           status: 'draft',
@@ -142,6 +144,10 @@ export class WebhooksService {
    * webhook → validate → map targets → TX(upsert batch + insert matches) → commit → FCM → return
    */
   async userMatchesReadyWebhook(body: UserMatchesReadyWebhookDto) {
+    console.log("+++++ USER MATCHES FOUND WEBHOOK ++++++")
+    console.log({body})
+    console.log({matches: body.matches})
+
     const { batch_id, user_id, matches } = body || ({} as UserMatchesReadyWebhookDto);
     if (!batch_id || !user_id || !Array.isArray(matches)) {
       throw new BadRequestException('batch_id, user_id and matches[] are required');
@@ -255,7 +261,7 @@ export class WebhooksService {
         perfect_match: m.perfect_match,
         created_at: m.created_at,
       })),
-    })
+    });
 
     return true;
   }
@@ -340,6 +346,9 @@ export class WebhooksService {
    *  5) Return summary (inserted, skipped, items).
    */
   async matchesReadyWebhook(body: MatchesReadyWebhookDto) {
+    console.log("++++++++ MATCHES FOUND WEBHOOK ++++++++")
+    console.log({body})
+    
     const { batch_id, matches } = body || ({} as MatchesReadyWebhookDto);
     if (!batch_id || !Array.isArray(matches) || matches.length === 0) {
       throw new BadRequestException('batch_id and matches[] are required');
