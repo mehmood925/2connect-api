@@ -1,17 +1,6 @@
-import {
-  Controller,
-  UseGuards,
-  Request,
-  Res,
-  HttpCode,
-  Get,
-} from '@nestjs/common';
+import { Controller, UseGuards, Request, Res, HttpCode, Get } from '@nestjs/common';
 import { AuthGuard } from '@nestjs/passport';
-import {
-  ApiTags,
-  ApiResponse,
-  ApiBearerAuth,
-} from '@nestjs/swagger';
+import { ApiTags, ApiResponse, ApiBearerAuth } from '@nestjs/swagger';
 import type { Response } from 'express';
 import { RESPONSES } from 'src/common/responses';
 import { DashboardService } from 'src/modules/dashboard/dashboard.service';

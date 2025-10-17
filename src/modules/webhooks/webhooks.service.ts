@@ -161,95 +161,97 @@ export class WebhooksService {
 
     // 2) collect targets and optional designations
     const byId = new Map<string, string | null>();
-    for (const m of matches) {
-      if (m?.target_user_id) byId.set(m.target_user_id, m.target_user_designation ?? null);
-    }
-    const targetIds = [...byId.keys()];
-    if (targetIds.length === 0) {
-      throw new BadRequestException('matches must contain at least one target_user_id');
-    }
+    if (matches.length > 0) {
+      for (const m of matches) {
+        if (m?.target_user_id) byId.set(m.target_user_id, m.target_user_designation ?? null);
+      }
+      const targetIds = [...byId.keys()];
+      if (targetIds.length === 0) {
+        throw new BadRequestException('matches must contain at least one target_user_id');
+      }
 
-    // helpers
-    const todayUtcYYYYMMDD = new Date().toISOString().slice(0, 10);
-    const pairKey = (a: string, b: string) => (a < b ? `${a}|${b}` : `${b}|${a}`);
+      // helpers
+      const todayUtcYYYYMMDD = new Date().toISOString().slice(0, 10);
+      const pairKey = (a: string, b: string) => (a < b ? `${a}|${b}` : `${b}|${a}`);
 
-    // 3) all writes are transactional
-    const createdRows = await this.sequelize.transaction(async (tx: Transaction) => {
-      const now = new Date();
+      // 3) all writes are transactional
+      const createdRows = await this.sequelize.transaction(async (tx: Transaction) => {
+        const now = new Date();
 
-      // 3a) ensure batch exists
-      const found = await this.matchBatchModel.findByPk(batch_id, {
-        transaction: tx,
-        raw: true,
-      });
-      if (!found) {
-        await this.matchBatchModel.create(
-          {
-            id: batch_id,
-            status: MatchBatchStatusEnum.COMPLETED,
-            match_date: todayUtcYYYYMMDD,
-            data: {},
-            created_at: now,
-            updated_at: now,
+        // 3a) ensure batch exists
+        const found = await this.matchBatchModel.findByPk(batch_id, {
+          transaction: tx,
+          raw: true,
+        });
+        if (!found) {
+          await this.matchBatchModel.create(
+            {
+              id: batch_id,
+              status: MatchBatchStatusEnum.COMPLETED,
+              match_date: todayUtcYYYYMMDD,
+              data: {},
+              created_at: now,
+              updated_at: now,
+            },
+            { transaction: tx },
+          );
+        }
+
+        // 3b) load existing pairs for this batch in either orientation
+        const existingPairs = await this.matchModel.findAll({
+          where: {
+            batch_id,
+            [Op.or]: [
+              { user_a_id: user_id, user_b_id: { [Op.in]: targetIds } },
+              { user_b_id: user_id, user_a_id: { [Op.in]: targetIds } },
+            ],
           },
-          { transaction: tx },
+          attributes: ['user_a_id', 'user_b_id'],
+          raw: true,
+          transaction: tx,
+        });
+
+        const existingSet = new Set<string>(
+          existingPairs.map(e => pairKey(e.user_a_id, e.user_b_id)),
         );
-      }
 
-      // 3b) load existing pairs for this batch in either orientation
-      const existingPairs = await this.matchModel.findAll({
-        where: {
+        // 3c) prepare only missing rows; normalize as (A=user_id, B=target)
+        const toInsertTargets = targetIds.filter(tid => !existingSet.has(pairKey(user_id, tid)));
+
+        if (toInsertTargets.length === 0) {
+          return [] as Match[];
+        }
+
+        const rows = toInsertTargets.map(tid => ({
           batch_id,
-          [Op.or]: [
-            { user_a_id: user_id, user_b_id: { [Op.in]: targetIds } },
-            { user_b_id: user_id, user_a_id: { [Op.in]: targetIds } },
-          ],
-        },
-        attributes: ['user_a_id', 'user_b_id'],
-        raw: true,
-        transaction: tx,
+          user_a_id: user_id,
+          user_b_id: tid,
+          user_a_feedback: null,
+          user_b_feedback: null,
+          user_a_persona_compatibility_score: null,
+          user_b_persona_compatibility_score: null,
+          user_a_decision: null,
+          user_b_decision: null,
+          user_a_designation: null,
+          user_b_designation: byId.get(tid) ?? null,
+          user_a_objective: null,
+          user_b_objective: null,
+          ai_remarks_after_chat: null,
+          user_to_user_conversation: false,
+          status: MatchStatusEnum.PENDING,
+          perfect_match: false,
+          created_at: now,
+          updated_at: now,
+        }));
+
+        const created = await this.matchModel.bulkCreate(rows, {
+          returning: true,
+          transaction: tx,
+        });
+
+        return created;
       });
-
-      const existingSet = new Set<string>(
-        existingPairs.map(e => pairKey(e.user_a_id, e.user_b_id)),
-      );
-
-      // 3c) prepare only missing rows; normalize as (A=user_id, B=target)
-      const toInsertTargets = targetIds.filter(tid => !existingSet.has(pairKey(user_id, tid)));
-
-      if (toInsertTargets.length === 0) {
-        return [] as Match[];
-      }
-
-      const rows = toInsertTargets.map(tid => ({
-        batch_id,
-        user_a_id: user_id,
-        user_b_id: tid,
-        user_a_feedback: null,
-        user_b_feedback: null,
-        user_a_persona_compatibility_score: null,
-        user_b_persona_compatibility_score: null,
-        user_a_decision: null,
-        user_b_decision: null,
-        user_a_designation: null,
-        user_b_designation: byId.get(tid) ?? null,
-        user_a_objective: null,
-        user_b_objective: null,
-        ai_remarks_after_chat: null,
-        user_to_user_conversation: false,
-        status: MatchStatusEnum.PENDING,
-        perfect_match: false,
-        created_at: now,
-        updated_at: now,
-      }));
-
-      const created = await this.matchModel.bulkCreate(rows, {
-        returning: true,
-        transaction: tx,
-      });
-
-      return created;
-    });
+    }
 
     // 4) notify after successful commit (data-only push)
     await this.sendMatchesFcm(
@@ -360,7 +362,7 @@ export class WebhooksService {
     console.log({ body });
 
     const { batch_id, matches } = body || ({} as MatchesReadyWebhookDto);
-    if (!batch_id || !Array.isArray(matches) || matches.length === 0) {
+    if (!batch_id || !Array.isArray(matches)) {
       throw new BadRequestException('batch_id and matches[] are required');
     }
 
@@ -378,124 +380,124 @@ export class WebhooksService {
     const incoming: InPair[] = [];
     const seenIncoming = new Set<string>();
     const allUserIds = new Set<string>();
+    if (matches.length > 0) {
+      for (const m of matches) {
+        const ua = m?.user_a_id?.trim?.();
+        const ub = m?.user_b_id?.trim?.();
+        if (!ua || !ub || ua === ub) continue; // skip invalid/self pairs
 
-    for (const m of matches) {
-      const ua = m?.user_a_id?.trim?.();
-      const ub = m?.user_b_id?.trim?.();
-      if (!ua || !ub || ua === ub) continue; // skip invalid/self pairs
+        const k = pairKey(ua, ub);
+        if (seenIncoming.has(k)) continue;
+        seenIncoming.add(k);
 
-      const k = pairKey(ua, ub);
-      if (seenIncoming.has(k)) continue;
-      seenIncoming.add(k);
+        incoming.push({
+          user_a_id: ua,
+          user_b_id: ub,
+          user_a_designation: m?.user_a_designation ?? null,
+          user_b_designation: m?.user_b_designation ?? null,
+        });
 
-      incoming.push({
-        user_a_id: ua,
-        user_b_id: ub,
-        user_a_designation: m?.user_a_designation ?? null,
-        user_b_designation: m?.user_b_designation ?? null,
-      });
-
-      allUserIds.add(ua);
-      allUserIds.add(ub);
-    }
-
-    if (incoming.length === 0) {
-      throw new BadRequestException('matches[] must contain at least one valid pair');
-    }
-
-    const todayUtcYYYYMMDD = new Date().toISOString().slice(0, 10);
-
-    // 2–4) Transaction for DB writes
-    const createdRows = await this.sequelize.transaction(async (tx: Transaction) => {
-      const now = new Date();
-
-      // 2) Ensure batch exists
-      const existingBatch = await this.matchBatchModel.findByPk(batch_id, {
-        transaction: tx,
-        raw: true,
-      });
-
-      if (!existingBatch) {
-        await this.matchBatchModel.create(
-          {
-            id: batch_id,
-            status: MatchBatchStatusEnum.COMPLETED, // batch delivered/ready
-            match_date: todayUtcYYYYMMDD,
-            data: {},
-            created_at: now,
-            updated_at: now,
-          },
-          { transaction: tx },
-        );
+        allUserIds.add(ua);
+        allUserIds.add(ub);
       }
 
-      // 3) Load existing pairs for this batch; restrict by involved user ids
-      const ids = [...allUserIds];
-      const existingPairs = await this.matchModel.findAll({
-        where: {
-          batch_id,
-          [Op.or]: [{ user_a_id: { [Op.in]: ids } }, { user_b_id: { [Op.in]: ids } }],
-        },
-        attributes: ['user_a_id', 'user_b_id'],
-        raw: true,
-        transaction: tx,
+      if (incoming.length === 0) {
+        throw new BadRequestException('matches[] must contain at least one valid pair');
+      }
+
+      const todayUtcYYYYMMDD = new Date().toISOString().slice(0, 10);
+
+      // 2–4) Transaction for DB writes
+      const createdRows = await this.sequelize.transaction(async (tx: Transaction) => {
+        const now = new Date();
+
+        // 2) Ensure batch exists
+        const existingBatch = await this.matchBatchModel.findByPk(batch_id, {
+          transaction: tx,
+          raw: true,
+        });
+
+        if (!existingBatch) {
+          await this.matchBatchModel.create(
+            {
+              id: batch_id,
+              status: MatchBatchStatusEnum.COMPLETED, // batch delivered/ready
+              match_date: todayUtcYYYYMMDD,
+              data: {},
+              created_at: now,
+              updated_at: now,
+            },
+            { transaction: tx },
+          );
+        }
+
+        // 3) Load existing pairs for this batch; restrict by involved user ids
+        const ids = [...allUserIds];
+        const existingPairs = await this.matchModel.findAll({
+          where: {
+            batch_id,
+            [Op.or]: [{ user_a_id: { [Op.in]: ids } }, { user_b_id: { [Op.in]: ids } }],
+          },
+          attributes: ['user_a_id', 'user_b_id'],
+          raw: true,
+          transaction: tx,
+        });
+
+        const existingSet = new Set<string>(
+          existingPairs.map(e => pairKey(e.user_a_id, e.user_b_id)),
+        );
+
+        // 4) Prepare only missing rows (use provided A/B orientation as-is)
+        const rows = incoming
+          .filter(p => !existingSet.has(pairKey(p.user_a_id, p.user_b_id)))
+          .map(p => ({
+            batch_id,
+            user_a_id: p.user_a_id,
+            user_b_id: p.user_b_id,
+            user_a_feedback: null,
+            user_b_feedback: null,
+            user_a_persona_compatibility_score: null,
+            user_b_persona_compatibility_score: null,
+            user_a_decision: MatchStatusEnum.PENDING,
+            user_b_decision: MatchStatusEnum.PENDING,
+            user_a_designation: p.user_a_designation ?? null,
+            user_b_designation: p.user_b_designation ?? null,
+            user_a_objective: null,
+            user_b_objective: null,
+            ai_remarks_after_chat: null,
+            user_to_user_conversation: false,
+            status: MatchStatusEnum.PENDING,
+            perfect_match: false,
+            created_at: now,
+            updated_at: now,
+          }));
+
+        if (rows.length === 0) return [] as Match[];
+
+        const created = await this.matchModel.bulkCreate(rows, {
+          returning: true,
+          transaction: tx,
+        });
+
+        return created;
       });
-
-      const existingSet = new Set<string>(
-        existingPairs.map(e => pairKey(e.user_a_id, e.user_b_id)),
-      );
-
-      // 4) Prepare only missing rows (use provided A/B orientation as-is)
-      const rows = incoming
-        .filter(p => !existingSet.has(pairKey(p.user_a_id, p.user_b_id)))
-        .map(p => ({
-          batch_id,
-          user_a_id: p.user_a_id,
-          user_b_id: p.user_b_id,
-          user_a_feedback: null,
-          user_b_feedback: null,
-          user_a_persona_compatibility_score: null,
-          user_b_persona_compatibility_score: null,
-          user_a_decision: MatchStatusEnum.PENDING,
-          user_b_decision: MatchStatusEnum.PENDING,
-          user_a_designation: p.user_a_designation ?? null,
-          user_b_designation: p.user_b_designation ?? null,
-          user_a_objective: null,
-          user_b_objective: null,
-          ai_remarks_after_chat: null,
-          user_to_user_conversation: false,
-          status: MatchStatusEnum.PENDING,
-          perfect_match: false,
-          created_at: now,
-          updated_at: now,
-        }));
-
-      if (rows.length === 0) return [] as Match[];
-
-      const created = await this.matchModel.bulkCreate(rows, {
-        returning: true,
-        transaction: tx,
-      });
-
-      return created;
-    });
-
+    }
     // 5) Response summary (no FCM here, scope is "save to DB")
-    console.log({
-      inserted: createdRows.length,
-      skipped: Math.max(0, incoming.length - createdRows.length),
-      items: createdRows.map(m => ({
-        id: m.id,
-        batch_id: m.batch_id,
-        user_a_id: m.user_a_id,
-        user_b_id: m.user_b_id,
-        user_a_designation: m.user_a_designation,
-        user_b_designation: m.user_b_designation,
-        status: m.status,
-        perfect_match: m.perfect_match,
-        created_at: m.created_at,
-      })),
-    });
+    // console.log({
+    //   inserted: createdRows.length,
+    //   skipped: Math.max(0, incoming.length - createdRows.length),
+    //   items: createdRows.map(m => ({
+    //     id: m.id,
+    //     batch_id: m.batch_id,
+    //     user_a_id: m.user_a_id,
+    //     user_b_id: m.user_b_id,
+    //     user_a_designation: m.user_a_designation,
+    //     user_b_designation: m.user_b_designation,
+    //     status: m.status,
+    //     perfect_match: m.perfect_match,
+    //     created_at: m.created_at,
+    //   })),
+    // });
 
     return true;
   }

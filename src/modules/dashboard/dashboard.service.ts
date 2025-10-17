@@ -1,7 +1,4 @@
-import {
-  BadRequestException,
-  Injectable,
-} from '@nestjs/common';
+import { BadRequestException, Injectable } from '@nestjs/common';
 import { InjectModel } from '@nestjs/sequelize';
 import { Op } from 'sequelize';
 import { Sequelize } from 'sequelize-typescript';
@@ -29,10 +26,10 @@ export class DashboardService {
       attributes: ['onboarding_matches'],
       raw: true,
     });
-    
+
     if (userOnboardingMatches?.onboarding_matches)
       throw new BadRequestException('You have used this API before');
-    
+
     await this.userModel.update(
       {
         onboarding_matches: true,
@@ -41,7 +38,7 @@ export class DashboardService {
         where: { id: userId },
       },
     );
-    
+
     const uid = this.sequelize.escape(userId);
 
     const rows = await this.matchModel.findAll({
