@@ -769,4 +769,9 @@ export const RESPONSES = {
     message: 'At least one template must remain active.',
     result: null,
   },
+  onboardingMatchesSuccess: {
+    code: 200,
+    message: 'success',
+    result: null,
+  },
 } as const;

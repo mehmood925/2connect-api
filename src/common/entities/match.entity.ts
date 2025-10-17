@@ -44,7 +44,7 @@ export class Match extends Model {
   })
   declare user_a_id: string;
 
-  @BelongsTo(() => User, 'user_a_id')
+  @BelongsTo(() => User, { as: 'userA', foreignKey: 'user_a_id', targetKey: 'id' })
   declare user_a: User;
 
   @ForeignKey(() => User)
@@ -54,7 +54,7 @@ export class Match extends Model {
   })
   declare user_b_id: string;
 
-  @BelongsTo(() => User, 'user_b_id')
+  @BelongsTo(() => User, { as: 'userB', foreignKey: 'user_b_id', targetKey: 'id' })
   declare user_b: User;
 
   @Column({
