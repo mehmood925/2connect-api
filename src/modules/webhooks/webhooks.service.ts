@@ -68,47 +68,53 @@ export class WebhooksService {
    * webhook → validate → TX(create summary) → commit → FCM notify → return true
    */
   async summaryReadyWebhook(body: SummaryReadyDto) {
-    console.log("++++++ SUMMARY READY WEBHOOK ++++++++++")
-    console.log({body})
+    console.log('++++++ SUMMARY READY WEBHOOK ++++++++++');
+    console.log({ body });
     const { user_id, summary } = body || ({} as SummaryReadyDto);
     if (!user_id || !summary) {
       throw new BadRequestException('user_id, summary_id and summary are required');
     }
     // 1–2) persist inside a transaction
-    const { version, summaryStr } = await this.sequelize.transaction(async (tx: Transaction) => {
-      const latest: any = await this.userSummaryModel.findOne({
-        where: { user_id },
-        attributes: ['version'],
-        order: [['version', 'DESC']],
-        raw: true,
-        transaction: tx,
-      });
-      console.log({latest})
-      const nextVersion = (latest?.version ?? 0) + 1;
-      const serialized = JSON.stringify(summary ?? {});
-      console.log({nextVersion})
-      console.log({serialized})
+    const { version, summaryStr, summaryId } = await this.sequelize.transaction(
+      async (tx: Transaction) => {
+        const latest: any = await this.userSummaryModel.findOne({
+          where: { user_id },
+          attributes: ['version'],
+          order: [['version', 'DESC']],
+          raw: true,
+          transaction: tx,
+        });
+        console.log({ latest });
 
-      await this.userSummaryModel.create(
-        {
-          user_id,
-          summary: serialized, // store as JSON string; change to JSONB column when available
-          status: 'draft',
-          version: nextVersion,
-        },
-        { transaction: tx },
-      );
+        const nextVersion = (latest?.version ?? 0) + 1;
+        const serialized = JSON.stringify(summary ?? {});
+        console.log({ nextVersion });
+        console.log({ serialized });
 
-      return { version: nextVersion, summaryStr: serialized };
-    });
+        const summaryRecord = await this.userSummaryModel.create(
+          {
+            user_id,
+            summary: serialized, // store as JSON string; change to JSONB column when available
+            status: 'draft',
+            version: nextVersion,
+          },
+          { transaction: tx },
+        );
+        console.log({ summaryRecord });
+        const summaryId = (summaryRecord as any)?.id; // Sequelize instance has id
+        return { version: nextVersion, summaryStr: serialized, summaryId };
+      },
+    );
 
     // 3) notify after successful commit
     const data: Record<string, string> = {
       type: 'SUMMARY_READY',
       userId: String(user_id),
       version: String(version),
+      summaryId,
       summary: summaryStr,
     };
+    console.log({ data });
 
     const tokens = await this.notificationService.getFcmTokens(user_id);
     if (Array.isArray(tokens) && tokens.length > 0) {
@@ -144,9 +150,9 @@ export class WebhooksService {
    * webhook → validate → map targets → TX(upsert batch + insert matches) → commit → FCM → return
    */
   async userMatchesReadyWebhook(body: UserMatchesReadyWebhookDto) {
-    console.log("+++++ USER MATCHES FOUND WEBHOOK ++++++")
-    console.log({body})
-    console.log({matches: body.matches})
+    console.log('+++++ USER MATCHES FOUND WEBHOOK ++++++');
+    console.log({ body });
+    console.log({ matches: body.matches });
 
     const { batch_id, user_id, matches } = body || ({} as UserMatchesReadyWebhookDto);
     if (!batch_id || !user_id || !Array.isArray(matches)) {
@@ -246,22 +252,24 @@ export class WebhooksService {
     });
 
     // 4) notify after successful commit (data-only push)
-    await this.sendMatchesFcm(user_id, batch_id, createdRows);
+    await this.sendMatchesFcm(
+      user_id, //, batch_id, createdRows
+    );
 
-    console.log({
-      inserted: createdRows.length,
-      skipped: Math.max(0, targetIds.length - createdRows.length),
-      items: createdRows.map(m => ({
-        id: m.id,
-        batch_id: m.batch_id,
-        user_a_id: m.user_a_id,
-        user_b_id: m.user_b_id,
-        user_b_designation: m.user_b_designation,
-        status: m.status,
-        perfect_match: m.perfect_match,
-        created_at: m.created_at,
-      })),
-    });
+    // console.log({
+    //   inserted: createdRows.length,
+    //   skipped: Math.max(0, targetIds.length - createdRows.length),
+    //   items: createdRows.map(m => ({
+    //     id: m.id,
+    //     batch_id: m.batch_id,
+    //     user_a_id: m.user_a_id,
+    //     user_b_id: m.user_b_id,
+    //     user_b_designation: m.user_b_designation,
+    //     status: m.status,
+    //     perfect_match: m.perfect_match,
+    //     created_at: m.created_at,
+    //   })),
+    // });
 
     return true;
   }
@@ -280,34 +288,36 @@ export class WebhooksService {
    * Flow:
    * items[] → payload → tokens → sendToUser
    */
-  private async sendMatchesFcm(userId: string, batchId: string, created: Match[]) {
+  private async sendMatchesFcm(
+    userId: string, //, batchId: string, created: Match[]
+  ) {
     const data: Record<string, string> = {
-      type: 'MATCHES_READY',
+      type: 'USER_MATCHES_READY',
       userId: String(userId),
-      batchId: String(batchId),
-      items: JSON.stringify(
-        created.map(m => ({
-          id: m.id,
-          user_a_id: m.user_a_id,
-          user_b_id: m.user_b_id,
-          user_a_feedback: m.user_a_feedback,
-          user_b_feedback: m.user_b_feedback,
-          user_a_persona_compatibility_score: m.user_a_persona_compatibility_score,
-          user_b_persona_compatibility_score: m.user_b_persona_compatibility_score,
-          user_a_decision: MatchStatusEnum.PENDING,
-          user_b_decision: MatchStatusEnum.PENDING,
-          user_a_designation: m.user_a_designation,
-          user_b_designation: m.user_b_designation,
-          user_a_objective: m.user_a_objective,
-          user_b_objective: m.user_b_objective,
-          ai_remarks_after_chat: m.ai_remarks_after_chat,
-          user_to_user_conversation: m.user_to_user_conversation,
-          status: m.status,
-          perfect_match: m.perfect_match,
-          created_at: m.created_at,
-          updated_at: m.updated_at,
-        })),
-      ),
+      // batchId: String(batchId),
+      // items: JSON.stringify(
+      //   created.map(m => ({
+      //     id: m.id,
+      //     user_a_id: m.user_a_id,
+      //     user_b_id: m.user_b_id,
+      //     user_a_feedback: m.user_a_feedback,
+      //     user_b_feedback: m.user_b_feedback,
+      //     user_a_persona_compatibility_score: m.user_a_persona_compatibility_score,
+      //     user_b_persona_compatibility_score: m.user_b_persona_compatibility_score,
+      //     user_a_decision: MatchStatusEnum.PENDING,
+      //     user_b_decision: MatchStatusEnum.PENDING,
+      //     user_a_designation: m.user_a_designation,
+      //     user_b_designation: m.user_b_designation,
+      //     user_a_objective: m.user_a_objective,
+      //     user_b_objective: m.user_b_objective,
+      //     ai_remarks_after_chat: m.ai_remarks_after_chat,
+      //     user_to_user_conversation: m.user_to_user_conversation,
+      //     status: m.status,
+      //     perfect_match: m.perfect_match,
+      //     created_at: m.created_at,
+      //     updated_at: m.updated_at,
+      //   })),
+      // ),
     };
 
     const tokens = await this.notificationService.getFcmTokens(userId);
@@ -346,9 +356,9 @@ export class WebhooksService {
    *  5) Return summary (inserted, skipped, items).
    */
   async matchesReadyWebhook(body: MatchesReadyWebhookDto) {
-    console.log("++++++++ MATCHES FOUND WEBHOOK ++++++++")
-    console.log({body})
-    
+    console.log('++++++++ MATCHES FOUND WEBHOOK ++++++++');
+    console.log({ body });
+
     const { batch_id, matches } = body || ({} as MatchesReadyWebhookDto);
     if (!batch_id || !Array.isArray(matches) || matches.length === 0) {
       throw new BadRequestException('batch_id and matches[] are required');

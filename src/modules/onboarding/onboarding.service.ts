@@ -582,15 +582,20 @@ export class OnBoardingService {
     }
 
     try {
-       const latest: any = await this.userSummaryModel.findOne({
+      const latest: any = await this.userSummaryModel.findOne({
         where: { user_id: userId },
         attributes: ['version'],
         order: [['version', 'DESC']],
         raw: true,
       });
-      console.log({latest})
-      const params = { user_id: userId, update: latest ? true : false, resume_link: resumeLink, questions };
-     console.log({params})
+      console.log({ latest });
+      const params = {
+        user_id: userId,
+        update: latest ? true : false,
+        resume_link: resumeLink,
+        questions,
+      };
+      console.log({ params });
       const resp = await axios.post(
         `${aiServiceUrl}/user/register`,
         params, // <- body
@@ -645,7 +650,7 @@ export class OnBoardingService {
         },
       );
       console.log({ response_from_ai_service_approve_ai_summary: resp.data });
- 
+
       await this.sequelize.transaction(async (t: Transaction) => {
         // activity log
         await this.userActivityLogsService.insertActivityLog(
