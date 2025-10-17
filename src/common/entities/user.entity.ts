@@ -125,6 +125,12 @@ export class User extends Model {
 
   @Column({
     type: DataType.BOOLEAN,
+    defaultValue: false,
+  })
+  declare onboarding_matches: boolean;
+
+  @Column({
+    type: DataType.BOOLEAN,
     defaultValue: true,
   })
   declare email_notifications: boolean;
