@@ -65,7 +65,7 @@ export class UserMatchesReadyWebhookDto {
 
   @ApiProperty({ type: [MatchItemDto] })
   @IsArray()
-  @ArrayNotEmpty()
+  // @ArrayNotEmpty()
   @ValidateNested({ each: true })
   @Type(() => MatchItemDto)
   @ArrayUnique((i: MatchItemDto) => i.target_user_id) // prevent duplicates
@@ -79,7 +79,7 @@ export class MatchesReadyWebhookDto {
 
   @ApiProperty({ type: [MatchesItemDto] })
   @IsArray()
-  @ArrayNotEmpty()
+  // @ArrayNotEmpty()
   @ValidateNested({ each: true })
   @Type(() => MatchesItemDto)
   // @ArrayUnique((i: MatchesItemDto) => i.user_a_id) // prevent duplicates
