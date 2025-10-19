@@ -1,0 +1,106 @@
+name: CI/CD | Docker Build, ECR Push, and Deploy to EC2
+
+on:
+  push:
+    branches:
+      - develop
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    environment:
+      name: dev
+
+    permissions:
+      id-token: write
+      contents: read
+
+    outputs:
+      image_uri: ${{ steps.meta.outputs.image_uri }}
+      registry: ${{ steps.login-ecr.outputs.registry }}
+      timestamp: ${{ steps.meta.outputs.timestamp }}
+
+    env:
+      IMAGE_TAG: latest
+      AWS_REGION: ${{ vars.AWS_REGION }}
+      ECR_REPO: ${{ vars.ECR_REPO }}
+
+    steps:
+    - name: Checkout code
+      uses: actions/checkout@v4
+
+    - name: Configure AWS credentials using GitHub OIDC
+      uses: aws-actions/configure-aws-credentials@v4
+      with:
+        role-to-assume: ${{ secrets.AWS_OIDC_ROLE }}
+        aws-region: ${{ env.AWS_REGION }}
+
+    - name: Login to Amazon ECR
+      id: login-ecr
+      uses: aws-actions/amazon-ecr-login@v2
+
+    - name: Generate timestamp and define image URI
+      id: meta
+      run: |
+        TIMESTAMP=$(date +%Y%m%d%H%M%S)
+        echo "timestamp=${TIMESTAMP}" >> $GITHUB_OUTPUT
+        IMAGE_URI="${{ steps.login-ecr.outputs.registry }}/${{ env.ECR_REPO }}:$TIMESTAMP"
+        echo "image_uri=${IMAGE_URI}" >> $GITHUB_OUTPUT
+
+    - name: Build and Push Docker image
+      run: |
+        docker build --label app=backend -t ${{ steps.meta.outputs.image_uri }} .
+        docker push ${{ steps.meta.outputs.image_uri }}
+        docker push ${{ steps.meta.outputs.image_uri }}
+
+  deploy:
+    runs-on: ubuntu-latest
+    needs: build
+    environment:
+      name: dev
+
+    permissions:
+      id-token: write
+      contents: read
+
+    env:
+      AWS_REGION: ${{ vars.AWS_REGION }}
+      EC2_HOST: ${{ vars.EC2_HOST }}
+      IMAGE_URI: ${{ needs.build.outputs.image_uri }}
+      REGISTRY: ${{ needs.build.outputs.registry }}
+
+    steps:
+    - name: Configure AWS credentials using GitHub OIDC
+      uses: aws-actions/configure-aws-credentials@v4
+      with:
+        role-to-assume: ${{ secrets.AWS_OIDC_ROLE }}
+        aws-region: ${{ env.AWS_REGION }}
+
+    - name: Deploy to EC2 (Dev)
+      uses: appleboy/ssh-action@v1.0.0
+      with:
+        host: ${{ env.EC2_HOST }}
+        username: ubuntu
+        key: ${{ secrets.EC2_SSH_KEY }}
+        script: |
+          rm -rf ~/app
+          mkdir ~/app || true
+          rm -rf ~/app/.env
+          aws ecr get-login-password --region ${{ env.AWS_REGION }} | docker login --username AWS --password-stdin ${{ env.REGISTRY }}
+          docker pull ${{ env.IMAGE_URI }}
+          aws ssm get-parameter \
+          --name ${{ secrets.ENV_PARAMETER_NAME }} \
+          --query "Parameter.Value" \
+          --with-decryption \
+          --output text > ~/app/.env
+          aws ssm get-parameter \
+          --name ${{ secrets.FIREBASE_PARAMETER_NAME }} \
+          --query "Parameter.Value" \
+          --with-decryption \
+          --output text > ~/app/firebase_project_private_key.json
+          docker stop 2connect-backend || true
+          docker rm 2connect-backend || true
+          docker run --env-file ~/app/.env -v ~/app/firebase_project_private_key.json:/app/firebase_project_private_key.json --restart unless-stopped -d -it -p 80:3000 --name 2connect-backend ${{ env.IMAGE_URI }}
+          docker images --filter "label=app=backend" --format "{{.ID}}" | xargs -r -I {} sh -c 'docker ps -q --filter ancestor={} | grep . >/dev/null || docker rmi -f {}'
+          # check app for 1 minute
+          timeout 90 bash -c 'while true; do code=$(curl -s -o /dev/null -w "%{http_code}" http://localhost:80); if [[ "$code" =~ ^[2-4][0-9][0-9]$ ]]; then echo "✅ App is online with HTTP $code!"; exit 0; else echo "$(date +%T) - Waiting... got HTTP $code"; sleep 2; fi; done'
