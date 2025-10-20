@@ -32,7 +32,7 @@ module.exports = {
         {
           id: uuidv4(),
           role_id: roleId,
-          first_name: 'Super',
+          first_name: 'Vendor',
           last_name: 'Admin',
           email: 'admin@2connect.ai',
           password: hashedPassword,

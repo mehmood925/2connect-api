@@ -774,4 +774,37 @@ export const RESPONSES = {
     message: 'success',
     result: null,
   },
+  superadminLoginSuccess: {
+    code: 200,
+    message: 'success',
+    result: {
+      user: {
+        id: '9bee8425-8acb-4c12-8631-9e609ef4c4fb',
+        email: 'superadmin@2connect.ai',
+        first_name: 'Super',
+        last_name: 'Admin',
+        role: {
+          id: '297169aa-6f0a-4668-9bed-ae3e545a1554',
+          title: 'super-admin',
+        },
+      },
+      access_token:
+        'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiI5YmVlODQyNS04YWNiLTRjMTItODYzMS05ZTYwOWVmNGM0ZmIiLCJlbWFpbCI6InN1cGVyYWRtaW5AMmNvbm5lY3QuYWkiLCJyb2xlIjoic3VwZXItYWRtaW4iLCJpYXQiOjE3NTgxMDUyMTUsImV4cCI6MTc1ODQ1MDgxNX0.TxL2hYn04EG8iywTVod-xNNnQvFN1a28ljI6SyWC2w',
+    },
+  },
+  superadminLoginInvalidCredentials: {
+    code: 401,
+    message: 'Invalid email or password',
+    result: null,
+  },
+  superadminAccessDenied: {
+    code: 403,
+    message: 'Access denied. Only superadmin can access this resource.',
+    result: null,
+  },
+  superadminLogoutSuccess: {
+    code: 200,
+    message: 'success',
+    result: true,
+  },
 } as const;
