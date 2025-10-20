@@ -182,12 +182,15 @@ export class NotificationService {
       return true;
     }
     console.log({ tokens });
+    console.log({ data });
     // Send to many tokens in one call
     const res = await admin.messaging().sendEachForMulticast({
       tokens,
       notification: { title, body },
       data,
     });
+    console.log({ res_from_fcm: res });
+
     // Identify tokens that failed with permanent error codes
     const toRemove: string[] = [];
     res.responses.forEach((r, idx) => {

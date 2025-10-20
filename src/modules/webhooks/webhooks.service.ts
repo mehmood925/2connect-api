@@ -115,7 +115,7 @@ export class WebhooksService {
 
     // const tokens = await this.notificationService.getFcmTokens(user_id);
     // if (Array.isArray(tokens) && tokens.length > 0) {
-    await this.notificationService.sendToUser(
+    const response = await this.notificationService.sendToUser(
       String(user_id),
       //tokens,
       'Your AI summary is ready',
@@ -124,7 +124,7 @@ export class WebhooksService {
     );
     // }
 
-    return true;
+    return response;
   }
 
   /**
@@ -279,8 +279,7 @@ export class WebhooksService {
       userId: String(userId),
       count: String(length),
     };
-    console.log({ data });
-
+    
     // const tokens = await this.notificationService.getFcmTokens(userId);
     // if (Array.isArray(tokens) && tokens.length > 0) {
     const resp = await this.notificationService.sendToUser(
@@ -589,7 +588,7 @@ export class WebhooksService {
     // Send to initiator (user_a)
     // const user_a_tokens = await this.notificationService.getFcmTokens(conversation.user_a_id);
     // if (Array.isArray(user_a_tokens) && user_a_tokens.length > 0) {
-    await this.notificationService.sendToUser(
+    const response1 = await this.notificationService.sendToUser(
       String(conversation.user_a_id),
       //     user_a_tokens,
       'New AI chat',
@@ -601,7 +600,7 @@ export class WebhooksService {
     // Send to responder (user_b)
     // const user_b_tokens = await this.notificationService.getFcmTokens(conversation.user_b_id);
     // if (Array.isArray(user_b_tokens) && user_b_tokens.length > 0) {
-    await this.notificationService.sendToUser(
+    const response2 = await this.notificationService.sendToUser(
       String(conversation.user_b_id),
       //     user_b_tokens,
       'New AI chat',
@@ -614,7 +613,10 @@ export class WebhooksService {
     return {
       code: 200,
       message: 'ok',
-      result: payload,
+      result: {
+        response1,
+        response2
+      },
     };
   }
 }
