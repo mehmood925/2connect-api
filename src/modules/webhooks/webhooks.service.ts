@@ -89,7 +89,6 @@ export class WebhooksService {
         const nextVersion = (latest?.version ?? 0) + 1;
         const serialized = JSON.stringify(summary ?? {});
         console.log({ nextVersion });
-        console.log({ serialized });
 
         const summaryRecord = await this.userSummaryModel.create(
           {
@@ -100,7 +99,6 @@ export class WebhooksService {
           },
           { transaction: tx },
         );
-        console.log({ summaryRecord });
         const summaryId = (summaryRecord as any)?.id; // Sequelize instance has id
         return { version: nextVersion, summaryStr: serialized, summaryId };
       },
@@ -114,18 +112,17 @@ export class WebhooksService {
       summaryId,
       summary: summaryStr,
     };
-    console.log({ data });
 
-    const tokens = await this.notificationService.getFcmTokens(user_id);
-    if (Array.isArray(tokens) && tokens.length > 0) {
-      await this.notificationService.sendToUser(
-        String(user_id),
-        tokens,
-        'Your AI summary is ready',
-        'Tap to review and approve.',
-        data,
-      );
-    }
+    // const tokens = await this.notificationService.getFcmTokens(user_id);
+    // if (Array.isArray(tokens) && tokens.length > 0) {
+    await this.notificationService.sendToUser(
+      String(user_id),
+      //tokens,
+      'Your AI summary is ready',
+      'Tap to review and approve.',
+      data,
+    );
+    // }
 
     return true;
   }
@@ -254,33 +251,16 @@ export class WebhooksService {
     }
 
     // 4) notify after successful commit (data-only push)
-    await this.sendMatchesFcm(
-      user_id, matches.length//, batch_id, createdRows
-    );
+    const resp = await this.sendMatchesFcm(user_id, matches.length);
 
-    // console.log({
-    //   inserted: createdRows.length,
-    //   skipped: Math.max(0, targetIds.length - createdRows.length),
-    //   items: createdRows.map(m => ({
-    //     id: m.id,
-    //     batch_id: m.batch_id,
-    //     user_a_id: m.user_a_id,
-    //     user_b_id: m.user_b_id,
-    //     user_b_designation: m.user_b_designation,
-    //     status: m.status,
-    //     perfect_match: m.perfect_match,
-    //     created_at: m.created_at,
-    //   })),
-    // });
-
-    return true;
+    return resp;
   }
 
   /**
    * sendMatchesFcm
    * -----------------------------------------------------------
    * Summary:
-   * - Send a data-only FCM notification with the newly created matches.
+   * - Send a data-only FCM notification
    *
    * Steps:
    * 1) Build compact payload.
@@ -291,48 +271,27 @@ export class WebhooksService {
    * items[] → payload → tokens → sendToUser
    */
   private async sendMatchesFcm(
-    userId: string, length: any//, batchId: string, created: Match[]
+    userId: string,
+    length: any, //, batchId: string, created: Match[]
   ) {
     const data: Record<string, string> = {
       type: 'USER_MATCHES_READY',
       userId: String(userId),
       count: length,
-      // batchId: String(batchId),
-      // items: JSON.stringify(
-      //   created.map(m => ({
-      //     id: m.id,
-      //     user_a_id: m.user_a_id,
-      //     user_b_id: m.user_b_id,
-      //     user_a_feedback: m.user_a_feedback,
-      //     user_b_feedback: m.user_b_feedback,
-      //     user_a_persona_compatibility_score: m.user_a_persona_compatibility_score,
-      //     user_b_persona_compatibility_score: m.user_b_persona_compatibility_score,
-      //     user_a_decision: MatchStatusEnum.PENDING,
-      //     user_b_decision: MatchStatusEnum.PENDING,
-      //     user_a_designation: m.user_a_designation,
-      //     user_b_designation: m.user_b_designation,
-      //     user_a_objective: m.user_a_objective,
-      //     user_b_objective: m.user_b_objective,
-      //     ai_remarks_after_chat: m.ai_remarks_after_chat,
-      //     user_to_user_conversation: m.user_to_user_conversation,
-      //     status: m.status,
-      //     perfect_match: m.perfect_match,
-      //     created_at: m.created_at,
-      //     updated_at: m.updated_at,
-      //   })),
-      // ),
     };
-    console.log({data})
-    const tokens = await this.notificationService.getFcmTokens(userId);
-    if (Array.isArray(tokens) && tokens.length > 0) {
-      await this.notificationService.sendToUser(
-        String(userId),
-        tokens,
-        'Your Matches are ready',
-        'Tap to review.',
-        data,
-      );
-    }
+    console.log({ data });
+
+    // const tokens = await this.notificationService.getFcmTokens(userId);
+    // if (Array.isArray(tokens) && tokens.length > 0) {
+    const resp = await this.notificationService.sendToUser(
+      String(userId),
+      //     tokens,
+      'Your Matches are ready',
+      'Tap to review.',
+      data,
+    );
+    // }
+    return resp;
   }
 
   /**
@@ -483,22 +442,6 @@ export class WebhooksService {
         return created;
       });
     }
-    // 5) Response summary (no FCM here, scope is "save to DB")
-    // console.log({
-    //   inserted: createdRows.length,
-    //   skipped: Math.max(0, incoming.length - createdRows.length),
-    //   items: createdRows.map(m => ({
-    //     id: m.id,
-    //     batch_id: m.batch_id,
-    //     user_a_id: m.user_a_id,
-    //     user_b_id: m.user_b_id,
-    //     user_a_designation: m.user_a_designation,
-    //     user_b_designation: m.user_b_designation,
-    //     status: m.status,
-    //     perfect_match: m.perfect_match,
-    //     created_at: m.created_at,
-    //   })),
-    // });
 
     return true;
   }
@@ -582,6 +525,18 @@ export class WebhooksService {
           { transaction: tx },
         );
 
+        // reflect the compatibility scores in match
+        await this.matchModel.update(
+          {
+            user_a_compatibility_score: compatibility_score,
+            user_b_compatibility_score: compatibility_score,
+          },
+          {
+            where: { id: match_id },
+            transaction: tx,
+          },
+        );
+
         // Prepare message rows
         const rows = conversation_data.map(m => ({
           conversation_id: conv.id,
@@ -632,28 +587,28 @@ export class WebhooksService {
     };
 
     // Send to initiator (user_a)
-    const user_a_tokens = await this.notificationService.getFcmTokens(conversation.user_a_id);
-    if (Array.isArray(user_a_tokens) && user_a_tokens.length > 0) {
-      await this.notificationService.sendToUser(
-        String(conversation.user_a_id),
-        user_a_tokens,
-        'New AI chat',
-        'Tap to view conversation.',
-        data,
-      );
-    }
+    // const user_a_tokens = await this.notificationService.getFcmTokens(conversation.user_a_id);
+    // if (Array.isArray(user_a_tokens) && user_a_tokens.length > 0) {
+    await this.notificationService.sendToUser(
+      String(conversation.user_a_id),
+      //     user_a_tokens,
+      'New AI chat',
+      'Tap to view conversation.',
+      data,
+    );
+    // }
 
     // Send to responder (user_b)
-    const user_b_tokens = await this.notificationService.getFcmTokens(conversation.user_b_id);
-    if (Array.isArray(user_b_tokens) && user_b_tokens.length > 0) {
-      await this.notificationService.sendToUser(
-        String(conversation.user_b_id),
-        user_b_tokens,
-        'New AI chat',
-        'Tap to view conversation.',
-        data,
-      );
-    }
+    // const user_b_tokens = await this.notificationService.getFcmTokens(conversation.user_b_id);
+    // if (Array.isArray(user_b_tokens) && user_b_tokens.length > 0) {
+    await this.notificationService.sendToUser(
+      String(conversation.user_b_id),
+      //     user_b_tokens,
+      'New AI chat',
+      'Tap to view conversation.',
+      data,
+    );
+    // }
 
     // Return an API-like response to the webhook caller as well
     return {

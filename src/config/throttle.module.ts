@@ -46,7 +46,7 @@ import { ThrottlerModule as BaseThrottlerModule, ThrottlerModuleOptions } from '
           //   port: Number(config.get<number>('REDIS_PORT') || 6379),
           //   password: config.get<string>('REDIS_PASSWORD') || undefined,
           //   tls: String(config.get('REDIS_TLS')) === 'true' ? {} : undefined,
-          //   keyPrefix: config.get<string>('REDIS_PREFIX') || 'reciprocity:',
+          //   keyPrefix: config.get<string>('REDIS_PREFIX') || '2Connect:',
           // }),
         };
       },

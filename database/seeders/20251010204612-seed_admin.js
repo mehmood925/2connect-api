@@ -50,6 +50,6 @@ module.exports = {
   },
 
   down: async (queryInterface, Sequelize) => {
-    await queryInterface.bulkDelete('users', { email: 'admin@reciprocity.ai' }, {});
+    await queryInterface.bulkDelete('users', { email: 'admin@2connect.ai' }, {});
   },
 };
