@@ -251,9 +251,9 @@ export class WebhooksService {
     }
 
     // 4) notify after successful commit (data-only push)
-    await this.sendMatchesFcm(user_id, matches.length);
+    const resp = await this.sendMatchesFcm(user_id, matches.length);
 
-    return true;
+    return resp;
   }
 
   /**
@@ -279,10 +279,11 @@ export class WebhooksService {
       userId: String(userId),
       count: length,
     };
+    console.log({ data });
 
     // const tokens = await this.notificationService.getFcmTokens(userId);
     // if (Array.isArray(tokens) && tokens.length > 0) {
-    await this.notificationService.sendToUser(
+    const resp = await this.notificationService.sendToUser(
       String(userId),
       //     tokens,
       'Your Matches are ready',
@@ -290,6 +291,7 @@ export class WebhooksService {
       data,
     );
     // }
+    return resp;
   }
 
   /**
@@ -522,7 +524,7 @@ export class WebhooksService {
           },
           { transaction: tx },
         );
-        
+
         // reflect the compatibility scores in match
         await this.matchModel.update(
           {

@@ -180,28 +180,33 @@ export class NotificationService {
     if (!Array.isArray(tokens) || tokens.length === 0) {
       return true;
     }
-
-    // Send to many tokens in one call
-    const res = await admin.messaging().sendEachForMulticast({
-      tokens,
-      notification: { title, body },
-      data,
-    });
-
-    // Identify tokens that failed with permanent error codes
-    const toRemove: string[] = [];
-    res.responses.forEach((r, idx) => {
-      if (!r.success && r.error && PERMANENT_ERROR_CODES.has(r.error.code)) {
-        toRemove.push(tokens[idx]);
-      }
-    });
-
-    // Remove invalid tokens from storage and record how many were removed
+    console.log({ tokens });
+    let res;
     let removed = 0;
-    if (toRemove.length) {
-      removed = await this.removeFcmTokens(userId, toRemove);
-    }
+    // Send to many tokens in one call
+    try {
+      res = await admin.messaging().sendEachForMulticast({
+        tokens,
+        notification: { title, body },
+        data,
+      });
+      console.log({ res: res.responses });
+      // Identify tokens that failed with permanent error codes
+      const toRemove: string[] = [];
+      res.responses.forEach((r, idx) => {
+        if (!r.success && r.error && PERMANENT_ERROR_CODES.has(r.error.code)) {
+          toRemove.push(tokens[idx]);
+        }
+      });
 
+      // Remove invalid tokens from storage and record how many were removed
+
+      if (toRemove.length) {
+        removed = await this.removeFcmTokens(userId, toRemove);
+      }
+    } catch (err) {
+      console.log({ err_in_fcm: err });
+    }
     // Return aggregated send results
     return {
       success: true,
