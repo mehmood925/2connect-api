@@ -31,7 +31,7 @@ import { S3Service } from 'src/common/utils/s3.service';
 import { UserDocument } from 'src/common/entities/user-document.entity';
 import { dobFromAge } from 'src/common/utils/dob.util';
 import { UserActivityLogsService } from 'src/modules/user-activity-logs/user-activity-logs.service';
-import { SummaryStatusEnum, UserActivityEventsEnum } from 'src/common/enums';
+import { OnboardingStatusEnum, SummaryStatusEnum, UserActivityEventsEnum } from 'src/common/enums';
 
 @Injectable()
 export class OnBoardingService {
@@ -438,6 +438,10 @@ export class OnBoardingService {
   async resetOnboardingData(userId: string) {
     await this.sequelize.transaction(async (t: Transaction) => {
       await this.userOnboardingAnswerModel.destroy({ where: { user_id: userId }, transaction: t });
+      await this.userModel.update(
+        { onboarding_status: OnboardingStatusEnum.NOT_STARTED },
+        { where: { id: userId }, transaction: t },
+      );
       // activity log
       await this.userActivityLogsService.insertActivityLog(
         UserActivityEventsEnum.ONBOARDING_RESET,
