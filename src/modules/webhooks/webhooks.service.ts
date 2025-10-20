@@ -255,7 +255,7 @@ export class WebhooksService {
 
     // 4) notify after successful commit (data-only push)
     await this.sendMatchesFcm(
-      user_id, //, batch_id, createdRows
+      user_id, matches.length//, batch_id, createdRows
     );
 
     // console.log({
@@ -291,11 +291,12 @@ export class WebhooksService {
    * items[] → payload → tokens → sendToUser
    */
   private async sendMatchesFcm(
-    userId: string, //, batchId: string, created: Match[]
+    userId: string, length: any//, batchId: string, created: Match[]
   ) {
     const data: Record<string, string> = {
       type: 'USER_MATCHES_READY',
       userId: String(userId),
+      count: length,
       // batchId: String(batchId),
       // items: JSON.stringify(
       //   created.map(m => ({
@@ -321,7 +322,7 @@ export class WebhooksService {
       //   })),
       // ),
     };
-
+    console.log({data})
     const tokens = await this.notificationService.getFcmTokens(userId);
     if (Array.isArray(tokens) && tokens.length > 0) {
       await this.notificationService.sendToUser(
