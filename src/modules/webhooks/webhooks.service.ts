@@ -277,7 +277,7 @@ export class WebhooksService {
     const data: Record<string, string> = {
       type: 'USER_MATCHES_READY',
       userId: String(userId),
-      count: length,
+      count: String(length),
     };
     console.log({ data });
 

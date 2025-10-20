@@ -89,6 +89,7 @@ export class NotificationService {
         user_id: userId,
       },
       attributes: ['tokens'],
+      order: [['created_at', 'DESC']],
       raw: true,
       nest: true,
     });
@@ -181,32 +182,26 @@ export class NotificationService {
       return true;
     }
     console.log({ tokens });
-    let res;
-    let removed = 0;
     // Send to many tokens in one call
-    try {
-      res = await admin.messaging().sendEachForMulticast({
-        tokens,
-        notification: { title, body },
-        data,
-      });
-      console.log({ res: res.responses });
-      // Identify tokens that failed with permanent error codes
-      const toRemove: string[] = [];
-      res.responses.forEach((r, idx) => {
-        if (!r.success && r.error && PERMANENT_ERROR_CODES.has(r.error.code)) {
-          toRemove.push(tokens[idx]);
-        }
-      });
-
-      // Remove invalid tokens from storage and record how many were removed
-
-      if (toRemove.length) {
-        removed = await this.removeFcmTokens(userId, toRemove);
+    const res = await admin.messaging().sendEachForMulticast({
+      tokens,
+      notification: { title, body },
+      data,
+    });
+    // Identify tokens that failed with permanent error codes
+    const toRemove: string[] = [];
+    res.responses.forEach((r, idx) => {
+      if (!r.success && r.error && PERMANENT_ERROR_CODES.has(r.error.code)) {
+        toRemove.push(tokens[idx]);
       }
-    } catch (err) {
-      console.log({ err_in_fcm: err });
+    });
+
+    // Remove invalid tokens from storage and record how many were removed
+    let removed = 0;
+    if (toRemove.length) {
+      removed = await this.removeFcmTokens(userId, toRemove);
     }
+
     // Return aggregated send results
     return {
       success: true,
