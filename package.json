@@ -1,7 +1,7 @@
 {
-  "name": "reciprocity-backend",
+  "name": "2connect-backend",
   "version": "1.0.0",
-  "description": "Reciprocity Backend API",
+  "description": "2connect Backend API",
   "author": "",
   "private": true,
   "license": "UNLICENSED",

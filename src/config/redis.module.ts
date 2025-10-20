@@ -21,7 +21,7 @@ import { RedisModule as IoRedisModule } from '@nestjs-modules/ioredis';
         const port = Number(config.get<number>('REDIS_PORT') || 6379);
         const password = config.get<string>('REDIS_PASSWORD') || '';
         const username = config.get<string>('REDIS_USERNAME') || undefined;
-        const keyPrefix = config.get<string>('REDIS_PREFIX') || 'reciprocity:';
+        const keyPrefix = config.get<string>('REDIS_PREFIX') || '2Connect:';
         const db = Number(config.get<number>('REDIS_DB') || 0);
         const useTls = String(config.get('REDIS_TLS')) === 'true';
 

@@ -24,7 +24,7 @@ import { SequelizeModule } from '@nestjs/sequelize';
           port: Number(configService.get<number>('DB_PORT') || 5432),
           username: configService.get<string>('DB_USERNAME') || 'postgres',
           password: configService.get<string>('DB_PASSWORD') || 'postgres',
-          database: configService.get<string>('DB_DATABASE') || 'reciprocity_db',
+          database: configService.get<string>('DB_DATABASE') || '2Connect_db',
 
           // --- Model Loading ---
           autoLoadModels: true,

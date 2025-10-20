@@ -11,7 +11,7 @@ export class MailService {
   private readonly fromEmail: string;
   private readonly appName: string;
   private gmailTransporter?: nodemailer.Transporter;
-  
+
   constructor(private readonly config: ConfigService) {
     // 1) Base client config
     const region = this.config.get<string>('AWS_REGION') || 'ap-south-1';
@@ -40,40 +40,40 @@ export class MailService {
    * Send account verification email using a static HTML template.
    * Replaces {{code}} (case-insensitive) with the actual code.
    */
-  async sendAccountVerificationEmailSES(email: string, code: string): Promise<boolean> {
-    const html = this.injectCode(VerifyEmailTemplate, code);
+  // async sendAccountVerificationEmail(email: string, code: string): Promise<boolean> {
+  //   const html = this.injectCode(VerifyEmailTemplate, code);
 
-    const textFallback =
-      stripHtml(html) ||
-      `${this.appName} verification code: ${code}. If you cannot view HTML, use this code in the app.`;
+  //   const textFallback =
+  //     stripHtml(html) ||
+  //     `${this.appName} verification code: ${code}. If you cannot view HTML, use this code in the app.`;
 
-    const subject = `${this.appName} — Verify your email`;
+  //   const subject = `${this.appName} — Verify your email`;
 
-    const cmd = new SendEmailCommand({
-      FromEmailAddress: this.fromEmail,
-      Destination: { ToAddresses: [email] },
-      Content: {
-        Simple: {
-          Subject: { Data: subject, Charset: 'UTF-8' },
-          Body: {
-            Text: { Data: textFallback, Charset: 'UTF-8' },
-            Html: { Data: html, Charset: 'UTF-8' },
-          },
-        },
-      },
-      // EmailTags: [{ Name: 'type', Value: 'email_verification' }],
-      // ConfigurationSetName: 'prod-events', // if you use one
-    });
+  //   const cmd = new SendEmailCommand({
+  //     FromEmailAddress: this.fromEmail,
+  //     Destination: { ToAddresses: [email] },
+  //     Content: {
+  //       Simple: {
+  //         Subject: { Data: subject, Charset: 'UTF-8' },
+  //         Body: {
+  //           Text: { Data: textFallback, Charset: 'UTF-8' },
+  //           Html: { Data: html, Charset: 'UTF-8' },
+  //         },
+  //       },
+  //     },
+  //     // EmailTags: [{ Name: 'type', Value: 'email_verification' }],
+  //     // ConfigurationSetName: 'prod-events', // if you use one
+  //   });
 
-    try {
-      const res = await this.ses.send(cmd);
-      this.logger.log(`SES message sent: ${res?.MessageId ?? 'no-id'} to ${email}`);
-      return true;
-    } catch (err) {
-      this.logger.error('SES send failed', err as Error);
-      return false;
-    }
-  }
+  //   try {
+  //     const res = await this.ses.send(cmd);
+  //     this.logger.log(`SES message sent: ${res?.MessageId ?? 'no-id'} to ${email}`);
+  //     return true;
+  //   } catch (err) {
+  //     this.logger.error('SES send failed', err as Error);
+  //     return false;
+  //   }
+  // }
 
   /** Replace {{code}} (any case) with provided code */
   private injectCode(template: string, code: string): string {
@@ -82,52 +82,52 @@ export class MailService {
   }
 
   /**
- * Send account verification email using Gmail (Nodemailer + App Password).
- * - Uses VerifyEmailTemplate and replaces {{code}}.
- * - Falls back to text if HTML is not supported.
- * - Returns true/false (no throw) for easy controller usage.
- */
-async sendAccountVerificationEmailGmail(email: string, code: string): Promise<boolean> {
-  // 1) Ensure transporter (lazy init, reuse connection)
-  if (!this.gmailTransporter) {
-    const user = this.config.get<string>('GMAIL_USER');
-    const pass = this.config.get<string>('GMAIL_APP_PASSWORD');
-    if (!user || !pass) {
-      this.logger.error('Gmail creds missing. Set GMAIL_USER and GMAIL_APP_PASSWORD.');
-      return false;
+   * Send account verification email using Gmail (Nodemailer + App Password).
+   * - Uses VerifyEmailTemplate and replaces {{code}}.
+   * - Falls back to text if HTML is not supported.
+   * - Returns true/false (no throw) for easy controller usage.
+   */
+  async sendAccountVerificationEmail(email: string, code: string): Promise<boolean> {
+    // 1) Ensure transporter (lazy init, reuse connection)
+    if (!this.gmailTransporter) {
+      const user = this.config.get<string>('GMAIL_USER');
+      const pass = this.config.get<string>('GMAIL_APP_PASSWORD');
+      if (!user || !pass) {
+        this.logger.error('Gmail creds missing. Set GMAIL_USER and GMAIL_APP_PASSWORD.');
+        return false;
+      }
+
+      this.gmailTransporter = nodemailer.createTransport({
+        service: 'gmail',
+        auth: { user, pass }, // Google App Password (NOT normal password)
+      });
     }
 
-    this.gmailTransporter = nodemailer.createTransport({
-      service: 'gmail',
-      auth: { user, pass }, // Google App Password (NOT normal password)
-    });
+    // 2) Build message
+    const fromAddress =
+      this.config.get<string>('GMAIL_FROM') || this.config.get<string>('GMAIL_USER')!;
+    const html = this.injectCode(VerifyEmailTemplate, code);
+    const textFallback =
+      stripHtml(html) ||
+      `${this.appName} verification code: ${code}. If you cannot view HTML, use this code in the app.`;
+    const subject = `${this.appName} — Verify your email`;
+    console.log({ fromAddress });
+    // 3) Send
+    try {
+      const info = await this.gmailTransporter.sendMail({
+        from: fromAddress,
+        to: email,
+        subject,
+        html,
+        text: textFallback,
+      });
+      this.logger.log(`Gmail message sent: ${info.messageId} to ${email}`);
+      return true;
+    } catch (err) {
+      this.logger.error('Gmail send failed', err as Error);
+      return false;
+    }
   }
-
-  // 2) Build message
-  const fromAddress =
-    this.config.get<string>('GMAIL_FROM') || this.config.get<string>('GMAIL_USER')!;
-  const html = this.injectCode(VerifyEmailTemplate, code);
-  const textFallback =
-    stripHtml(html) ||
-    `${this.appName} verification code: ${code}. If you cannot view HTML, use this code in the app.`;
-  const subject = `${this.appName} — Verify your email`;
-  console.log({fromAddress})
-  // 3) Send
-  try {
-    const info = await this.gmailTransporter.sendMail({
-      from: fromAddress,
-      to: email,
-      subject,
-      html,
-      text: textFallback,
-    });
-    this.logger.log(`Gmail message sent: ${info.messageId} to ${email}`);
-    return true;
-  } catch (err) {
-    this.logger.error('Gmail send failed', err as Error);
-    return false;
-  }
-}
 }
 
 /** Tiny helper to extract a text fallback from HTML */

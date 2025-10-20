@@ -1,9 +1,12 @@
 import { BadRequestException, Injectable } from '@nestjs/common';
 import { InjectModel } from '@nestjs/sequelize';
-import { Op } from 'sequelize';
+import { Op, Transaction } from 'sequelize';
 import { Sequelize } from 'sequelize-typescript';
 import { User } from 'src/common/entities/user.entity';
 import { Match } from 'src/common/entities/match.entity';
+
+type MatchDecision = 'pending' | 'approved' | 'declined';
+type MatchStatus = 'pending' | 'approved' | 'declined';
 
 @Injectable()
 export class DashboardService {
@@ -18,35 +21,73 @@ export class DashboardService {
     private readonly sequelize: Sequelize,
   ) {}
 
+  /**
+   * Get matches where:
+   *  - status = 'pending'
+   *  - If user is user_a  -> user_a_decision = 'pending' AND user_b_decision IN ('pending','approved')
+   *  - If user is user_b  -> user_b_decision = 'pending' AND user_a_decision IN ('pending','approved')
+   */
   async getOnboardingMatches(userId: string) {
-    // Use SQL-safe literal for CASE comparisons
-
-    const userOnboardingMatches = await this.userModel.findOne({
-      where: { id: userId },
-      attributes: ['onboarding_matches'],
-      raw: true,
-    });
-
-    if (userOnboardingMatches?.onboarding_matches)
-      throw new BadRequestException('You have used this API before');
-
-    await this.userModel.update(
-      {
-        onboarding_matches: true,
-      },
-      {
-        where: { id: userId },
-      },
-    );
+    // mark that user pulled matches (idempotent)
+    await this.userModel.update({ onboarding_matches: true }, { where: { id: userId } });
 
     const uid = this.sequelize.escape(userId);
 
     const rows = await this.matchModel.findAll({
       where: {
-        [Op.or]: [{ user_a_id: userId }, { user_b_id: userId }],
+        [Op.and]: [
+          { status: 'pending' },
+          {
+            [Op.or]: [
+              // user is A
+              {
+                [Op.and]: [
+                  { user_a_id: userId },
+                  {
+                    user_a_decision: {
+                      [Op.or]: [
+                        { [Op.eq]: 'pending' },
+                        { [Op.is]: null }, // <-- NULL support
+                      ],
+                    },
+                  },
+                  {
+                    user_b_decision: {
+                      [Op.or]: [
+                        { [Op.in]: ['pending', 'approved'] },
+                        { [Op.is]: null }, // <-- NULL support
+                      ],
+                    },
+                  },
+                ],
+              },
+              // user is B
+              {
+                [Op.and]: [
+                  { user_b_id: userId },
+                  {
+                    user_b_decision: {
+                      [Op.or]: [
+                        { [Op.eq]: 'pending' },
+                        { [Op.is]: null }, // <-- NULL support
+                      ],
+                    },
+                  },
+                  {
+                    user_a_decision: {
+                      [Op.or]: [
+                        { [Op.in]: ['pending', 'approved'] },
+                        { [Op.is]: null }, // <-- NULL support
+                      ],
+                    },
+                  },
+                ],
+              },
+            ],
+          },
+        ],
       },
       include: [
-        // IMPORTANT: use the same "as" as in model
         { model: this.userModel, as: 'userA', attributes: [] },
         { model: this.userModel, as: 'userB', attributes: [] },
       ],
@@ -54,58 +95,49 @@ export class DashboardService {
         'id',
         ['created_at', 'match_date'],
         'status',
-
-        // other_user_id (handy for profile links)
         [
           this.sequelize.literal(
             `CASE 
-               WHEN "Match"."user_a_id" = ${uid} THEN "userB"."id"
-               ELSE "userA"."id"
-             END`,
+             WHEN "Match"."user_a_id" = ${uid} THEN "userB"."id"
+             ELSE "userA"."id"
+           END`,
           ),
           'other_user_id',
         ],
-
-        // other user's name from joined users
         [
           this.sequelize.literal(
             `CASE 
-               WHEN "Match"."user_a_id" = ${uid}
-                 THEN COALESCE("userB"."first_name",'') || ' ' || COALESCE("userB"."last_name",'')
-               ELSE COALESCE("userA"."first_name",'') || ' ' || COALESCE("userA"."last_name",'')
-             END`,
+             WHEN "Match"."user_a_id" = ${uid}
+               THEN COALESCE("userB"."first_name",'') || ' ' || COALESCE("userB"."last_name",'')
+             ELSE COALESCE("userA"."first_name",'') || ' ' || COALESCE("userA"."last_name",'')
+           END`,
           ),
           'other_user_name',
         ],
-
-        // designation is stored per-side on match
         [
           this.sequelize.literal(
             `CASE 
-               WHEN "Match"."user_a_id" = ${uid} THEN "Match"."user_b_designation"
-               ELSE "Match"."user_a_designation"
-             END`,
+             WHEN "Match"."user_a_id" = ${uid} THEN "Match"."user_b_designation"
+             ELSE "Match"."user_a_designation"
+           END`,
           ),
           'other_user_designation',
         ],
-
-        // objective from USERS table (joined as userA/userB)
         [
           this.sequelize.literal(
             `CASE 
-               WHEN "Match"."user_a_id" = ${uid} THEN "userB"."objective"
-               ELSE "userA"."objective"
-             END`,
+             WHEN "Match"."user_a_id" = ${uid} THEN "userB"."objective"
+             ELSE "userA"."objective"
+           END`,
           ),
           'other_user_objective',
         ],
       ],
       order: [['created_at', 'DESC']],
-      raw: true, // flat rows ready for FE
+      raw: true,
       nest: false,
     });
 
-    // small post-shape for FE
     return rows.map((r: any) => ({
       id: r.id,
       match_date: r.match_date,
@@ -117,5 +149,256 @@ export class DashboardService {
         objective: r.other_user_objective || null,
       },
     }));
+  }
+
+  /**
+   * Approve/Reject a match by current user.
+   * - Detects whether caller is user_a or user_b.
+   * - Updates ONLY their decision field.
+   * - Also updates overall match.status when decisions resolve.
+   * - Transaction-safe with conditional WHERE to prevent overwrites.
+   */
+  async decideMatch(
+    matchId: string,
+    userId: string,
+    decision: string, // 'approved' | 'declined'
+  ) {
+    if (!['approved', 'declined'].includes(decision)) {
+      throw new BadRequestException('decision must be approved or declined');
+    }
+
+    return await this.sequelize.transaction(async (tx: Transaction) => {
+      // 1) Load the match ensuring the user is a participant
+      const match = await this.matchModel.findOne({
+        where: { id: matchId, [Op.or]: [{ user_a_id: userId }, { user_b_id: userId }] },
+        transaction: tx,
+        lock: tx.LOCK.UPDATE, // guard against concurrent updates
+      });
+
+      if (!match) throw new BadRequestException('Match not found');
+
+      const isUserA = match.user_a_id === userId;
+      const myField = isUserA ? 'user_a_decision' : 'user_b_decision';
+
+      // 2) Only allow decision if still pending
+      // if (match[myField] !== 'pending' || match[myField] !== null ) {
+      //   throw new BadRequestException('You have already decided this match');
+      // }
+
+      // 3) Update my decision, with a conditional WHERE to keep it safe
+      const [affected] = await this.matchModel.update(
+        { [myField]: decision as MatchDecision },
+        {
+          where: {
+            id: matchId,
+            [myField]: {
+              [Op.or]: [
+                { [Op.in]: ['pending'] },
+                { [Op.is]: null }, // <-- NULL support
+              ],
+            },
+          },
+          transaction: tx,
+        },
+      );
+      if (affected !== 1) throw new BadRequestException('Failed to update decision');
+
+      // 4) Reload to compute overall status
+      const updated = await this.matchModel.findByPk(matchId, {
+        transaction: tx,
+        lock: tx.LOCK.UPDATE,
+      });
+      if (!updated) throw new BadRequestException('Match not found after update');
+
+      // Resolve final match.status:
+      // - If declined
+      // - If both approved → approved
+      // - Else keep pending
+      const a = updated.user_a_decision as MatchDecision;
+      const b = updated.user_b_decision as MatchDecision;
+
+      let finalStatus: MatchStatus = updated.status as MatchStatus;
+
+      if (a === 'declined' || b === 'declined') {
+        finalStatus = 'declined';
+      } else if (a === 'approved' && b === 'approved') {
+        finalStatus = 'approved';
+      } else {
+        finalStatus = 'pending';
+      }
+
+      if (finalStatus !== updated.status) {
+        await this.matchModel.update(
+          { status: finalStatus },
+          { where: { id: matchId }, transaction: tx },
+        );
+      }
+
+      // return a compact shape
+      return {
+        id: updated.id,
+        status: finalStatus,
+        user_a_decision: a,
+        user_b_decision: b,
+      };
+    });
+  }
+
+  /**
+   * quickStats
+   * ----------
+   * Returns:
+   *  - total_matches: user is in user_a_id OR user_b_id
+   *  - successful_matches: status = 'approved'
+   *  - conversations: user_to_user_conversation = true
+   *  - perfect_matches: perfect_match = true
+   *
+   * Notes:
+   *  - Single SELECT with SUM(CASE...) for speed.
+   *  - Booleans checked with "IS TRUE" to avoid NULL truthiness issues.
+   */
+  async quickStats(userId: string) {
+    // optional: mark as pulled (idempotent)
+    await this.userModel.update({ onboarding_matches: true }, { where: { id: userId } });
+
+    const uid = this.sequelize.escape(userId);
+
+    const row: any = await this.matchModel.findAll({
+      where: {
+        [Op.or]: [{ user_a_id: userId }, { user_b_id: userId }],
+      },
+      attributes: [
+        // total
+        [this.sequelize.fn('COUNT', this.sequelize.literal('*')), 'total_matches'],
+
+        // approved
+        [
+          this.sequelize.fn(
+            'SUM',
+            this.sequelize.literal(`CASE WHEN "Match"."status" = 'approved' THEN 1 ELSE 0 END`),
+          ),
+          'successful_matches',
+        ],
+
+        // conversation true
+        [
+          this.sequelize.fn(
+            'SUM',
+            this.sequelize.literal(
+              `CASE WHEN "Match"."user_to_user_conversation" IS TRUE THEN 1 ELSE 0 END`,
+            ),
+          ),
+          'conversations',
+        ],
+
+        // perfect_match true
+        [
+          this.sequelize.fn(
+            'SUM',
+            this.sequelize.literal(`CASE WHEN "Match"."perfect_match" IS TRUE THEN 1 ELSE 0 END`),
+          ),
+          'perfect_matches',
+        ],
+      ],
+      raw: true, // get a flat object
+      nest: false, // not nesting
+    });
+
+    // Postgres can return numeric aggregates as strings; cast to numbers.
+    return {
+      total_matches: Number(row[0]?.total_matches ?? 0),
+      successful_matches: Number(row[0]?.successful_matches ?? 0),
+      conversations: Number(row[0]?.conversations ?? 0),
+      perfect_matches: Number(row[0]?.perfect_matches ?? 0),
+    };
+  }
+
+  /**
+   * aiMatchAnalytics
+   * ----------------
+   * Scope: only matches where the user participates (user_a_id OR user_b_id).
+   * Returns:
+   *  - match_success_rate_after_ai_chat = (user_to_user_conversation TRUE / total) * 100
+   *  - avg_persona_compatibility_score = AVG(side-specific score; nulls treated as 0)
+   *  - ai_chat_completion_rate = (ai_to_ai_conversation TRUE / total) * 100
+   *
+   * Notes:
+   *  - Single SELECT with SUM(CASE...) for speed.
+   *  - Persona score chosen per-side:
+   *      CASE WHEN user_a_id = :user THEN user_a_persona_compatibility_score
+   *           ELSE user_b_persona_compatibility_score
+   *      END
+   *    (COALESCE to 0 so AVG is sum/total as you requested.)
+   */
+  async aiMatchAnalytics(userId: string) {
+    const uid = this.sequelize.escape(userId);
+
+    const rows: any[] = await this.matchModel.findAll({
+      where: {
+        [Op.or]: [{ user_a_id: userId }, { user_b_id: userId }],
+      },
+      attributes: [
+        // total matches
+        [this.sequelize.fn('COUNT', this.sequelize.literal('*')), 'total'],
+
+        // user_to_user_conversation = TRUE
+        [
+          this.sequelize.fn(
+            'SUM',
+            this.sequelize.literal(
+              `CASE WHEN "Match"."user_to_user_conversation" IS TRUE THEN 1 ELSE 0 END`,
+            ),
+          ),
+          'u2u_true',
+        ],
+
+        // ai_to_ai_conversation = TRUE
+        [
+          this.sequelize.fn(
+            'SUM',
+            this.sequelize.literal(
+              `CASE WHEN "Match"."ai_to_ai_conversation" IS TRUE THEN 1 ELSE 0 END`,
+            ),
+          ),
+          'a2a_true',
+        ],
+
+        // Sum of side-specific persona compatibility scores (NULL -> 0)
+        [
+          this.sequelize.fn(
+            'SUM',
+            this.sequelize.literal(
+              `COALESCE(
+               CASE 
+                 WHEN "Match"."user_a_id" = ${uid} 
+                   THEN "Match"."user_a_persona_compatibility_score"
+                 ELSE "Match"."user_b_persona_compatibility_score"
+               END
+             , 0)`,
+            ),
+          ),
+          'persona_compat_sum',
+        ],
+      ],
+      raw: true,
+      nest: false,
+    });
+
+    const row = rows?.[0] ?? {};
+    const total = Number(row.total ?? 0);
+    const u2u = Number(row.u2u_true ?? 0);
+    const a2a = Number(row.a2a_true ?? 0);
+    const personaCompatSum = Number(row.persona_compat_sum ?? 0);
+
+    // Avoid NaN when total = 0
+    const pct = (num: number, den: number) => (den > 0 ? (num / den) * 100 : 0);
+    const round2 = (n: number) => Math.round(n * 100) / 100;
+
+    return {
+      total_matches: total,
+      match_success_rate_after_ai_chat: round2(pct(u2u, total)), // %
+      avg_persona_compatibility_score: total > 0 ? round2(personaCompatSum / total) : 0,
+      ai_chat_completion_rate: round2(pct(a2a, total)), // %
+    };
   }
 }

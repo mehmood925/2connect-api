@@ -1,5 +1,5 @@
 /**
- * Bootstrap for Reciprocity API
+ * Bootstrap for 2Connect API
  * --------------------------------
  */
 
@@ -64,8 +64,8 @@ async function bootstrap() {
 
     // Swagger (OpenAPI) setup — keep simple; consider disabling in production
     const swaggerConfig = new DocumentBuilder()
-      .setTitle('Reciprocity API')
-      .setDescription('Reciprocity Backend API Documentation')
+      .setTitle('2Connect API')
+      .setDescription('2Connect Backend API Documentation')
       .setVersion('1.0')
       .addCookieAuth('access_token') // enables cookie auth in Swagger UI
       .addBearerAuth() // enables Authorization: Bearer ... in Swagger UI

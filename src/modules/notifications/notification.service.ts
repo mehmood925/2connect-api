@@ -6,7 +6,7 @@
  *  - saveFcmToken(userId, token): Store or append an FCM token for a user.
  *  - getFcmTokens(userId): Fetch all saved FCM tokens for a user.
  *  - removeFcmTokens(userId, tokensToRemove): Remove invalid or outdated tokens for a user.
- *  - sendToToken(token, title, body, data): Send a single push notification to one token.
+ *  - sendToUser(token, title, body, data): Send a single push notification to one token.
  *  - sendToUser(userId, tokens, title, body, data): Send push notifications to multiple tokens and clean invalid ones.
  */
 
@@ -139,35 +139,35 @@ export class NotificationService {
    * Summary: Send a push notification to a single device token.
    * Returns: { messageId } on success; throws on failure.
    */
-  async sendToToken(
-    userId: string,
-    title: string,
-    body: string,
-    data: Record<string, string> = {},
-  ) {
-    try {
-      // Send a single message with notification and optional data payload
-      const tokens = await this.getFcmTokens(userId);
-      if (!Array.isArray(tokens) || tokens.length === 0) {
-        return true;
-      }
-      const res = await this.sendToUser(userId, tokens, title, body, data);
+  // async sendToToken(
+  //   userId: string,
+  //   title: string,
+  //   body: string,
+  //   data: Record<string, string> = {},
+  // ) {
+  //   try {
+  //     // Send a single message with notification and optional data payload
+  //     const tokens = await this.getFcmTokens(userId);
+  //     if (!Array.isArray(tokens) || tokens.length === 0) {
+  //       return true;
+  //     }
+  //     const res = await this.sendToUser(userId, tokens, title, body, data);
 
-      // const res = await admin.messaging().send({
-      //   token,
-      //   notification: { title, body },
-      //   data,
-      //   android: { priority: 'high' },
-      //   apns: { payload: { aps: { sound: 'default' } } },
-      // });
+  //     // const res = await admin.messaging().send({
+  //     //   token,
+  //     //   notification: { title, body },
+  //     //   data,
+  //     //   android: { priority: 'high' },
+  //     //   apns: { payload: { aps: { sound: 'default' } } },
+  //     // });
 
-      // Return the Firebase message id
-      return { messageId: res };
-    } catch (e: any) {
-      // Propagate the error to the caller
-      throw e;
-    }
-  }
+  //     // Return the Firebase message id
+  //     return { messageId: res };
+  //   } catch (e: any) {
+  //     // Propagate the error to the caller
+  //     throw e;
+  //   }
+  // }
 
   /**
    * sendToUser
@@ -175,16 +175,10 @@ export class NotificationService {
    * Summary: Send a push notification to multiple tokens, then remove any invalid ones from storage.
    * Returns: { success, sent, failed, removed } counts.
    */
-  async sendToUser(
-    userId: string,
-    tokens: string[],
-    title: string,
-    body: string,
-    data: Record<string, string> = {},
-  ) {
-    // If no tokens provided, return zeroed counts
-    if (!tokens?.length) {
-      return { success: false, sent: 0, failed: 0, removed: 0 };
+  async sendToUser(userId: string, title: string, body: string, data: Record<string, string> = {}) {
+    const tokens = await this.getFcmTokens(userId);
+    if (!Array.isArray(tokens) || tokens.length === 0) {
+      return true;
     }
 
     // Send to many tokens in one call

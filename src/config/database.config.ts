@@ -48,7 +48,7 @@ export default registerAs('database', () => ({
    * -------------
    * The specific database schema the app will connect to.
    */
-  database: process.env.DB_DATABASE || 'reciprocity_db',
+  database: process.env.DB_DATABASE || '2Connect_db',
 
   /**
    * SSL Mode

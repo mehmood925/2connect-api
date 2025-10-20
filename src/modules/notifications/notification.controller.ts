@@ -41,15 +41,10 @@ export class FcmController {
 
   @Post('send-token') // POST /notification/send-token
   @HttpCode(200) // Responds with HTTP 200 on success
-  async sendToToken(
+  async sendToUser(
     @Body() body: { userId: string; title: string; body: string; data?: Record<string, string> }, // Target token and payload
   ) {
     // Dispatch a notification to the provided token
-    return this.notificationService.sendToToken(
-      body.userId,
-      body.title,
-      body.body,
-      body.data || {},
-    );
+    return this.notificationService.sendToUser(body.userId, body.title, body.body, body.data || {});
   }
 }
