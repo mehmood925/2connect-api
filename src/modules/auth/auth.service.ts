@@ -154,7 +154,7 @@ export class AuthService {
       );
 
       // 8) send email
-      const response = await this.mailService.sendAccountVerificationEmail(
+      const response = await this.mailService.sendAccountVerificationEmailGmail(
         signupDto.email,
         verificationCode.code,
       );
