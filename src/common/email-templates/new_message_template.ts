@@ -1118,7 +1118,7 @@ export const newMessageTemplate = `<!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 
                                                     mso-text-raise: 2px;
                                                   "
                                                 >
-                                                  — The Reciprocity Team
+                                                  — The 2Connect Team
                                                 </p>
                                               </td>
                                             </tr>

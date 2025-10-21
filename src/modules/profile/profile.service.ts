@@ -15,7 +15,7 @@ import { UserActivityEventsEnum } from 'src/common/enums';
  * ProfileService
  * --------------
  * Purpose:
- * - Handle user profile operations for the Reciprocity app.
+ * - Handle user profile operations for the 2Connect app.
  *
  * Summary:
  * - getProfileData: Read user profile with role and document link inside a read transaction.

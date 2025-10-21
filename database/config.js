@@ -103,7 +103,7 @@ module.exports = {
       : {
           username: getEnvVar('DB_USERNAME', 'postgres'),
           password: getEnvVar('DB_PASSWORD', 'postgres'),
-          database: getEnvVar('DB_DATABASE', 'reciprocity_db'),
+          database: getEnvVar('DB_DATABASE', '2Connect_db'),
           host: getEnvVar('DB_HOST', 'localhost'),
           port: getEnvVar('DB_PORT', 5432),
         }),
@@ -118,7 +118,7 @@ module.exports = {
       : {
           username: getEnvVar('DB_USERNAME', 'postgres'),
           password: getEnvVar('DB_PASSWORD', 'postgres'),
-          database: getEnvVar('DB_DATABASE', 'reciprocity_db_test'),
+          database: getEnvVar('DB_DATABASE', '2Connect_db_test'),
           host: getEnvVar('DB_HOST', 'localhost'),
           port: getEnvVar('DB_PORT', 5432),
         }),
@@ -133,7 +133,7 @@ module.exports = {
       : {
           username: getEnvVar('DB_USERNAME', 'postgres'),
           password: getEnvVar('DB_PASSWORD', 'postgres'),
-          database: getEnvVar('DB_DATABASE', 'reciprocity_db'),
+          database: getEnvVar('DB_DATABASE', '2Connect_db'),
           host: getEnvVar('DB_HOST', 'localhost'),
           port: getEnvVar('DB_PORT', 5432),
         }),
