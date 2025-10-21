@@ -1,13 +1,13 @@
-import { Controller, Post, Body, Res, UseGuards, Request, HttpCode } from '@nestjs/common';
-import { ApiTags, ApiResponse, ApiBody, ApiBearerAuth } from '@nestjs/swagger';
+import { Body, Controller, HttpCode, Post, Request, Res, UseGuards } from '@nestjs/common';
+import { ApiBearerAuth, ApiBody, ApiResponse, ApiTags } from '@nestjs/swagger';
 import type { Response } from 'express';
-import { AdminAuthService } from './auth.service';
-import { AdminLoginDto } from './dto/admin-login.dto';
-import { RESPONSES } from 'src/common/responses';
 import { Roles } from 'src/common/decorators/roles.decorator';
 import { RoleEnum } from 'src/common/enums';
 import { JwtAuthGuard } from 'src/common/guards/jwt-auth.guard';
 import { RolesGuard } from 'src/common/guards/roles.guard';
+import { RESPONSES } from 'src/common/responses';
+import { AdminAuthService } from './auth.service';
+import { AdminLoginDto } from './dto/login.dto';
 
 /**
  * AdminAuthController
@@ -16,7 +16,7 @@ import { RolesGuard } from 'src/common/guards/roles.guard';
  * - Expose admin-only authentication endpoints.
  *
  * Summary:
- * - All endpoints require SUPER_ADMIN role verification.
+ * - All endpoints require ADMIN role verification.
  * - Uses DTOs for validation and Swagger decorators for API documentation.
  * - Sets/clears an HTTP-only "access_token" cookie.
  * - Uses `@Res({ passthrough: true })` for cookie handling while returning JSON.

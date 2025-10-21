@@ -2,10 +2,11 @@ import { Injectable, Logger, UnauthorizedException } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { JwtService } from '@nestjs/jwt';
 import { InjectModel } from '@nestjs/sequelize';
-import type { Response } from 'express';
 import * as bcrypt from 'bcrypt';
+import type { Response } from 'express';
 import { User } from 'src/common/entities/user.entity';
-import { AdminLoginDto } from './dto/admin-login.dto';
+import { RoleEnum } from 'src/common/enums';
+import { AdminLoginDto } from './dto/login.dto';
 
 /**
  * AdminAuthService
@@ -15,7 +16,7 @@ import { AdminLoginDto } from './dto/admin-login.dto';
  *
  * Summary:
  * - Validates admin credentials (email + password via bcrypt).
- * - Ensures user has the SUPER_ADMIN role.
+ * - Ensures user has the ADMIN role.
  * - Issues JWT access tokens (96h expiry) stored in HTTP-only cookies.
  * - Provides logout functionality (cookie clearing).
  * - Never leaks user existence in error messages (security best practice).
@@ -39,7 +40,7 @@ export class AdminAuthService {
    * Admin login.
    * Summary:
    * - Finds user by email with role association.
-   * - Verifies role is SUPER_ADMIN (401 if not).
+   * - Verifies role is ADMIN (401 if not).
    * - Compares password using bcrypt (401 if mismatch).
    * - Issues JWT and returns user + token.
    *
@@ -54,8 +55,9 @@ export class AdminAuthService {
       include: [{ all: true }],
     });
 
-    // Validate user exists and has super-admin role
-    if (!user || user.role?.title !== 'super-admin') {
+    // Validate user exists and has admin role
+    // eslint-disable-next-line @typescript-eslint/no-unsafe-enum-comparison
+    if (!user || user.role?.title !== RoleEnum.ADMIN) {
       this.logger.warn(`Unauthorized admin login attempt: ${dto.email}`);
       throw new UnauthorizedException('Invalid email or password');
     }

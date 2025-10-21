@@ -785,7 +785,7 @@ export const RESPONSES = {
         last_name: 'User',
         role: {
           id: '297169aa-6f0a-4668-9bed-ae3e545a1554',
-          title: 'super-admin',
+          title: 'admin',
         },
       },
       access_token:
@@ -806,5 +806,105 @@ export const RESPONSES = {
     code: 200,
     message: 'success',
     result: true,
+  },
+  listUsersSuccess: {
+    code: 200,
+    message: 'success',
+    result: {
+      data: [
+        {
+          id: '9bee8425-8acb-4c12-8631-9e609ef4c4fb',
+          first_name: 'Liam',
+          last_name: 'Parker',
+          email: 'liam.parker@email.com',
+          gender: 'Male',
+          age: 24,
+          onboarding_status: 'Completed',
+          is_active: true,
+          created_at: '2025-05-25T09:18:37.000Z',
+          updated_at: '2025-05-25T09:18:37.000Z',
+        },
+      ],
+      total: 1,
+      page: 1,
+      limit: 20,
+      totalPages: 1,
+    },
+  },
+  searchUsersSuccess: {
+    code: 200,
+    message: 'success',
+    result: {
+      data: [
+        {
+          id: '9bee8425-8acb-4c12-8631-9e609ef4c4fb',
+          first_name: 'John',
+          last_name: 'Doe',
+          email: 'john@email.com',
+          gender: 'Male',
+          age: 30,
+        },
+      ],
+      total: 1,
+    },
+  },
+  userDetailSuccess: {
+    code: 200,
+    message: 'success',
+    result: {
+      user: {
+        id: '9bee8425-8acb-4c12-8631-9e609ef4c4fb',
+        first_name: 'Liam',
+        last_name: 'Parker',
+        email: 'liam.parker@email.com',
+        gender: 'Male',
+        age: 24,
+        onboarding_status: 'Completed',
+        is_active: true,
+        created_at: '2025-05-25T09:18:37.000Z',
+        updated_at: '2025-05-25T09:18:37.000Z',
+      },
+      documents: [
+        {
+          id: 'doc-id-1',
+          type: 'Resume',
+          url: 'https://s3.amazonaws.com/documents/resume.pdf',
+          created_at: '2025-05-25T09:18:37.000Z',
+        },
+      ],
+      summary: {
+        id: 'summary-id-1',
+        summary: 'Investor Persona Summary...',
+        version: 1,
+        created_at: '2025-05-25T09:18:37.000Z',
+      },
+      activity_logs: [
+        {
+          id: 'log-id-1',
+          event_type: 'Login',
+          event_time: '2025-05-25T09:18:37.000Z',
+        },
+      ],
+    },
+  },
+  userNotFound: {
+    code: 404,
+    message: 'User not found',
+    result: null,
+  },
+  unauthorized: {
+    code: 401,
+    message: 'Unauthorized',
+    result: null,
+  },
+  forbidden: {
+    code: 403,
+    message: 'Forbidden',
+    result: null,
+  },
+  badRequest: {
+    code: 400,
+    message: 'Bad request',
+    result: null,
   },
 } as const;

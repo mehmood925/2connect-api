@@ -18,7 +18,7 @@ import { Role } from 'src/common/entities/role.entity';
  * - Configures JWT for token generation (96h expiry).
  * - Provides AdminAuthService and AdminAuthController.
  * - Scoped routes: /admin/auth/* (login, logout).
- * - All endpoints enforce SUPER_ADMIN role via guards.
+ * - All endpoints enforce ADMIN role via guards.
  */
 @Module({
   imports: [
