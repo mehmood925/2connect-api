@@ -18,7 +18,7 @@ import { WebhooksModule } from 'src/modules/webhooks/webhooks.module';
 import { DailyAnalyticsModule } from 'src/modules/daily-analytics/daily-analytics.module';
 import { UserActivityLogsModule } from './modules/user-activity-logs/user-activity-logs.module';
 import { MailModule } from './modules/mail/mail.module';
-import { SuperAdminDashboardModule } from './modules/super-admin-dashboard/super-admin-dashboard.module';
+import { AdminDashboardModule } from './modules/admin-dashboard/admin-dashboard.module';
 
 @Module({
   imports: [
@@ -44,7 +44,7 @@ import { SuperAdminDashboardModule } from './modules/super-admin-dashboard/super
     DailyAnalyticsModule,
     UserActivityLogsModule,
     MailModule,
-    SuperAdminDashboardModule,
+    AdminDashboardModule,
   ],
   providers: [],
 })

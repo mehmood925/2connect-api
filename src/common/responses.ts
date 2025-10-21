@@ -774,35 +774,35 @@ export const RESPONSES = {
     message: 'success',
     result: null,
   },
-  superadminLoginSuccess: {
+  adminLoginSuccess: {
     code: 200,
     message: 'success',
     result: {
       user: {
         id: '9bee8425-8acb-4c12-8631-9e609ef4c4fb',
-        email: 'superadmin@2connect.ai',
-        first_name: 'Super',
-        last_name: 'Admin',
+        email: 'admin@2connect.ai',
+        first_name: 'Admin',
+        last_name: 'User',
         role: {
           id: '297169aa-6f0a-4668-9bed-ae3e545a1554',
           title: 'super-admin',
         },
       },
       access_token:
-        'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiI5YmVlODQyNS04YWNiLTRjMTItODYzMS05ZTYwOWVmNGM0ZmIiLCJlbWFpbCI6InN1cGVyYWRtaW5AMmNvbm5lY3QuYWkiLCJyb2xlIjoic3VwZXItYWRtaW4iLCJpYXQiOjE3NTgxMDUyMTUsImV4cCI6MTc1ODQ1MDgxNX0.TxL2hYn04EG8iywTVod-xNNnQvFN1a28ljI6SyWC2w',
+        'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiI5YmVlODQyNS04YWNiLTRjMTItODYzMS05ZTYwOWVmNGM0ZmIiLCJlbWFpbCI6ImFkbWluQDJjb25uZWN0LmFpIiwicm9sZSI6InN1cGVyLWFkbWluIiwiaWF0IjoxNzU4MTA1MjE1LCJleHAiOjE3NTg0NTA4MTV9.TxL2hYn04EG8iywTVod-xNNnQvFN1a28ljI6SyWC2w',
     },
   },
-  superadminLoginInvalidCredentials: {
+  adminLoginInvalidCredentials: {
     code: 401,
     message: 'Invalid email or password',
     result: null,
   },
-  superadminAccessDenied: {
+  adminAccessDenied: {
     code: 403,
-    message: 'Access denied. Only superadmin can access this resource.',
+    message: 'Access denied. Only admin can access this resource.',
     result: null,
   },
-  superadminLogoutSuccess: {
+  adminLogoutSuccess: {
     code: 200,
     message: 'success',
     result: true,

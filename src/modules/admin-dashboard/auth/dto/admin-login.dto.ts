@@ -2,22 +2,22 @@ import { ApiProperty } from '@nestjs/swagger';
 import { IsEmail, IsNotEmpty, IsString } from 'class-validator';
 
 /**
- * SuperAdminLoginDto
- * ------------------
+ * AdminLoginDto
+ * -------------
  * Purpose:
- * - Validate super-admin login credentials (email + password).
+ * - Validate admin login credentials (email + password).
  *
  * Summary:
  * - Email must be a valid email format.
  * - Password is required as a string (bcrypt comparison done server-side).
  */
-export class SuperAdminLoginDto {
-  @ApiProperty({ example: 'superadmin@2connect.ai', description: 'Super-admin email address' })
+export class AdminLoginDto {
+  @ApiProperty({ example: 'admin@2connect.ai', description: 'Admin email address' })
   @IsNotEmpty()
   @IsEmail()
   email: string;
 
-  @ApiProperty({ example: 'SuperAdmin@123', description: 'Super-admin password' })
+  @ApiProperty({ example: 'Admin@123', description: 'Admin password' })
   @IsNotEmpty()
   @IsString()
   password: string;

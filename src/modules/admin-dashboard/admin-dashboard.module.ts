@@ -1,5 +1,5 @@
 import { Module } from '@nestjs/common';
-import { SuperAdminAuthModule } from './super-admin-auth/super-admin-auth.module';
+import { AdminAuthModule } from './auth/auth.module';
 
 /**
  * AdminDashboardModule
@@ -8,14 +8,14 @@ import { SuperAdminAuthModule } from './super-admin-auth/super-admin-auth.module
  * - Container for admin/super-admin features.
  *
  * Summary:
- * - Imports SuperAdminAuthModule for super-admin-only endpoints.
+ * - Imports AdminAuthModule for admin-only endpoints.
  * - Future admin features (analytics, user management, etc.) can be added here.
  * - All child modules enforce role-based access control.
  */
 @Module({
-  imports: [SuperAdminAuthModule],
+  imports: [AdminAuthModule],
   controllers: [],
   providers: [],
 })
-export class SuperAdminDashboardModule { }
+export class AdminDashboardModule {}
 

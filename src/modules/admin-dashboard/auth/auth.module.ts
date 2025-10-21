@@ -2,22 +2,22 @@ import { Module } from '@nestjs/common';
 import { JwtModule } from '@nestjs/jwt';
 import { SequelizeModule } from '@nestjs/sequelize';
 import { ConfigModule, ConfigService } from '@nestjs/config';
-import { SuperAdminAuthController } from './super-admin-auth.controller';
-import { SuperAdminAuthService } from './super-admin-auth.service';
+import { AdminAuthController } from './auth.controller';
+import { AdminAuthService } from './auth.service';
 import { User } from 'src/common/entities/user.entity';
 import { Role } from 'src/common/entities/role.entity';
 
 /**
- * SuperAdminAuthModule
- * --------------------
+ * AdminAuthModule
+ * ---------------
  * Purpose:
- * - Encapsulate super-admin authentication logic in an isolated feature module.
+ * - Encapsulate admin authentication logic in an isolated feature module.
  *
  * Summary:
  * - Imports Sequelize models for User/Role lookup.
  * - Configures JWT for token generation (96h expiry).
- * - Provides SuperAdminAuthService and SuperAdminAuthController.
- * - Scoped routes: /super-admin/auth/* (login, logout).
+ * - Provides AdminAuthService and AdminAuthController.
+ * - Scoped routes: /admin/auth/* (login, logout).
  * - All endpoints enforce SUPER_ADMIN role via guards.
  */
 @Module({
@@ -33,8 +33,8 @@ import { Role } from 'src/common/entities/role.entity';
       inject: [ConfigService],
     }),
   ],
-  controllers: [SuperAdminAuthController],
-  providers: [SuperAdminAuthService],
-  exports: [SuperAdminAuthService],
+  controllers: [AdminAuthController],
+  providers: [AdminAuthService],
+  exports: [AdminAuthService],
 })
-export class SuperAdminAuthModule {}
+export class AdminAuthModule {}

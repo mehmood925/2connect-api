@@ -5,29 +5,29 @@ import { InjectModel } from '@nestjs/sequelize';
 import type { Response } from 'express';
 import * as bcrypt from 'bcrypt';
 import { User } from 'src/common/entities/user.entity';
-import { SuperAdminLoginDto } from './dto/super-admin-login.dto';
+import { AdminLoginDto } from './dto/admin-login.dto';
 
 /**
- * SuperAdminAuthService
- * ---------------------
+ * AdminAuthService
+ * -----------------
  * Purpose:
- * - Handle super-admin-only authentication: login, logout, token generation.
+ * - Handle admin-only authentication: login, logout, token generation.
  *
  * Summary:
- * - Validates super-admin credentials (email + password via bcrypt).
+ * - Validates admin credentials (email + password via bcrypt).
  * - Ensures user has the SUPER_ADMIN role.
  * - Issues JWT access tokens (96h expiry) stored in HTTP-only cookies.
  * - Provides logout functionality (cookie clearing).
  * - Never leaks user existence in error messages (security best practice).
  *
  * Key responsibilities:
- * - Super-admin signin: validate role, verify password, issue JWT.
+ * - Admin signin: validate role, verify password, issue JWT.
  * - Token generation and cookie management.
  * - Sanitized response payload (no sensitive fields).
  */
 @Injectable()
-export class SuperAdminAuthService {
-  private readonly logger = new Logger(SuperAdminAuthService.name);
+export class AdminAuthService {
+  private readonly logger = new Logger(AdminAuthService.name);
 
   constructor(
     @InjectModel(User) private readonly userModel: typeof User,
@@ -36,7 +36,7 @@ export class SuperAdminAuthService {
   ) {}
 
   /**
-   * Super-admin login.
+   * Admin login.
    * Summary:
    * - Finds user by email with role association.
    * - Verifies role is SUPER_ADMIN (401 if not).
@@ -47,7 +47,7 @@ export class SuperAdminAuthService {
    * Returns: { user, access_token }.
    * Throws: UnauthorizedException on invalid credentials or wrong role.
    */
-  async login(dto: SuperAdminLoginDto, res: Response) {
+  async login(dto: AdminLoginDto, res: Response) {
     // Fetch user with role association
     const user = await this.userModel.findOne({
       where: { email: dto.email },
@@ -56,14 +56,14 @@ export class SuperAdminAuthService {
 
     // Validate user exists and has super-admin role
     if (!user || user.role?.title !== 'super-admin') {
-      this.logger.warn(`Unauthorized super-admin login attempt: ${dto.email}`);
+      this.logger.warn(`Unauthorized admin login attempt: ${dto.email}`);
       throw new UnauthorizedException('Invalid email or password');
     }
 
     // Validate password
     const isPasswordValid = await bcrypt.compare(dto.password, user.password);
     if (!isPasswordValid) {
-      this.logger.warn(`Failed super-admin password attempt: ${dto.email}`);
+      this.logger.warn(`Failed admin password attempt: ${dto.email}`);
       throw new UnauthorizedException('Invalid email or password');
     }
 
@@ -79,7 +79,7 @@ export class SuperAdminAuthService {
       maxAge: 96 * 60 * 60 * 1000, // 96 hours
     });
 
-    this.logger.log(`Super-admin login successful: ${user.email}`);
+    this.logger.log(`Admin login successful: ${user.email}`);
 
     // Return sanitized user data + token
     return {
@@ -95,7 +95,7 @@ export class SuperAdminAuthService {
   }
 
   /**
-   * Super-admin logout.
+   * Admin logout.
    * Summary:
    * - Clears the access_token cookie.
    * - Logs logout event.
@@ -108,7 +108,7 @@ export class SuperAdminAuthService {
       sameSite: 'strict',
     });
 
-    this.logger.log('Super-admin logout successful');
+    this.logger.log('Admin logout successful');
     return true;
   }
 }
