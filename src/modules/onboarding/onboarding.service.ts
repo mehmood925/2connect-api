@@ -566,6 +566,9 @@ export class OnBoardingService {
   // TX: no DB writes here; external call only.
   // ------------------------------------------------------------
   async requestAiSummary(userId: string) {
+    console.log('------- REQUEST AI SUMMARY ----------');
+    console.log({timestamp: new Date(Date.now())});
+
     const answerData = await this.getOnboardingAnswersData(userId);
     if (!answerData) throw new BadRequestException('Answer data not found');
 
@@ -636,6 +639,8 @@ export class OnBoardingService {
   // TX: external calls only; daily analytics increment can be added inside a TX if needed.
   // ------------------------------------------------------------
   async approveAiSummary(userId: string, summaryId: string) {
+    console.log('------- APPROVE AI SUMMARY ----------');
+    console.log({timestamp: new Date(Date.now())});
     const aiServiceUrl = process.env.AI_SERVICE_URL || 'http';
     if (!aiServiceUrl) {
       throw new InternalServerErrorException('AI service URL not configured');
