@@ -1,4 +1,9 @@
-import { BadRequestException, Injectable } from '@nestjs/common';
+import {
+  BadRequestException,
+  Injectable,
+  NotFoundException,
+  ForbiddenException,
+} from '@nestjs/common';
 import { InjectModel } from '@nestjs/sequelize';
 import { Op, Transaction } from 'sequelize';
 import { Sequelize } from 'sequelize-typescript';
@@ -400,5 +405,61 @@ export class DashboardService {
       avg_persona_compatibility_score: total > 0 ? round2(personaCompatSum / total) : 0,
       ai_chat_completion_rate: round2(pct(a2a, total)), // %
     };
+  }
+
+  /**
+   * Save feedback for a match from the calling user.
+   * - Looks up the match by match_id
+   * - Detects if the user is user_a or user_b
+   * - Updates the correct feedback column (user_a_feedback or user_b_feedback)
+   *
+   * @param userId   UUID of the user giving feedback
+   * @param matchId  UUID of the match
+   * @param feedback Free-text feedback (non-empty)
+   * @returns the updated match (plain object)
+   */
+  async submitMatchFeedback(userId: string, matchId: string, feedback: string) {
+    // Use a short transaction for atomic read+update
+    return this.sequelize.transaction(async (tx: Transaction) => {
+      // 1) Find the match (only the columns we need)
+      const match = await this.matchModel.findOne({
+        where: { id: matchId },
+        attributes: ['id', 'user_a_id', 'user_b_id', 'user_a_feedback', 'user_b_feedback'],
+        transaction: tx,
+        rejectOnEmpty: false,
+      });
+
+      if (!match) {
+        throw new NotFoundException('Match not found');
+      }
+
+      // 2) Decide which column to update
+      const isUserA = match.user_a_id === userId;
+      const isUserB = match.user_b_id === userId;
+
+      if (!isUserA && !isUserB) {
+        // user does not belong to this match
+        throw new ForbiddenException('You are not part of this match');
+      }
+
+      // 3) Prepare partial update
+      const patch: Partial<Match> = isUserA
+        ? { user_a_feedback: feedback.trim() }
+        : { user_b_feedback: feedback.trim() };
+
+      // 4) Update record
+      await this.matchModel.update(patch, { where: { id: matchId }, transaction: tx });
+
+      // 5) Return a fresh copy (plain)
+      const updated = await this.matchModel.findOne({
+        where: { id: matchId },
+        attributes: ['id', 'user_a_id', 'user_b_id', 'user_a_feedback', 'user_b_feedback'],
+        transaction: tx,
+        rejectOnEmpty: false,
+      });
+
+      // `updated` is guaranteed to exist since we just updated by id
+      return updated!.get({ plain: true });
+    });
   }
 }
