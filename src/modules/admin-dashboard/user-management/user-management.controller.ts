@@ -9,7 +9,7 @@ import { Roles } from 'src/common/decorators/roles.decorator';
 import { RoleEnum } from 'src/common/enums';
 import { JwtAuthGuard } from 'src/common/guards/jwt-auth.guard';
 import { RolesGuard } from 'src/common/guards/roles.guard';
-import { USER_MANAGEMENT_CONSTANTS } from 'src/utils/user-management.enums';
+import { USER_MANAGEMENT_CONSTANTS } from 'src/common/utils/constants/user-management.constant';
 
 /**
  * UserManagementController

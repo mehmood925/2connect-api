@@ -7,7 +7,7 @@ import {
   AccountStatusEnum,
   OnboardingStatusFilterEnum,
   GenderFilterEnum,
-} from 'src/utils/user-management.enums';
+} from 'src/common/utils/constants/user-management.constant';
 
 /**
  * ListUsersDto

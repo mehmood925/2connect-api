@@ -9,7 +9,7 @@ import { UserActivityLog } from 'src/common/entities/user-activity-log.entity';
 import { ListUsersDto } from 'src/modules/admin-dashboard/user-management/dto/list-users.dto';
 import { SearchUsersDto } from 'src/modules/admin-dashboard/user-management/dto/search-users.dto';
 import { RoleEnum } from 'src/common/enums';
-import { OnboardingStatusFilterEnum, AccountStatusEnum, GenderFilterEnum } from 'src/utils/user-management.enums';
+import { OnboardingStatusFilterEnum, AccountStatusEnum, GenderFilterEnum } from 'src/common/utils/constants/user-management.constant';
 
 /**
  * UserManagementService Tests
