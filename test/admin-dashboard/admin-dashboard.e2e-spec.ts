@@ -271,10 +271,9 @@ describe('Admin Dashboard E2E', () => {
           if (userList.length > 0) {
             const user = userList[0];
             const keys = Object.keys(user);
-            expect(keys.length).toBe(6);
+            expect(keys.length).toBe(5);
             expect(user).toHaveProperty('id');
-            expect(user).toHaveProperty('first_name');
-            expect(user).toHaveProperty('last_name');
+            expect(user).toHaveProperty('full_name');
             expect(user).toHaveProperty('email');
             expect(user).toHaveProperty('gender');
             expect(user).toHaveProperty('age');
@@ -318,7 +317,6 @@ describe('Admin Dashboard E2E', () => {
               expect(result).toHaveProperty('user');
               expect(result).toHaveProperty('documents');
               expect(result).toHaveProperty('summary');
-              expect(result).toHaveProperty('activity_logs');
             });
         });
     });
@@ -344,8 +342,8 @@ describe('Admin Dashboard E2E', () => {
                 unknown
               >;
               const keys = Object.keys(user);
-              // Implementation returns 21 fields (see user-management service formatting)
-              expect(keys.length).toBe(21);
+              // Implementation returns 20 fields (see user-management service formatting)
+              expect(keys.length).toBe(20);
             });
         });
     });
@@ -371,8 +369,7 @@ describe('Admin Dashboard E2E', () => {
                 unknown
               >;
               expect(user).toHaveProperty('id');
-              expect(user).toHaveProperty('first_name');
-              expect(user).toHaveProperty('last_name');
+              expect(user).toHaveProperty('full_name');
               expect(user).toHaveProperty('email');
               expect(user).toHaveProperty('gender');
               expect(user).toHaveProperty('age');
@@ -401,29 +398,6 @@ describe('Admin Dashboard E2E', () => {
               const documents = (res.body.result as Record<string, unknown>)
                 .documents as Record<string, unknown>[];
               expect(Array.isArray(documents)).toBe(true);
-            });
-        });
-    });
-
-    it('should return activity logs array', () => {
-      return request(app.getHttpServer())
-        .get('/admin/users/list')
-        .set('Authorization', `Bearer ${adminToken}`)
-        .then((listRes: Record<string, unknown>) => {
-          const users = (listRes.body.result.data as Record<string, unknown>[]) || [];
-          if (users.length === 0) {
-            return;
-          }
-
-          const userId = (users[0] as Record<string, string>).id;
-          return request(app.getHttpServer())
-            .get(`/admin/users/${userId}`)
-            .set('Authorization', `Bearer ${adminToken}`)
-            .expect(200)
-            .expect((res: Record<string, unknown>) => {
-              const logs = (res.body.result as Record<string, unknown>)
-                .activity_logs as Record<string, unknown>[];
-              expect(Array.isArray(logs)).toBe(true);
             });
         });
     });

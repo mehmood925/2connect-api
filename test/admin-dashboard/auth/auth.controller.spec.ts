@@ -1,7 +1,7 @@
 import { Test, TestingModule } from '@nestjs/testing';
-import { AdminAuthController } from 'src/modules/admin-dashboard/auth/auth.controller';
-import { AdminAuthService } from 'src/modules/admin-dashboard/auth/auth.service';
 import { Response } from 'express';
+import { AdminAuthController } from 'src/modules/super-admin/auth/auth.controller';
+import { AdminAuthService } from 'src/modules/super-admin/auth/auth.service';
 
 /**
  * AdminAuthController Tests

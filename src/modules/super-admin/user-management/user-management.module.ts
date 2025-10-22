@@ -1,9 +1,9 @@
 import { Module } from '@nestjs/common';
 import { SequelizeModule } from '@nestjs/sequelize';
-import { User } from 'src/common/entities/user.entity';
+import { UserActivityLog } from 'src/common/entities/user-activity-log.entity';
 import { UserDocument } from 'src/common/entities/user-document.entity';
 import { UserSummaries } from 'src/common/entities/user-summaries.entity';
-import { UserActivityLog } from 'src/common/entities/user-activity-log.entity';
+import { User } from 'src/common/entities/user.entity';
 import { UserManagementController } from './user-management.controller';
 import { UserManagementService } from './user-management.service';
 

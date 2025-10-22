@@ -4,10 +4,10 @@ import { JwtService } from '@nestjs/jwt';
 import { ConfigService } from '@nestjs/config';
 import { getModelToken } from '@nestjs/sequelize';
 import * as bcrypt from 'bcrypt';
-import { AdminAuthService } from 'src/modules/admin-dashboard/auth/auth.service';
 import { User } from 'src/common/entities/user.entity';
 import { RoleEnum } from 'src/common/enums';
 import { Response } from 'express';
+import { AdminAuthService } from 'src/modules/super-admin/auth/auth.service';
 
 /**
  * AdminAuthService Tests

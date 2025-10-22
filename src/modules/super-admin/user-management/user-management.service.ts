@@ -1,19 +1,27 @@
 import { Injectable, Logger, NotFoundException } from '@nestjs/common';
 import { InjectModel } from '@nestjs/sequelize';
 import { Op, Sequelize } from 'sequelize';
-import { User } from 'src/common/entities/user.entity';
+import { UserActivityLog } from 'src/common/entities/user-activity-log.entity';
 import { UserDocument } from 'src/common/entities/user-document.entity';
 import { UserSummaries } from 'src/common/entities/user-summaries.entity';
-import { UserActivityLog } from 'src/common/entities/user-activity-log.entity';
-import { ListUsersDto } from './dto/list-users.dto';
-import { SearchUsersDto } from './dto/search-users.dto';
+import { User } from 'src/common/entities/user.entity';
 import { RoleEnum } from 'src/common/enums';
+import {
+  AccountStatusEnum,
+  GenderFilterEnum,
+  OnboardingStatusFilterEnum,
+  SortOrderEnum,
+  UserSortFieldEnum,
+} from 'src/common/utils/constants/user-management.constant';
 import {
   calculateAge,
   capitalizeFirstLetter,
-  formatOnboardingStatus,
   formatAccountStatus,
+  formatOnboardingStatus,
 } from 'src/common/utils/formatting.util';
+import { ListUserActivityLogsDto } from './dto/list-user-activity-logs.dto';
+import { ListUsersDto } from './dto/list-users.dto';
+import { SearchUsersDto } from './dto/search-users.dto';
 
 /**
  * UserManagementService
@@ -24,7 +32,7 @@ import {
  * Summary:
  * - List users with pagination, filtering, and sorting.
  * - Search users by name/email (basic info only, max 20 results).
- * - Get detailed user view with documents, summary, and activity logs.
+ * - Get detailed user view with documents and summary.
  *
  * Key responsibilities:
  * - Query optimization with eager loading.
@@ -207,8 +215,7 @@ export class UserManagementService {
     // Map to simplified response format
     const formattedData = results.map(user => ({
       id: user.id,
-      first_name: user.first_name,
-      last_name: user.last_name,
+      full_name: `${user.first_name} ${user.last_name}`,
       email: user.email,
       gender: user.gender ? capitalizeFirstLetter(user.gender) : null,
       age: user.date_of_birth ? calculateAge(user.date_of_birth) : null,
@@ -225,10 +232,10 @@ export class UserManagementService {
    * Summary:
    * - Returns full user info with related data.
    * - EXCLUDES admin users - cannot view admin user details.
-   * - Includes: User profile, all documents, latest summary (1 record), activity logs (5 most recent).
+   * - Includes: User profile, all documents, latest summary (1 record).
    *
    * Inputs: userId (UUID).
-   * Returns: User with documents, summary, and activity logs.
+   * Returns: User with documents and summary.
    * Throws: NotFoundException if user not found or is an admin.
    */
   async getUserDetail(userId: string) {
@@ -261,20 +268,12 @@ export class UserManagementService {
       order: [['created_at', 'DESC']],
     });
 
-    // Fetch activity logs (5 most recent)
-    const activityLogs = await this.userActivityLogModel.findAll({
-      where: { user_id: userId },
-      order: [['created_at', 'DESC']],
-      limit: 5,
-    });
-
     this.logger.debug(`Fetched user detail: ${userId}`);
 
     // Format user data
     const formattedUser = {
       id: user.id,
-      first_name: user.first_name,
-      last_name: user.last_name,
+      full_name: `${user.first_name} ${user.last_name}`,
       email: user.email,
       gender: user.gender ? capitalizeFirstLetter(user.gender) : null,
       age: user.date_of_birth ? calculateAge(user.date_of_birth) : null,
@@ -321,21 +320,116 @@ export class UserManagementService {
         }
       : null;
 
-    // Format activity logs
-    const formattedActivityLogs = activityLogs.map(log => ({
+    return {
+      user: formattedUser,
+      documents: formattedDocuments,
+      summary: formattedSummary,
+    };
+  }
+
+  /**
+   * List user activity logs with pagination.
+   * Summary:
+   * - Returns paginated list of user activity logs.
+   * - Can filter by specific user or return all logs.
+   * - Includes user information in the response.
+   *
+   * Inputs: dto with pagination and optional user filter.
+   * Returns: { data: ActivityLog[], total: number, page: number, limit: number, totalPages: number }.
+   */
+  async listUserActivityLogs(dto: ListUserActivityLogsDto) {
+    const { page = 1, limit = 20, user_id } = dto;
+
+    // Validate limit (max 100)
+    const validLimit = Math.min(limit, 100);
+    const offset = (page - 1) * validLimit;
+
+    // Build where clause
+    const where: Record<string, unknown> = {};
+    if (user_id) {
+      where.user_id = user_id;
+    }
+
+    // Execute query with pagination and join to User table
+    const { count, rows } = await this.userActivityLogModel.findAndCountAll({
+      where,
+      include: [
+        {
+          model: User,
+          as: 'user',
+          attributes: ['id', 'first_name', 'last_name', 'email'],
+          required: false,
+        },
+      ],
+      order: [['event_time', 'DESC']],
+      limit: validLimit,
+      offset,
+    });
+
+    const totalPages = Math.ceil(count / validLimit);
+
+    // Map to response format
+    const formattedData = rows.map(log => ({
       id: log.id,
       user_id: log.user_id,
+      user: log.user
+        ? {
+            id: log.user.id,
+            full_name: `${log.user.first_name} ${log.user.last_name}`,
+            email: log.user.email,
+          }
+        : null,
       event_type: log.event_type,
       event_time: log.event_time,
       metadata: log.metadata || null,
       created_at: log.created_at,
     }));
 
+    this.logger.debug(
+      `Listed user activity logs - Page: ${page}, Total: ${count}${
+        user_id ? `, User: ${user_id}` : ''
+      }`,
+    );
+
     return {
-      user: formattedUser,
-      documents: formattedDocuments,
-      summary: formattedSummary,
-      activity_logs: formattedActivityLogs,
+      data: formattedData,
+      total: count,
+      page,
+      limit: validLimit,
+      totalPages,
+    };
+  }
+
+  /**
+   * Get enum options for user management filters.
+   * Summary:
+   * - Returns all enum values used in ListUsersDto in label/value format.
+   * - Used by frontend to populate filter dropdowns.
+   *
+   * Returns: Object with enum arrays in {label, value} format.
+   */
+  getUserManagementEnums() {
+    return {
+      sort_fields: Object.values(UserSortFieldEnum).map((value: string) => ({
+        label: value.replace(/_/g, ' ').replace(/\b\w/g, l => l.toUpperCase()),
+        value,
+      })),
+      sort_orders: Object.values(SortOrderEnum).map((value: string) => ({
+        label: value.toUpperCase(),
+        value,
+      })),
+      account_statuses: Object.values(AccountStatusEnum).map((value: string) => ({
+        label: value.replace(/_/g, ' ').replace(/\b\w/g, l => l.toUpperCase()),
+        value,
+      })),
+      onboarding_statuses: Object.values(OnboardingStatusFilterEnum).map((value: string) => ({
+        label: value.replace(/_/g, ' ').replace(/\b\w/g, l => l.toUpperCase()),
+        value,
+      })),
+      genders: Object.values(GenderFilterEnum).map((value: string) => ({
+        label: value.replace(/_/g, ' ').replace(/\b\w/g, l => l.toUpperCase()),
+        value,
+      })),
     };
   }
 }

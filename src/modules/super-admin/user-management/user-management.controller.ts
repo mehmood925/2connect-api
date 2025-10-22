@@ -1,15 +1,16 @@
 import { Controller, Get, Param, Query, UseGuards } from '@nestjs/common';
-import { ApiTags, ApiResponse, ApiBearerAuth } from '@nestjs/swagger';
-import { UserManagementService } from './user-management.service';
-import { ListUsersDto } from './dto/list-users.dto';
-import { SearchUsersDto } from './dto/search-users.dto';
-import { UserDetailDto } from './dto/user-detail.dto';
-import { RESPONSES } from 'src/common/responses';
+import { ApiBearerAuth, ApiResponse, ApiTags } from '@nestjs/swagger';
 import { Roles } from 'src/common/decorators/roles.decorator';
 import { RoleEnum } from 'src/common/enums';
 import { JwtAuthGuard } from 'src/common/guards/jwt-auth.guard';
 import { RolesGuard } from 'src/common/guards/roles.guard';
+import { RESPONSES } from 'src/common/responses';
 import { USER_MANAGEMENT_CONSTANTS } from 'src/common/utils/constants/user-management.constant';
+import { ListUserActivityLogsDto } from './dto/list-user-activity-logs.dto';
+import { ListUsersDto } from './dto/list-users.dto';
+import { SearchUsersDto } from './dto/search-users.dto';
+import { UserDetailDto } from './dto/user-detail.dto';
+import { UserManagementService } from './user-management.service';
 
 /**
  * UserManagementController
@@ -21,6 +22,7 @@ import { USER_MANAGEMENT_CONSTANTS } from 'src/common/utils/constants/user-manag
  * - List users with pagination/filtering (with guard).
  * - Search users by name/email (with guard).
  * - Get user detail with documents, summary, activity logs (with guard).
+ * - List user activity logs with pagination (with guard).
  * - All endpoints require ADMIN role verification.
  * - Uses DTOs for validation and Swagger decorators for API documentation.
  */
@@ -30,7 +32,7 @@ import { USER_MANAGEMENT_CONSTANTS } from 'src/common/utils/constants/user-manag
 @Roles(RoleEnum.ADMIN)
 @ApiBearerAuth()
 export class UserManagementController {
-  constructor(private readonly userManagementService: UserManagementService) {}
+  constructor(private readonly userManagementService: UserManagementService) { }
 
   /**
    * List users with pagination and filters.
@@ -105,6 +107,73 @@ export class UserManagementController {
     return this.userManagementService.searchUsers(query);
   }
 
+
+  /**
+   * List user activity logs with pagination.
+   * Endpoint: GET /api/admin/users/activity-logs
+   * Query params: page, limit, user_id
+   *
+   * Features:
+   * - Pagination: page (default 1) and limit (default 20, max 100)
+   * - Optional user filter: Filter logs by specific user ID
+   * - Includes user information in each log entry
+   * - Sorted by event time (newest first)
+   * - Security: Requires ADMIN role and valid JWT
+   *
+   * Message: "User activity logs retrieved successfully"
+   */
+  @Get('activity-logs')
+  @ApiResponse({
+    status: 200,
+    description: 'User activity logs retrieved successfully. Returns paginated list of activity logs with user information.',
+    example: RESPONSES.listUserActivityLogsSuccess,
+  })
+  @ApiResponse({
+    status: 401,
+    description: 'Unauthorized - Invalid or expired JWT token',
+    example: RESPONSES.unauthorized,
+  })
+  @ApiResponse({
+    status: 403,
+    description: 'Forbidden - Only ADMIN role users can access this resource',
+    example: RESPONSES.forbidden,
+  })
+  async listUserActivityLogs(@Query() query: ListUserActivityLogsDto) {
+    return this.userManagementService.listUserActivityLogs(query);
+  }
+
+  /**
+   * Get enum options for user management filters.
+   * Endpoint: GET /api/admin/users/enums
+   *
+   * Features:
+   * - Returns all enum values used in ListUsersDto in label/value format
+   * - Used by frontend to populate filter dropdowns
+   * - Includes sort fields, sort orders, account statuses, onboarding statuses, and genders
+   * - Security: Requires ADMIN role and valid JWT
+   *
+   * Message: "Enum options retrieved successfully"
+   */
+  @Get('enums')
+  @ApiResponse({
+    status: 200,
+    description: 'Enum options retrieved successfully. Returns all enum values in label/value format for frontend filter dropdowns.',
+    example: RESPONSES.userManagementEnumsSuccess,
+  })
+  @ApiResponse({
+    status: 401,
+    description: 'Unauthorized - Invalid or expired JWT token',
+    example: RESPONSES.unauthorized,
+  })
+  @ApiResponse({
+    status: 403,
+    description: 'Forbidden - Only ADMIN role users can access this resource',
+    example: RESPONSES.forbidden,
+  })
+  getUserManagementEnums() {
+    return this.userManagementService.getUserManagementEnums();
+  }
+
   /**
    * Get user detail with related data.
    * Endpoint: GET /api/admin/users/:id
@@ -114,7 +183,6 @@ export class UserManagementController {
    * - Returns complete user profile
    * - Includes ALL user documents
    * - Includes LATEST user summary (1 record max)
-   * - Includes LAST 5 activity logs
    * - Comprehensive user overview in single request
    * - Security: Requires ADMIN role and valid JWT
    *
@@ -123,7 +191,7 @@ export class UserManagementController {
   @Get(':id')
   @ApiResponse({
     status: 200,
-    description: `${USER_MANAGEMENT_CONSTANTS.MESSAGES.DETAIL_SUCCESS}. Returns user + all documents + latest summary + last 5 activity logs`,
+    description: `${USER_MANAGEMENT_CONSTANTS.MESSAGES.DETAIL_SUCCESS}. Returns user + all documents + latest summary`,
     example: RESPONSES.userDetailSuccess,
   })
   @ApiResponse({
@@ -144,4 +212,5 @@ export class UserManagementController {
   async getUserDetail(@Param() params: UserDetailDto) {
     return this.userManagementService.getUserDetail(params.id);
   }
+
 }

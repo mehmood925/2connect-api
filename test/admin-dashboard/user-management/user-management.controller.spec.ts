@@ -1,19 +1,22 @@
 import { Test, TestingModule } from '@nestjs/testing';
-import { UserManagementController } from 'src/modules/admin-dashboard/user-management/user-management.controller';
-import { UserManagementService } from 'src/modules/admin-dashboard/user-management/user-management.service';
-import { ListUsersDto } from 'src/modules/admin-dashboard/user-management/dto/list-users.dto';
-import { SearchUsersDto } from 'src/modules/admin-dashboard/user-management/dto/search-users.dto';
+import { UserManagementController } from 'src/modules/super-admin/user-management/user-management.controller';
+import { UserManagementService } from 'src/modules/super-admin/user-management/user-management.service';
+import { ListUsersDto } from 'src/modules/super-admin/user-management/dto/list-users.dto';
+import { SearchUsersDto } from 'src/modules/super-admin/user-management/dto/search-users.dto';
+import { ListUserActivityLogsDto } from 'src/modules/super-admin/user-management/dto/list-user-activity-logs.dto';
 
 /**
  * UserManagementController Tests
  * ------------------------------
  * Purpose:
- * - Test user management endpoints: list, search, detail.
+ * - Test user management endpoints: list, search, detail, activity logs, enums.
  *
  * Test Coverage:
  * - GET /admin/users/list endpoint
  * - GET /admin/users/search endpoint
  * - GET /admin/users/:id endpoint
+ * - GET /admin/users/activity-logs endpoint
+ * - GET /admin/users/enums endpoint
  * - Proper parameter passing to service
  * - Response shape validation
  */
@@ -31,6 +34,8 @@ describe('UserManagementController', () => {
             listUsers: jest.fn(),
             searchUsers: jest.fn(),
             getUserDetail: jest.fn(),
+            listUserActivityLogs: jest.fn(),
+            getUserManagementEnums: jest.fn(),
           },
         },
       ],
@@ -350,6 +355,265 @@ describe('UserManagementController', () => {
         .mockRejectedValue(new Error('User not found'));
 
       await expect(controller.getUserDetail({ id: userId })).rejects.toThrow();
+    });
+  });
+
+  describe('listUserActivityLogs', () => {
+    it('should call service.listUserActivityLogs with query', async () => {
+      const query: ListUserActivityLogsDto = { page: 1, limit: 20 };
+
+      const expectedResult = {
+        data: [],
+        total: 0,
+        page: 1,
+        limit: 20,
+        totalPages: 0,
+      };
+
+      jest.spyOn(service, 'listUserActivityLogs').mockResolvedValue(expectedResult);
+
+      const result = await controller.listUserActivityLogs(query);
+
+      expect(service.listUserActivityLogs).toHaveBeenCalledWith(query);
+      expect(result).toEqual(expectedResult);
+    });
+
+    it('should handle empty activity logs result', async () => {
+      const query: ListUserActivityLogsDto = { page: 1, limit: 20 };
+
+      const expectedResult = {
+        data: [],
+        total: 0,
+        page: 1,
+        limit: 20,
+        totalPages: 0,
+      };
+
+      jest.spyOn(service, 'listUserActivityLogs').mockResolvedValue(expectedResult);
+
+      const result = await controller.listUserActivityLogs(query);
+
+      expect(result.data.length).toBe(0);
+      expect(result.total).toBe(0);
+    });
+
+    it('should pass pagination parameters to service', async () => {
+      const query: ListUserActivityLogsDto = { page: 2, limit: 50 };
+
+      jest
+        .spyOn(service, 'listUserActivityLogs')
+        .mockResolvedValue({ data: [], total: 0, page: 2, limit: 50, totalPages: 0 });
+
+      await controller.listUserActivityLogs(query);
+
+      expect(service.listUserActivityLogs).toHaveBeenCalledWith(
+        expect.objectContaining({
+          page: 2,
+          limit: 50,
+        }),
+      );
+    });
+
+    it('should pass user_id filter to service when provided', async () => {
+      const query: ListUserActivityLogsDto = { page: 1, limit: 20, user_id: 'user-1' };
+
+      jest
+        .spyOn(service, 'listUserActivityLogs')
+        .mockResolvedValue({ data: [], total: 0, page: 1, limit: 20, totalPages: 0 });
+
+      await controller.listUserActivityLogs(query);
+
+      expect(service.listUserActivityLogs).toHaveBeenCalledWith(
+        expect.objectContaining({
+          user_id: 'user-1',
+        }),
+      );
+    });
+
+    it('should return paginated activity logs response', async () => {
+      const query: ListUserActivityLogsDto = { page: 1, limit: 20 };
+
+      const expectedResult = {
+        data: [
+          {
+            id: 'log-1',
+            user_id: 'user-1',
+            user: {
+              id: 'user-1',
+              full_name: 'John Doe',
+              email: 'john@test.com',
+            },
+            event_type: 'login',
+            event_time: new Date(),
+            metadata: { ip: '192.168.1.1' },
+            created_at: new Date(),
+          },
+        ],
+        total: 1,
+        page: 1,
+        limit: 20,
+        totalPages: 1,
+      };
+
+      jest.spyOn(service, 'listUserActivityLogs').mockResolvedValue(expectedResult);
+
+      const result = await controller.listUserActivityLogs(query);
+
+      expect(result.data.length).toBe(1);
+      expect(result.data[0]).toHaveProperty('user');
+      expect(result.data[0].user?.full_name).toBe('John Doe');
+    });
+
+    it('should include pagination metadata in response', async () => {
+      const query: ListUserActivityLogsDto = { page: 2, limit: 50 };
+
+      const expectedResult = {
+        data: [],
+        total: 100,
+        page: 2,
+        limit: 50,
+        totalPages: 2,
+      };
+
+      jest.spyOn(service, 'listUserActivityLogs').mockResolvedValue(expectedResult);
+
+      const result = await controller.listUserActivityLogs(query);
+
+      expect(result).toHaveProperty('page', 2);
+      expect(result).toHaveProperty('limit', 50);
+      expect(result).toHaveProperty('total', 100);
+      expect(result).toHaveProperty('totalPages', 2);
+    });
+  });
+
+  describe('getUserManagementEnums', () => {
+    it('should call service.getUserManagementEnums', async () => {
+      const expectedResult = {
+        sort_fields: [{ label: 'Created At', value: 'created_at' }],
+        sort_orders: [
+          { label: 'ASC', value: 'ASC' },
+          { label: 'DESC', value: 'DESC' },
+        ],
+        account_statuses: [
+          { label: 'Active', value: 'active' },
+          { label: 'Inactive', value: 'inactive' },
+        ],
+        onboarding_statuses: [
+          { label: 'Not Started', value: 'not_started' },
+          { label: 'In Progress', value: 'in_progress' },
+          { label: 'Completed', value: 'completed' },
+        ],
+        genders: [
+          { label: 'Male', value: 'male' },
+          { label: 'Female', value: 'female' },
+          { label: 'Other', value: 'other' },
+        ],
+      };
+
+      jest.spyOn(service, 'getUserManagementEnums').mockReturnValue(expectedResult);
+
+      const result = await controller.getUserManagementEnums();
+
+      expect(service.getUserManagementEnums).toHaveBeenCalled();
+      expect(result).toEqual(expectedResult);
+    });
+
+    it('should return all enum categories', async () => {
+      const expectedResult = {
+        sort_fields: [],
+        sort_orders: [],
+        account_statuses: [],
+        onboarding_statuses: [],
+        genders: [],
+      };
+
+      jest.spyOn(service, 'getUserManagementEnums').mockReturnValue(expectedResult);
+
+      const result = await controller.getUserManagementEnums();
+
+      expect(result).toHaveProperty('sort_fields');
+      expect(result).toHaveProperty('sort_orders');
+      expect(result).toHaveProperty('account_statuses');
+      expect(result).toHaveProperty('onboarding_statuses');
+      expect(result).toHaveProperty('genders');
+    });
+
+    it('should return enums in label/value format', async () => {
+      const expectedResult = {
+        sort_fields: [
+          { label: 'Created At', value: 'created_at' },
+          { label: 'First Name', value: 'first_name' },
+        ],
+        sort_orders: [
+          { label: 'ASC', value: 'ASC' },
+          { label: 'DESC', value: 'DESC' },
+        ],
+        account_statuses: [
+          { label: 'Active', value: 'active' },
+          { label: 'Inactive', value: 'inactive' },
+        ],
+        onboarding_statuses: [
+          { label: 'Not Started', value: 'not_started' },
+          { label: 'In Progress', value: 'in_progress' },
+          { label: 'Completed', value: 'completed' },
+        ],
+        genders: [
+          { label: 'Male', value: 'male' },
+          { label: 'Female', value: 'female' },
+          { label: 'Other', value: 'other' },
+        ],
+      };
+
+      jest.spyOn(service, 'getUserManagementEnums').mockReturnValue(expectedResult);
+
+      const result = await controller.getUserManagementEnums();
+
+      // Verify structure for each enum category
+      result.sort_fields.forEach((field: any) => {
+        expect(field).toHaveProperty('label');
+        expect(field).toHaveProperty('value');
+      });
+
+      result.sort_orders.forEach((order: any) => {
+        expect(order).toHaveProperty('label');
+        expect(order).toHaveProperty('value');
+      });
+
+      result.account_statuses.forEach((status: any) => {
+        expect(status).toHaveProperty('label');
+        expect(status).toHaveProperty('value');
+      });
+
+      result.onboarding_statuses.forEach((status: any) => {
+        expect(status).toHaveProperty('label');
+        expect(status).toHaveProperty('value');
+      });
+
+      result.genders.forEach((gender: any) => {
+        expect(gender).toHaveProperty('label');
+        expect(gender).toHaveProperty('value');
+      });
+    });
+
+    it('should return properly capitalized labels', async () => {
+      const expectedResult = {
+        sort_fields: [{ label: 'Created At', value: 'created_at' }],
+        sort_orders: [
+          { label: 'ASC', value: 'ASC' },
+          { label: 'DESC', value: 'DESC' },
+        ],
+        account_statuses: [{ label: 'Active', value: 'active' }],
+        onboarding_statuses: [{ label: 'Not Started', value: 'not_started' }],
+        genders: [{ label: 'Male', value: 'male' }],
+      };
+
+      jest.spyOn(service, 'getUserManagementEnums').mockReturnValue(expectedResult);
+
+      const result = await controller.getUserManagementEnums();
+
+      expect(result.sort_fields[0].label).toBe('Created At');
+      expect(result.account_statuses[0].label).toBe('Active');
+      expect(result.onboarding_statuses[0].label).toBe('Not Started');
     });
   });
 });

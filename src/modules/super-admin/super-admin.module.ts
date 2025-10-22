@@ -3,7 +3,7 @@ import { AdminAuthModule } from './auth/auth.module';
 import { UserManagementModule } from './user-management/user-management.module';
 
 /**
- * AdminDashboardModule
+ * SuperAdminModule
  * --------------------
  * Purpose:
  * - Container for admin/admin features.
@@ -19,5 +19,5 @@ import { UserManagementModule } from './user-management/user-management.module';
   controllers: [],
   providers: [],
 })
-export class AdminDashboardModule {}
+export class SuperAdminModule {}
 
