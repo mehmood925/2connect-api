@@ -1,14 +1,26 @@
 import { ApiProperty } from '@nestjs/swagger';
-import { IsNotEmpty, IsObject } from 'class-validator';
+import { IsNotEmpty, IsObject, IsString } from 'class-validator';
 
 export class decideMatchDto {
   @ApiProperty({ example: 'approved' })
   @IsNotEmpty()
-  @IsObject()
+  @IsString()
   status: string;
 
   @ApiProperty({ example: 'uuid' })
   @IsNotEmpty()
-  @IsObject()
+  @IsString()
+  match_id: string;
+}
+
+export class submitMatchFeedbackDto {
+  @ApiProperty({ example: 'feedback' })
+  @IsNotEmpty()
+  @IsString()
+  feedback: string;
+
+  @ApiProperty({ example: 'uuid' })
+  @IsNotEmpty()
+  @IsString()
   match_id: string;
 }

@@ -69,7 +69,7 @@ export class WebhooksService {
    */
   async summaryReadyWebhook(body: SummaryReadyDto) {
     console.log('++++++ SUMMARY READY WEBHOOK ++++++++++');
-    console.log({timestamp: new Date(Date.now())});
+    console.log({ timestamp: new Date(Date.now()) });
     console.log({ body });
     const { user_id, summary } = body || ({} as SummaryReadyDto);
     if (!user_id || !summary) {
@@ -149,7 +149,7 @@ export class WebhooksService {
    */
   async userMatchesReadyWebhook(body: UserMatchesReadyWebhookDto) {
     console.log('+++++ USER MATCHES FOUND WEBHOOK ++++++');
-    console.log({timestamp: new Date(Date.now())});
+    console.log({ timestamp: new Date(Date.now()) });
     console.log({ body });
     console.log({ matches: body.matches });
 
@@ -281,7 +281,7 @@ export class WebhooksService {
       userId: String(userId),
       count: String(length),
     };
-    
+
     // const tokens = await this.notificationService.getFcmTokens(userId);
     // if (Array.isArray(tokens) && tokens.length > 0) {
     const resp = await this.notificationService.sendToUser(
@@ -320,7 +320,7 @@ export class WebhooksService {
    */
   async matchesReadyWebhook(body: MatchesReadyWebhookDto) {
     console.log('++++++++ MATCHES FOUND WEBHOOK ++++++++');
-    console.log({timestamp: new Date(Date.now())});
+    console.log({ timestamp: new Date(Date.now()) });
     console.log({ body });
 
     const { batch_id, matches } = body || ({} as MatchesReadyWebhookDto);
@@ -618,7 +618,7 @@ export class WebhooksService {
       message: 'ok',
       result: {
         response1,
-        response2
+        response2,
       },
     };
   }

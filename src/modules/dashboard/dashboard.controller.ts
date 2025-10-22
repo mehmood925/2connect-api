@@ -4,7 +4,7 @@ import { ApiTags, ApiResponse, ApiBearerAuth, ApiBody } from '@nestjs/swagger';
 import type { Response } from 'express';
 import { RESPONSES } from 'src/common/responses';
 import { DashboardService } from 'src/modules/dashboard/dashboard.service';
-import { decideMatchDto } from 'src/modules/dashboard/dto/dashboard.dto';
+import { decideMatchDto, submitMatchFeedbackDto } from 'src/modules/dashboard/dto/dashboard.dto';
 
 /**
  * DashboardController
@@ -84,7 +84,11 @@ export class DashboardController {
     description: RESPONSES.onboardingMatchesSuccess.message,
     example: RESPONSES.onboardingMatchesSuccess,
   })
-  async decideMatch(@Request() req, @Body() body: any, @Res({ passthrough: true }) res: Response) {
+  async decideMatch(
+    @Request() req,
+    @Body() body: decideMatchDto,
+    @Res({ passthrough: true }) res: Response,
+  ) {
     const userId = req.user.id;
     const matchId = req.body.match_id;
     const status = body.status;
@@ -141,6 +145,41 @@ export class DashboardController {
   async aiMatchAnalytics(@Request() req, @Res({ passthrough: true }) res: Response) {
     const userId = req.user.id;
     const response = await this.dashboardService.aiMatchAnalytics(userId);
+    return response;
+  }
+
+  /**
+   * submitMatchFeedback endpoint
+   * ----------------------------
+   * Purpose:
+   * - Accepts feedback for a specific match from the logged-in user.
+   * - Verifies the user via JWT guard.
+   * - Extracts `match_id` and `feedback` from the request body (DTO validated).
+   * - Calls the service to decide whether the user is A or B and update the right column.
+   * Response:
+   * - Returns the updated match record (or a shaped object) from the service.
+   * Notes:
+   * - Uses `@Res({ passthrough: true })` so we return JSON normally.
+   * - DTO should validate presence and length of `match_id` and `feedback`.
+   */
+  @Post('submit-match-feedback')
+  @HttpCode(200)
+  @UseGuards(AuthGuard('jwt'))
+  @ApiBearerAuth()
+  @ApiResponse({
+    status: RESPONSES.onboardingMatchesSuccess.code,
+    description: RESPONSES.onboardingMatchesSuccess.message,
+    example: RESPONSES.onboardingMatchesSuccess,
+  })
+  async submitMatchFeedback(
+    @Request() req,
+    @Body() body: submitMatchFeedbackDto,
+    @Res({ passthrough: true }) res: Response,
+  ) {
+    const userId = req.user.id;
+    const match_id = body.match_id;
+    const feedback = body.feedback;
+    const response = await this.dashboardService.submitMatchFeedback(userId, match_id, feedback);
     return response;
   }
 }
