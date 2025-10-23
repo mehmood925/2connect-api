@@ -49,7 +49,7 @@ export class UserManagementService {
     @InjectModel(UserDocument) private readonly userDocumentModel: typeof UserDocument,
     @InjectModel(UserSummaries) private readonly userSummariesModel: typeof UserSummaries,
     @InjectModel(UserActivityLog) private readonly userActivityLogModel: typeof UserActivityLog,
-  ) {}
+  ) { }
 
   /**
    * List users with pagination, filtering, and sorting.
@@ -202,7 +202,18 @@ export class UserManagementService {
 
     const results = await this.userModel.findAll({
       where,
-      attributes: ['id', 'first_name', 'last_name', 'email', 'gender', 'date_of_birth'],
+      attributes: [
+        'id',
+        'first_name',
+        'last_name',
+        'email',
+        'gender',
+        'date_of_birth',
+        'onboarding_status',
+        'is_active',
+        'created_at',
+        'updated_at',
+      ],
       include: [{ association: 'role', required: true }],
       limit: validLimit,
       subQuery: false,
@@ -219,6 +230,12 @@ export class UserManagementService {
       email: user.email,
       gender: user.gender ? capitalizeFirstLetter(user.gender) : null,
       age: user.date_of_birth ? calculateAge(user.date_of_birth) : null,
+      onboarding_status: user.onboarding_status
+        ? formatOnboardingStatus(user.onboarding_status)
+        : null,
+      account_status: formatAccountStatus(user.is_active),
+      created_at: user.created_at,
+      updated_at: user.updated_at,
     }));
 
     return {
@@ -310,14 +327,14 @@ export class UserManagementService {
     // Format summary
     const formattedSummary = summary
       ? {
-          id: summary.id,
-          user_id: summary.user_id,
-          summary_text: summary.summary,
-          status: summary.status || null,
-          version: summary.version || null,
-          created_at: summary.created_at,
-          updated_at: summary.updated_at,
-        }
+        id: summary.id,
+        user_id: summary.user_id,
+        summary_text: summary.summary,
+        status: summary.status || null,
+        version: summary.version || null,
+        created_at: summary.created_at,
+        updated_at: summary.updated_at,
+      }
       : null;
 
     return {
@@ -374,10 +391,10 @@ export class UserManagementService {
       user_id: log.user_id,
       user: log.user
         ? {
-            id: log.user.id,
-            full_name: `${log.user.first_name} ${log.user.last_name}`,
-            email: log.user.email,
-          }
+          id: log.user.id,
+          full_name: `${log.user.first_name} ${log.user.last_name}`,
+          email: log.user.email,
+        }
         : null,
       event_type: log.event_type,
       event_time: log.event_time,
@@ -386,8 +403,7 @@ export class UserManagementService {
     }));
 
     this.logger.debug(
-      `Listed user activity logs - Page: ${page}, Total: ${count}${
-        user_id ? `, User: ${user_id}` : ''
+      `Listed user activity logs - Page: ${page}, Total: ${count}${user_id ? `, User: ${user_id}` : ''
       }`,
     );
 

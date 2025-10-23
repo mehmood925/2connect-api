@@ -400,8 +400,8 @@ describe('UserManagementService', () => {
       const dto: SearchUsersDto = { query: 'john' };
       const result = await service.searchUsers(dto);
 
-      const keys = Object.keys(result.data[0]);
-      expect(keys.length).toBe(5); // id, full_name, email, gender, age
+  const keys = Object.keys(result.data[0]);
+  expect(keys.length).toBe(9); // id, full_name, email, gender, age, onboarding_status, account_status, created_at, updated_at
     });
 
     it('should capitalize gender in search results', async () => {
