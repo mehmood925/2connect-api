@@ -1044,4 +1044,50 @@ describe('UserManagementService', () => {
       });
     });
   });
+
+  describe('setUserActiveStatus', () => {
+    it('should activate/deactivate a user successfully', async () => {
+      const mockUser: any = {
+        id: 'user-1',
+        first_name: 'John',
+        last_name: 'Doe',
+        email: 'john@test.com',
+        gender: 'male',
+        date_of_birth: new Date('1990-01-01'),
+        role: { id: 'role-1', title: RoleEnum.USER },
+        is_email_verified: true,
+        email_notifications: true,
+        allow_matching: true,
+        created_at: new Date(),
+        updated_at: new Date(),
+        update: jest.fn().mockResolvedValue(true),
+      };
+
+      jest.spyOn(userModel, 'findByPk').mockResolvedValue(mockUser as any);
+
+      const result = await service.setUserActiveStatus({ user_id: 'user-1', is_active: false });
+
+      expect(userModel.findByPk).toHaveBeenCalledWith('user-1', expect.any(Object));
+      expect(result).toHaveProperty('user');
+      expect(result.user).toHaveProperty('is_active', false);
+    });
+
+    it('should throw NotFoundException when user does not exist', async () => {
+      jest.spyOn(userModel, 'findByPk').mockResolvedValue(null);
+
+      await expect(
+        service.setUserActiveStatus({ user_id: 'nonexistent', is_active: true }),
+      ).rejects.toThrow(NotFoundException);
+    });
+
+    it('should throw NotFoundException when trying to change admin user', async () => {
+      const mockAdmin: any = { id: 'admin-1', role: { id: 'role-1', title: RoleEnum.ADMIN } };
+
+      jest.spyOn(userModel, 'findByPk').mockResolvedValue(mockAdmin as any);
+
+      await expect(
+        service.setUserActiveStatus({ user_id: 'admin-1', is_active: false }),
+      ).rejects.toThrow(NotFoundException);
+    });
+  });
 });

@@ -22,6 +22,7 @@ import {
 import { ListUserActivityLogsDto } from './dto/list-user-activity-logs.dto';
 import { ListUsersDto } from './dto/list-users.dto';
 import { SearchUsersDto } from './dto/search-users.dto';
+import { SetUserActivationDto } from './dto/set-user-activation.dto';
 
 /**
  * UserManagementService
@@ -447,5 +448,65 @@ export class UserManagementService {
         value,
       })),
     };
+  }
+
+  /**
+   * Activate or deactivate a user account.
+   * Inputs: Dto with user_id and is_active flag.
+   * Returns: formatted user object (same shape as getUserDetail().user)
+   * Throws: NotFoundException if user not found or is admin
+   */
+  async setUserActiveStatus(data: SetUserActivationDto) {
+    const { user_id: userId, is_active: isActive } = data;
+
+    const user = await this.userModel.findByPk(userId, {
+      include: [{ association: 'role', required: true }],
+    });
+
+    if (!user) {
+      this.logger.warn(`User not found for activation: ${userId}`);
+      throw new NotFoundException('User not found');
+    }
+
+    // Prevent toggling admin users
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-member-access
+    if ((user.role as any)?.title === RoleEnum.ADMIN) {
+      this.logger.warn(`Attempt to change activation for admin user: ${userId}`);
+      throw new NotFoundException('User not found');
+    }
+
+    // Update is_active flag
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-call, @typescript-eslint/no-unsafe-member-access
+    await (user as any).update({ is_active: isActive });
+
+    // Return formatted user (minimal fields matching getUserDetail.user)
+    const formattedUser = {
+      id: user.id,
+      full_name: `${user.first_name} ${user.last_name}`,
+      email: user.email,
+      gender: user.gender ? capitalizeFirstLetter(user.gender) : null,
+      age: user.date_of_birth ? calculateAge(user.date_of_birth) : null,
+      date_of_birth: user.date_of_birth,
+      bio: user.bio || null,
+      objective: user.objective || null,
+      avatar: user.avatar || null,
+      linkedin_profile: user.linkedin_profile || null,
+      onboarding_status: user.onboarding_status
+        ? formatOnboardingStatus(user.onboarding_status)
+        : null,
+      is_active: isActive,
+      account_status: formatAccountStatus(isActive),
+      is_email_verified: user.is_email_verified,
+      email_notifications: user.email_notifications,
+      allow_matching: user.allow_matching,
+      timezone: user.timezone || null,
+      last_login_at: user.last_login_at || null,
+      created_at: user.created_at,
+      updated_at: user.updated_at,
+    };
+
+    this.logger.debug(`Set user active status: ${userId} -> ${isActive}`);
+
+    return { user: formattedUser };
   }
 }

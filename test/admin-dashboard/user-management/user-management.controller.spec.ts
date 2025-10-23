@@ -36,6 +36,7 @@ describe('UserManagementController', () => {
             getUserDetail: jest.fn(),
             listUserActivityLogs: jest.fn(),
             getUserManagementEnums: jest.fn(),
+            setUserActiveStatus: jest.fn(),
           },
         },
       ],
@@ -616,4 +617,34 @@ describe('UserManagementController', () => {
       expect(result.onboarding_statuses[0].label).toBe('Not Started');
     });
   });
+
+  describe('setUserActivation', () => {
+    it('should call service.setUserActiveStatus with body and return result', async () => {
+      const body = { user_id: 'user-1', is_active: true };
+
+      const expectedResult = {
+        user: {
+          id: 'user-1',
+          full_name: 'John Doe',
+          is_active: true,
+        },
+      };
+
+  jest.spyOn(service, 'setUserActiveStatus').mockResolvedValue(expectedResult as any);
+
+      const result = await controller.setUserActivation(body as any);
+
+      expect(service.setUserActiveStatus).toHaveBeenCalledWith(body);
+      expect(result).toEqual(expectedResult);
+    });
+
+    it('should propagate errors from service (e.g., NotFound)', async () => {
+      const body = { user_id: 'nonexistent', is_active: false };
+
+      jest.spyOn(service, 'setUserActiveStatus').mockRejectedValue(new Error('User not found'));
+
+      await expect(controller.setUserActivation(body as any)).rejects.toThrow('User not found');
+    });
+  });
+
 });

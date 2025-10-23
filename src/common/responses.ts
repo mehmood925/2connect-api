@@ -916,6 +916,24 @@ export const RESPONSES = {
       totalPages: 1,
     },
   },
+  setUserActivationSuccess: {
+    code: 200,
+    message: 'success',
+    result: {
+      user: {
+        id: '9bee8425-8acb-4c12-8631-9e609ef4c4fb',
+        full_name: 'Liam Parker',
+        email: 'liam.parker@email.com',
+        gender: 'Male',
+        age: 24,
+        onboarding_status: 'Completed',
+        account_status: 'Active',
+        is_active: true,
+        created_at: '2025-05-25T09:18:37.000Z',
+        updated_at: '2025-05-25T09:18:37.000Z',
+      },
+    },
+  },
   userManagementEnumsSuccess: {
     code: 200,
     message: 'success',

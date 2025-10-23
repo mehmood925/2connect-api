@@ -1,4 +1,4 @@
-import { Controller, Get, Param, Query, UseGuards } from '@nestjs/common';
+import { Controller, Get, Param, Query, UseGuards, Patch, Body, BadRequestException } from '@nestjs/common';
 import { ApiBearerAuth, ApiResponse, ApiTags } from '@nestjs/swagger';
 import { Roles } from 'src/common/decorators/roles.decorator';
 import { RoleEnum } from 'src/common/enums';
@@ -10,6 +10,7 @@ import { ListUserActivityLogsDto } from './dto/list-user-activity-logs.dto';
 import { ListUsersDto } from './dto/list-users.dto';
 import { SearchUsersDto } from './dto/search-users.dto';
 import { UserDetailDto } from './dto/user-detail.dto';
+import { SetUserActivationDto } from './dto/set-user-activation.dto';
 import { UserManagementService } from './user-management.service';
 
 /**
@@ -140,6 +141,31 @@ export class UserManagementController {
   })
   async listUserActivityLogs(@Query() query: ListUserActivityLogsDto) {
     return this.userManagementService.listUserActivityLogs(query);
+  }
+
+  /**
+   * Activate or deactivate a user account.
+   * Endpoint: PATCH /api/admin/users/change-activation
+   * Body: { user_id: string, is_active: boolean }
+   */
+  @Patch('change-activation')
+  @ApiResponse({
+    status: 200,
+    description: 'User activation status updated successfully',
+    example: RESPONSES.setUserActivationSuccess,
+  })
+  @ApiResponse({
+    status: 400,
+    description: 'Bad request - missing user_id or is_active',
+    example: RESPONSES.badRequest,
+  })
+  @ApiResponse({
+    status: 404,
+    description: 'User not found',
+    example: RESPONSES.userNotFound,
+  })
+  async setUserActivation(@Body() body: SetUserActivationDto) {
+    return this.userManagementService.setUserActiveStatus(body);
   }
 
   /**
