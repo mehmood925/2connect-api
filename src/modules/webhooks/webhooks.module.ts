@@ -8,7 +8,9 @@ import { AiConversation } from 'src/common/entities/ai-conversation.entity';
 import { Message } from 'src/common/entities/message.entity';
 import { Match } from 'src/common/entities/match.entity';
 import { NotificationService } from 'src/modules/notifications/notification.service';
+import { UserActivityLogsService } from 'src/modules/user-activity-logs/user-activity-logs.service';
 import { UserFcmToken } from 'src/common/entities/user-fcm-token.entity';
+import { UserActivityLog } from 'src/common/entities/user-activity-log.entity';
 
 @Module({
   imports: [
@@ -19,9 +21,10 @@ import { UserFcmToken } from 'src/common/entities/user-fcm-token.entity';
       Match,
       AiConversation,
       Message,
+      UserActivityLog,
     ]),
   ],
   controllers: [WebhooksController],
-  providers: [WebhooksService, NotificationService],
+  providers: [WebhooksService, NotificationService, UserActivityLogsService],
 })
 export class WebhooksModule {}

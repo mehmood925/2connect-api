@@ -851,7 +851,7 @@ export const newApprovalTemplate = `<!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0
                                                   "
                                                 >
                                                   Great news — you got approved
-                                                  by ryan.
+                                                  by {{approver}}.
                                                 </p>
                                               </td>
                                             </tr>

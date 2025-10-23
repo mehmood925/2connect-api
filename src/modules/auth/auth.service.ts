@@ -685,7 +685,14 @@ export class AuthService {
       // 4) Create new reset code
       const verificationCode = await this.createCode(user.id, CodeTypeEnum.PASSWORD_RESET, t);
 
-      // 5) Return code details
+      // 5) send email
+      const response = await this.mailService.sendForgotPasswordEmail(
+        user.email,
+        verificationCode.code,
+      );
+
+      console.log({ response_from_email: response });
+      // 6) Return code details
       return {
         password_reset_code: verificationCode.code,
         expires_at: verificationCode.expires_at,
