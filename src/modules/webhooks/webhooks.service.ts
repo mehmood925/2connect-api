@@ -28,7 +28,13 @@ import {
   SummaryReadyDto,
   AiChatReadyDto,
 } from 'src/modules/webhooks/dto/webhooks.dto';
-import { MatchBatchStatusEnum, MatchStatusEnum, ConversationStatusEnum } from 'src/common/enums';
+import {
+  MatchBatchStatusEnum,
+  MatchStatusEnum,
+  ConversationStatusEnum,
+  UserActivityEventsEnum,
+} from 'src/common/enums';
+import { UserActivityLogsService } from 'src/modules/user-activity-logs/user-activity-logs.service';
 
 @Injectable()
 export class WebhooksService {
@@ -51,6 +57,7 @@ export class WebhooksService {
     private matchModel: typeof Match,
 
     private readonly notificationService: NotificationService,
+    private readonly userActivityLogsService: UserActivityLogsService,
   ) {}
 
   /**
@@ -216,7 +223,6 @@ export class WebhooksService {
 
         // 3c) prepare only missing rows; normalize as (A=user_id, B=target)
         const toInsertTargets = targetIds.filter(tid => !existingSet.has(pairKey(user_id, tid)));
-
         if (toInsertTargets.length === 0) {
           return [] as Match[];
         }
@@ -247,6 +253,23 @@ export class WebhooksService {
           returning: true,
           transaction: tx,
         });
+
+        // 3d) insert activity log
+        await this.userActivityLogsService.insertActivityLog(
+          UserActivityEventsEnum.NEW_MATCH_FOUND,
+          user_id,
+          tx,
+        );
+
+        await Promise.allSettled(
+          toInsertTargets.map(uid =>
+            this.userActivityLogsService.insertActivityLog(
+              UserActivityEventsEnum.NEW_MATCH_FOUND,
+              uid,
+              tx,
+            ),
+          ),
+        );
 
         return created;
       });
@@ -441,6 +464,16 @@ export class WebhooksService {
           transaction: tx,
         });
 
+        // 5) insert activity logs
+        await Promise.allSettled(
+          ids.map(uid =>
+            this.userActivityLogsService.insertActivityLog(
+              UserActivityEventsEnum.NEW_MATCH_FOUND,
+              uid,
+              tx,
+            ),
+          ),
+        );
         return created;
       });
     }
@@ -551,6 +584,18 @@ export class WebhooksService {
 
         // Insert messages in bulk
         const created = await this.messageModel.bulkCreate(rows, { transaction: tx });
+
+        // insert activity log
+        await this.userActivityLogsService.insertActivityLog(
+          UserActivityEventsEnum.AI_TO_AI_CONVERSATION_INITIATED,
+          initiator_id,
+          tx,
+        );
+        await this.userActivityLogsService.insertActivityLog(
+          UserActivityEventsEnum.AI_TO_AI_CONVERSATION_INITIATED,
+          responder_id,
+          tx,
+        );
 
         return { conversation: conv, savedMessages: created };
       },

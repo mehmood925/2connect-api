@@ -6,10 +6,11 @@ import { DailyAnalytics } from 'src/common/entities/daily-analytics.entity';
 import { Match } from 'src/common/entities/match.entity';
 import { User } from 'src/common/entities/user.entity';
 import { UserActivityLog } from 'src/common/entities/user-activity-log.entity';
+import { MailService } from 'src/modules/mail/mail.service';
 
 @Module({
   imports: [SequelizeModule.forFeature([DailyAnalytics, UserActivityLog, Match, User])],
   controllers: [DashboardController],
-  providers: [DashboardService],
+  providers: [DashboardService, MailService],
 })
 export class DashboardModule {}

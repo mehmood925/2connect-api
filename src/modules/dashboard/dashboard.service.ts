@@ -9,6 +9,7 @@ import { Op, Transaction } from 'sequelize';
 import { Sequelize } from 'sequelize-typescript';
 import { User } from 'src/common/entities/user.entity';
 import { Match } from 'src/common/entities/match.entity';
+import { MailService } from 'src/modules/mail/mail.service';
 
 type MatchDecision = 'pending' | 'approved' | 'declined';
 type MatchStatus = 'pending' | 'approved' | 'declined';
@@ -21,7 +22,7 @@ export class DashboardService {
 
     @InjectModel(User)
     private readonly userModel: typeof User,
-
+    private readonly mailService: MailService,
     // Transaction manager
     private readonly sequelize: Sequelize,
   ) {}
@@ -185,6 +186,15 @@ export class DashboardService {
       const isUserA = match.user_a_id === userId;
       const myField = isUserA ? 'user_a_decision' : 'user_b_decision';
 
+      let otherUserId;
+      let thisUserId;
+      if (isUserA) {
+        otherUserId = match.user_b_id;
+        thisUserId = match.user_a_id;
+      } else {
+        otherUserId = match.user_a_id;
+        thisUserId = match.user_b_id;
+      }
       // 2) Only allow decision if still pending
       // if (match[myField] !== 'pending' || match[myField] !== null ) {
       //   throw new BadRequestException('You have already decided this match');
@@ -239,6 +249,26 @@ export class DashboardService {
         );
       }
 
+      if (decision === 'approved') {
+        const otherUaer: any = await this.userModel.findOne({
+          where: { id: otherUserId },
+          attributes: ['email'],
+          transaction: tx,
+        });
+
+        const thisUser: any = await this.userModel.findOne({
+          where: { id: thisUserId },
+          attributes: ['first_name'],
+          transaction: tx,
+        });
+
+        // 5) send email
+        const response = await this.mailService.sendAwaitingResponseEmail(
+          otherUaer.email,
+          thisUser.first_name,
+        );
+        console.log({ response });
+      }
       // return a compact shape
       return {
         id: updated.id,
