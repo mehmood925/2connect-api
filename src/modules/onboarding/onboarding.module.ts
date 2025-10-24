@@ -14,6 +14,8 @@ import { UserService } from 'src/modules/user/user.service';
 import { NotificationService } from 'src/modules/notifications/notification.service';
 import { UserDocument } from 'src/common/entities/user-document.entity';
 import { UserActivityLogsModule } from 'src/modules/user-activity-logs/user-activity-logs.module';
+import { DailyAnalyticsService } from 'src/modules/daily-analytics/daily-analytics.service';
+import { DailyAnalytics } from 'src/common/entities/daily-analytics.entity';
 
 @Module({
   imports: [
@@ -27,9 +29,10 @@ import { UserActivityLogsModule } from 'src/modules/user-activity-logs/user-acti
       UserFcmToken,
       UserSummaries,
       UserDocument,
+      DailyAnalytics,
     ]),
   ],
   controllers: [OnBoardingController],
-  providers: [OnBoardingService, S3Service, UserService, NotificationService],
+  providers: [OnBoardingService, S3Service, UserService, NotificationService, DailyAnalyticsService],
 })
 export class OnBoardingModule {}
