@@ -31,6 +31,7 @@ import { S3Service } from 'src/common/utils/s3.service';
 import { UserDocument } from 'src/common/entities/user-document.entity';
 import { dobFromAge } from 'src/common/utils/dob.util';
 import { UserActivityLogsService } from 'src/modules/user-activity-logs/user-activity-logs.service';
+import { DailyAnalyticsService } from 'src/modules/daily-analytics/daily-analytics.service';
 import { OnboardingStatusEnum, SummaryStatusEnum, UserActivityEventsEnum } from 'src/common/enums';
 
 @Injectable()
@@ -43,6 +44,7 @@ export class OnBoardingService {
     private onboardingSectionModel: typeof OnboardingSection,
 
     private readonly userActivityLogsService: UserActivityLogsService,
+    private readonly dailyAnalyticsService: DailyAnalyticsService,
     @InjectModel(UserSummaries)
     private userSummaryModel: typeof UserSummaries,
 
@@ -345,6 +347,11 @@ export class OnBoardingService {
       if (progress >= 100) {
         userUpdatePayload.onboarding_status = 'completed';
 
+        // daily analytics entry
+        await this.dailyAnalyticsService.bumpToday('onboarding_completed', {
+          by: 1,
+          transaction: t,
+        });
         // user activity
         await this.userActivityLogsService.insertActivityLog(
           UserActivityEventsEnum.ONBOARDING_COMPLETED,
@@ -616,6 +623,8 @@ export class OnBoardingService {
       );
       console.log({ response_from_ai_service_request_ai_summary: resp.data });
       await this.sequelize.transaction(async (t: Transaction) => {
+        // daily analytics entry
+        await this.dailyAnalyticsService.bumpToday('summaries_created', { by: 1, transaction: t });
         // activity log
         await this.userActivityLogsService.insertActivityLog(
           UserActivityEventsEnum.AI_SUMMARY_REQUESTED,
@@ -661,7 +670,9 @@ export class OnBoardingService {
       console.log({ response_from_ai_service_approve_ai_summary: resp.data });
 
       await this.sequelize.transaction(async (t: Transaction) => {
-        // activity log
+        // daily analytics entry
+        await this.dailyAnalyticsService.bumpToday('personas_created', { by: 1, transaction: t });
+        // activity log (Persona updated)
         await this.userActivityLogsService.insertActivityLog(
           UserActivityEventsEnum.AI_SUMMARY_APPROVED,
           userId,

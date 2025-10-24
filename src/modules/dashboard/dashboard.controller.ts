@@ -1,6 +1,16 @@
-import { Controller, UseGuards, Request, Res, HttpCode, Get, Body, Post } from '@nestjs/common';
+import {
+  Controller,
+  UseGuards,
+  Request,
+  Res,
+  HttpCode,
+  Get,
+  Body,
+  Post,
+  Query,
+} from '@nestjs/common';
 import { AuthGuard } from '@nestjs/passport';
-import { ApiTags, ApiResponse, ApiBearerAuth, ApiBody } from '@nestjs/swagger';
+import { ApiTags, ApiResponse, ApiBearerAuth, ApiBody, ApiQuery } from '@nestjs/swagger';
 import type { Response } from 'express';
 import { RESPONSES } from 'src/common/responses';
 import { DashboardService } from 'src/modules/dashboard/dashboard.service';
@@ -180,6 +190,56 @@ export class DashboardController {
     const match_id = body.match_id;
     const feedback = body.feedback;
     const response = await this.dashboardService.submitMatchFeedback(userId, match_id, feedback);
+    return response;
+  }
+
+  /**
+   * recentAgentActivity endpoint
+   * ----------------------------
+   * Purpose:
+   * - Returns recent agent/user activity for the last 7 days for the logged-in user.
+   * - Verifies the user via JWT guard.
+   * - Reads pagination from query: `page` and `limit` (validated via DTO or defaults).
+   * - Delegates to service which filters only dashboard-relevant event types and time range.
+   * Response:
+   * - Paginated list with items, page meta, and time window (ISO).
+   * Notes:
+   * - Uses `@Res({ passthrough: true })` so we return JSON normally.
+   * - Prefer a Query DTO with class-validator for `page` and `limit` (optional).
+   */
+  @Get('recent-agent-activity')
+  @HttpCode(200)
+  @UseGuards(AuthGuard('jwt'))
+  @ApiBearerAuth()
+  @ApiResponse({
+    status: 200,
+    description: 'Recent agent activity fetched successfully',
+  })
+  @ApiQuery({
+    name: 'page',
+    required: false,
+    type: Number,
+    example: 1,
+    description: '1-based page number',
+  })
+  @ApiQuery({
+    name: 'limit',
+    required: false,
+    type: Number,
+    example: 10,
+    description: 'Items per page (max 100)',
+  })
+  async recentAgentActivity(
+    @Request() req,
+    @Query('page') page?: number,
+    @Query('limit') limit?: number,
+    //@Res({ passthrough: true }) res: Response,
+  ) {
+    const userId = req.user.id;
+    const currentPage = Number.isFinite(+page!) && +page! > 0 ? +page! : 1;
+    const pageSize = Number.isFinite(+limit!) && +limit! > 0 ? +limit! : 10;
+
+    const response = await this.dashboardService.recentAgentActivity(userId, currentPage, pageSize);
     return response;
   }
 }

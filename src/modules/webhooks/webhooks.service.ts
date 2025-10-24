@@ -22,6 +22,7 @@ import { AiConversation } from 'src/common/entities/ai-conversation.entity';
 import { Message } from 'src/common/entities/message.entity';
 import { Match } from 'src/common/entities/match.entity';
 import { NotificationService } from 'src/modules/notifications/notification.service';
+import { DailyAnalyticsService } from 'src/modules/daily-analytics/daily-analytics.service';
 import {
   UserMatchesReadyWebhookDto,
   MatchesReadyWebhookDto,
@@ -57,6 +58,7 @@ export class WebhooksService {
     private matchModel: typeof Match,
 
     private readonly notificationService: NotificationService,
+    private readonly dailyAnalyticsService: DailyAnalyticsService,
     private readonly userActivityLogsService: UserActivityLogsService,
   ) {}
 
@@ -121,16 +123,12 @@ export class WebhooksService {
       summary: summaryStr,
     };
 
-    // const tokens = await this.notificationService.getFcmTokens(user_id);
-    // if (Array.isArray(tokens) && tokens.length > 0) {
     const response = await this.notificationService.sendToUser(
       String(user_id),
-      //tokens,
       'Your AI summary is ready',
       'Tap to review and approve.',
       data,
     );
-    // }
 
     return response;
   }
@@ -254,13 +252,14 @@ export class WebhooksService {
           transaction: tx,
         });
 
-        // 3d) insert activity log
+        // 3d.i) insert activity log (New match found)
         await this.userActivityLogsService.insertActivityLog(
           UserActivityEventsEnum.NEW_MATCH_FOUND,
           user_id,
           tx,
         );
 
+        // 3d.ii) insert activity log (New match found)
         await Promise.allSettled(
           toInsertTargets.map(uid =>
             this.userActivityLogsService.insertActivityLog(
@@ -270,6 +269,11 @@ export class WebhooksService {
             ),
           ),
         );
+        // daily analytics entry
+        await this.dailyAnalyticsService.bumpToday('matches_total', {
+          by: toInsertTargets.length,
+          transaction: tx,
+        });
 
         return created;
       });
@@ -305,16 +309,12 @@ export class WebhooksService {
       count: String(length),
     };
 
-    // const tokens = await this.notificationService.getFcmTokens(userId);
-    // if (Array.isArray(tokens) && tokens.length > 0) {
     const resp = await this.notificationService.sendToUser(
       String(userId),
-      //     tokens,
       'Your Matches are ready',
       'Tap to review.',
       data,
     );
-    // }
     return resp;
   }
 
@@ -464,7 +464,12 @@ export class WebhooksService {
           transaction: tx,
         });
 
-        // 5) insert activity logs
+        // daily analytics entry
+        await this.dailyAnalyticsService.bumpToday('matches_total', {
+          by: ids.length,
+          transaction: tx,
+        });
+        // 5) insert activity logs (New Match Found)
         await Promise.allSettled(
           ids.map(uid =>
             this.userActivityLogsService.insertActivityLog(
@@ -585,7 +590,7 @@ export class WebhooksService {
         // Insert messages in bulk
         const created = await this.messageModel.bulkCreate(rows, { transaction: tx });
 
-        // insert activity log
+        // insert activity log (AI Chat Initiated)
         await this.userActivityLogsService.insertActivityLog(
           UserActivityEventsEnum.AI_TO_AI_CONVERSATION_INITIATED,
           initiator_id,
@@ -634,28 +639,20 @@ export class WebhooksService {
     };
 
     // Send to initiator (user_a)
-    // const user_a_tokens = await this.notificationService.getFcmTokens(conversation.user_a_id);
-    // if (Array.isArray(user_a_tokens) && user_a_tokens.length > 0) {
     const response1 = await this.notificationService.sendToUser(
       String(conversation.user_a_id),
-      //     user_a_tokens,
       'New AI chat',
       'Tap to view conversation.',
       data,
     );
-    // }
 
     // Send to responder (user_b)
-    // const user_b_tokens = await this.notificationService.getFcmTokens(conversation.user_b_id);
-    // if (Array.isArray(user_b_tokens) && user_b_tokens.length > 0) {
     const response2 = await this.notificationService.sendToUser(
       String(conversation.user_b_id),
-      //     user_b_tokens,
       'New AI chat',
       'Tap to view conversation.',
       data,
     );
-    // }
 
     // Return an API-like response to the webhook caller as well
     return {
