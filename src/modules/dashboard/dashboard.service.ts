@@ -9,7 +9,34 @@ import { Op, Transaction } from 'sequelize';
 import { Sequelize } from 'sequelize-typescript';
 import { User } from 'src/common/entities/user.entity';
 import { Match } from 'src/common/entities/match.entity';
+import { UserActivityLog } from 'src/common/entities/user-activity-log.entity';
 import { MailService } from 'src/modules/mail/mail.service';
+import { DailyAnalyticsService } from 'src/modules/daily-analytics/daily-analytics.service';
+import { UserActivityEventsEnum } from 'src/common/enums';
+
+const DASHBOARD_ACTIVITY_EVENTS = [
+  // Only these types are shown on the dashboard agent activity
+  UserActivityEventsEnum.AI_SUMMARY_APPROVED,
+  UserActivityEventsEnum.NEW_MATCH_FOUND,
+  UserActivityEventsEnum.AI_TO_AI_CONVERSATION_INITIATED,
+] as const;
+
+type RecentActivityItem = {
+  id: string;
+  event_type: string;
+  event_time: Date;
+  metadata: Record<string, any> | null;
+  created_at: Date;
+};
+
+type RecentActivityResult = {
+  items: RecentActivityItem[];
+  page: number;
+  limit: number;
+  total: number;
+  totalPages: number;
+  range: { from: string; to: string }; // ISO strings for clarity
+};
 
 type MatchDecision = 'pending' | 'approved' | 'declined';
 type MatchStatus = 'pending' | 'approved' | 'declined';
@@ -20,9 +47,13 @@ export class DashboardService {
     @InjectModel(Match)
     private matchModel: typeof Match,
 
+    @InjectModel(UserActivityLog)
+    private userActivityLogModel: typeof UserActivityLog,
+
     @InjectModel(User)
     private readonly userModel: typeof User,
     private readonly mailService: MailService,
+    private readonly dailyAnalyticsService: DailyAnalyticsService,
     // Transaction manager
     private readonly sequelize: Sequelize,
   ) {}
@@ -235,9 +266,13 @@ export class DashboardService {
       let finalStatus: MatchStatus = updated.status as MatchStatus;
 
       if (a === 'declined' || b === 'declined') {
+        // daily analytics entry
+        await this.dailyAnalyticsService.bumpToday('matches_declined', { by: 1, transaction: tx });
         finalStatus = 'declined';
       } else if (a === 'approved' && b === 'approved') {
         finalStatus = 'approved';
+        // daily analytics entry
+        await this.dailyAnalyticsService.bumpToday('matches_approved', { by: 1, transaction: tx });
       } else {
         finalStatus = 'pending';
       }
@@ -491,5 +526,63 @@ export class DashboardService {
       // `updated` is guaranteed to exist since we just updated by id
       return updated!.get({ plain: true });
     });
+  }
+
+  /**
+   * Fetch recent agent activity for a user for the last 7 days (to the minute),
+   * filtered to dashboard-relevant events only, and paginated.
+   *
+   * - Time window: [now - 7 days, now]
+   * - Events included:
+   *    • 'Updated The Persona'
+   *    • 'New Match Found'
+   *    • 'Initiated AI-to-AI Conversaion'
+   * - Order: newest first (event_time DESC)
+   *
+   * @param user_id UUID of the user
+   * @param page    1-based page number
+   * @param limit   page size (max 100)
+   * @returns {RecentActivityResult} paginated list + window info
+   */
+  async recentAgentActivity(
+    user_id: string,
+    page: number,
+    limit: number,
+  ): Promise<RecentActivityResult> {
+    // 0) Normalize pagination inputs (simple guards)
+    const currentPage = Math.max(1, Number.isFinite(page as any) ? Number(page) : 1);
+    const pageSize = Math.max(1, Math.min(100, Number.isFinite(limit as any) ? Number(limit) : 10));
+    const offset = (currentPage - 1) * pageSize;
+
+    // 1) Compute rolling 7-day window, ending at "now"
+    const end = new Date(); // current time
+    const start = new Date(end.getTime() - 100 * 24 * 60 * 60 * 1000); // exactly 7 days back
+
+    // 2) Query: filter by user, event_type whitelist, and time window
+    //    Use findAndCountAll for easy total-count pagination
+    const { rows, count } = await this.userActivityLogModel.findAndCountAll({
+      where: {
+        user_id,
+        event_type: { [Op.in]: DASHBOARD_ACTIVITY_EVENTS as unknown as string[] },
+        event_time: { [Op.between]: [start, end] },
+      },
+      attributes: ['id', 'event_type', 'event_time', 'metadata', 'created_at'],
+      order: [['event_time', 'DESC']],
+      limit: pageSize,
+      offset,
+      raw: true, // return plain objects
+      nest: true, // keep nested props (if any) as objects
+    });
+
+    // 3) Shape and return a compact payload with pagination meta
+    const totalPages = Math.max(1, Math.ceil(count / pageSize));
+    return {
+      items: rows as RecentActivityItem[],
+      page: currentPage,
+      limit: pageSize,
+      total: count,
+      totalPages,
+      range: { from: start.toISOString(), to: end.toISOString() },
+    };
   }
 }

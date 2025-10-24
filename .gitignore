@@ -63,3 +63,5 @@ package-lock.json
 **/package-lock.json
 
 firebase_project_private_key.json
+
+.github/copilot-instructions.md
