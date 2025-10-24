@@ -11,6 +11,8 @@ import { NotificationService } from 'src/modules/notifications/notification.serv
 import { UserActivityLogsService } from 'src/modules/user-activity-logs/user-activity-logs.service';
 import { UserFcmToken } from 'src/common/entities/user-fcm-token.entity';
 import { UserActivityLog } from 'src/common/entities/user-activity-log.entity';
+import { DailyAnalyticsService } from 'src/modules/daily-analytics/daily-analytics.service';
+import { DailyAnalytics } from 'src/common/entities/daily-analytics.entity';
 
 @Module({
   imports: [
@@ -22,9 +24,10 @@ import { UserActivityLog } from 'src/common/entities/user-activity-log.entity';
       AiConversation,
       Message,
       UserActivityLog,
+      DailyAnalytics,
     ]),
   ],
   controllers: [WebhooksController],
-  providers: [WebhooksService, NotificationService, UserActivityLogsService],
+  providers: [WebhooksService, NotificationService, UserActivityLogsService, DailyAnalyticsService],
 })
 export class WebhooksModule {}
