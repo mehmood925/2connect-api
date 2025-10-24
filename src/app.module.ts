@@ -18,6 +18,7 @@ import { WebhooksModule } from 'src/modules/webhooks/webhooks.module';
 import { DailyAnalyticsModule } from 'src/modules/daily-analytics/daily-analytics.module';
 import { UserActivityLogsModule } from './modules/user-activity-logs/user-activity-logs.module';
 import { MailModule } from './modules/mail/mail.module';
+import { SuperAdminModule } from './modules/super-admin/super-admin.module';
 
 @Module({
   imports: [
@@ -43,6 +44,7 @@ import { MailModule } from './modules/mail/mail.module';
     DailyAnalyticsModule,
     UserActivityLogsModule,
     MailModule,
+    SuperAdminModule,
   ],
   providers: [],
 })
