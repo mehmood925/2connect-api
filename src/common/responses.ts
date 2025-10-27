@@ -986,4 +986,13 @@ export const RESPONSES = {
     message: 'Bad request',
     result: null,
   },
+  dashboardCountsSuccess: {
+    code: 200,
+    message: 'Dashboard counts retrieved successfully',
+    result: [
+      { label: 'Total Users', value: 150 },
+      { label: 'Active Users', value: 120 },
+      { label: 'AI Generated Summaries', value: 85 },
+    ],
+  },
 } as const;
