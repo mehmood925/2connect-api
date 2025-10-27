@@ -1,11 +1,12 @@
-import { Controller, Get, UseGuards } from '@nestjs/common';
-import { ApiBearerAuth, ApiResponse, ApiTags } from '@nestjs/swagger';
+import { Controller, Get, Query, UseGuards } from '@nestjs/common';
+import { ApiBearerAuth, ApiQuery, ApiResponse, ApiTags } from '@nestjs/swagger';
 import { Roles } from 'src/common/decorators/roles.decorator';
 import { RoleEnum } from 'src/common/enums';
 import { JwtAuthGuard } from 'src/common/guards/jwt-auth.guard';
 import { RolesGuard } from 'src/common/guards/roles.guard';
 import { RESPONSES } from 'src/common/responses';
 import { DashboardService } from './dashboard.service';
+import { UserSignupStatisticsDto } from './dto/user-signup-statistics.dto';
 
 /**
  * DashboardController
@@ -37,7 +38,8 @@ export class DashboardController {
   @Get('counts')
   @ApiResponse({
     status: 200,
-    description: 'Dashboard counts retrieved successfully. Returns total users, active users, and AI Generated Summaries with labels and values.',
+    description:
+      'Dashboard counts retrieved successfully. Returns total users, active users, and AI Generated Summaries with labels and values.',
     example: RESPONSES.dashboardCountsSuccess,
   })
   @ApiResponse({
@@ -52,5 +54,51 @@ export class DashboardController {
   })
   async getCounts() {
     return this.dashboardService.getDashboardCounts();
+  }
+
+  /**
+   * Get user signup statistics.
+   * Endpoint: GET /api/admin/dashboard/user-signup-statistics
+   * Query params: visibility (week or month, default: week)
+   *
+   * Features:
+   * - Returns signup counts for last 6 weeks or 6 months.
+   * - Week1/Month1 = most recent period, Week6/Month6 = oldest period.
+   * - Excludes admin users.
+   * - Security: Requires ADMIN role and valid JWT.
+   *
+   * Message: "User signup statistics retrieved successfully"
+   */
+  @Get('user-signup-statistics')
+  @ApiQuery({
+    name: 'visibility',
+    required: false,
+    enum: ['week', 'month'],
+    description: 'Period type for statistics (week or month, default: week)',
+    example: 'week',
+  })
+  @ApiResponse({
+    status: 200,
+    description:
+      'User signup statistics retrieved successfully. Returns signup counts for last 6 periods.',
+    example: RESPONSES.userSignupStatisticsSuccess,
+  })
+  @ApiResponse({
+    status: 400,
+    description: 'Bad request - Invalid visibility parameter',
+    example: RESPONSES.badRequest,
+  })
+  @ApiResponse({
+    status: 401,
+    description: 'Unauthorized - Invalid or expired JWT token',
+    example: RESPONSES.unauthorized,
+  })
+  @ApiResponse({
+    status: 403,
+    description: 'Forbidden - Only ADMIN role users can access this resource',
+    example: RESPONSES.forbidden,
+  })
+  async getUserSignupStatistics(@Query() query: UserSignupStatisticsDto) {
+    return this.dashboardService.getUserSignupStatistics(query);
   }
 }

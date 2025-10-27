@@ -995,4 +995,16 @@ export const RESPONSES = {
       { label: 'AI Generated Summaries', value: 85 },
     ],
   },
+  userSignupStatisticsSuccess: {
+    code: 200,
+    message: 'User signup statistics retrieved successfully',
+    result: [
+      { label: 'Week 1', value: 5 },
+      { label: 'Week 2', value: 12 },
+      { label: 'Week 3', value: 8 },
+      { label: 'Week 4', value: 15 },
+      { label: 'Week 5', value: 10 },
+      { label: 'Week 6', value: 18 },
+    ],
+  },
 } as const;

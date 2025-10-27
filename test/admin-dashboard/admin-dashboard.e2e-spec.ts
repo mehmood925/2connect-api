@@ -2,7 +2,6 @@ import { Test, TestingModule } from '@nestjs/testing';
 import { INestApplication, ValidationPipe } from '@nestjs/common';
 import request from 'supertest';
 import { AppModule } from 'src/app.module';
-import { RoleEnum } from 'src/common/enums';
 import { ResponseInterceptor } from 'src/common/interceptors/response.interceptor';
 import { GlobalExceptionFilter } from 'src/common/filters/global-exception.filter';
 import { LoggerService } from 'src/common/logger/logger.service';
@@ -124,17 +123,13 @@ describe('Admin Dashboard E2E', () => {
     });
 
     it('should return 401 without token', () => {
-      return request(app.getHttpServer())
-        .post('/admin/auth/logout')
-        .expect(401);
+      return request(app.getHttpServer()).post('/admin/auth/logout').expect(401);
     });
   });
 
   describe('List Users (GET /admin/users/list)', () => {
     it('should require authentication', () => {
-      return request(app.getHttpServer())
-        .get('/admin/users/list')
-        .expect(401);
+      return request(app.getHttpServer()).get('/admin/users/list').expect(401);
     });
 
     it('should require admin role', () => {
@@ -226,9 +221,7 @@ describe('Admin Dashboard E2E', () => {
 
   describe('Search Users (GET /admin/users/search)', () => {
     it('should require authentication', () => {
-      return request(app.getHttpServer())
-        .get('/admin/users/search?query=test')
-        .expect(401);
+      return request(app.getHttpServer()).get('/admin/users/search?query=test').expect(401);
     });
 
     it('should require query parameter', () => {
@@ -271,12 +264,16 @@ describe('Admin Dashboard E2E', () => {
           if (userList.length > 0) {
             const user = userList[0];
             const keys = Object.keys(user);
-            expect(keys.length).toBe(5);
+            expect(keys.length).toBe(9);
             expect(user).toHaveProperty('id');
             expect(user).toHaveProperty('full_name');
             expect(user).toHaveProperty('email');
             expect(user).toHaveProperty('gender');
             expect(user).toHaveProperty('age');
+            expect(user).toHaveProperty('account_status');
+            expect(user).toHaveProperty('onboarding_status');
+            expect(user).toHaveProperty('created_at');
+            expect(user).toHaveProperty('updated_at');
           }
         });
     });
@@ -395,8 +392,10 @@ describe('Admin Dashboard E2E', () => {
             .set('Authorization', `Bearer ${adminToken}`)
             .expect(200)
             .expect((res: Record<string, unknown>) => {
-              const documents = (res.body.result as Record<string, unknown>)
-                .documents as Record<string, unknown>[];
+              const documents = (res.body.result as Record<string, unknown>).documents as Record<
+                string,
+                unknown
+              >[];
               expect(Array.isArray(documents)).toBe(true);
             });
         });
