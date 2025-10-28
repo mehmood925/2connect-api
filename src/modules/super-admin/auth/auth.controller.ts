@@ -1,4 +1,4 @@
-import { Body, Controller, HttpCode, Post, Request, Res, UseGuards } from '@nestjs/common';
+import { Body, Controller, Get, HttpCode, Post, Request, Res, UseGuards } from '@nestjs/common';
 import { ApiBearerAuth, ApiBody, ApiResponse, ApiTags } from '@nestjs/swagger';
 import type { Response } from 'express';
 import { Roles } from 'src/common/decorators/roles.decorator';
@@ -70,5 +70,28 @@ export class AdminAuthController {
   })
   logout(@Request() req, @Res({ passthrough: true }) res: Response) {
     return this.adminAuthService.logout(res);
+  }
+
+  /**
+   * Check Token validity
+   * - Protected by JwtAuthGuard and RolesGuard. If the token is invalid/expired/malformed the guard
+   *   will throw a 401 error automatically.
+   * - On success returns HTTP 200 with result: true (wrapped by ResponseInterceptor).
+   */
+  @Get('check-token')
+  @HttpCode(200)
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @ApiBearerAuth()
+  @ApiResponse({
+    status: 200,
+    description: 'Token is valid',
+    example: { code: 200, message: 'success', result: true },
+  })
+  @ApiResponse({
+    status: 401,
+    description: 'Unauthorized - invalid or expired token',
+  })
+  checkToken() {
+    return { result: true };
   }
 }
