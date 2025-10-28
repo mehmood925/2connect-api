@@ -1,4 +1,13 @@
-import { Controller, Get, Param, Query, UseGuards, Patch, Body, BadRequestException } from '@nestjs/common';
+import {
+  Controller,
+  Get,
+  Param,
+  Query,
+  UseGuards,
+  Patch,
+  Body,
+  BadRequestException,
+} from '@nestjs/common';
 import { ApiBearerAuth, ApiResponse, ApiTags } from '@nestjs/swagger';
 import { Roles } from 'src/common/decorators/roles.decorator';
 import { RoleEnum } from 'src/common/enums';
@@ -33,7 +42,7 @@ import { UserManagementService } from './user-management.service';
 @Roles(RoleEnum.ADMIN)
 @ApiBearerAuth()
 export class UserManagementController {
-  constructor(private readonly userManagementService: UserManagementService) { }
+  constructor(private readonly userManagementService: UserManagementService) {}
 
   /**
    * List users with pagination and filters.
@@ -108,7 +117,6 @@ export class UserManagementController {
     return this.userManagementService.searchUsers(query);
   }
 
-
   /**
    * List user activity logs with pagination.
    * Endpoint: GET /api/admin/users/activity-logs
@@ -126,7 +134,8 @@ export class UserManagementController {
   @Get('activity-logs')
   @ApiResponse({
     status: 200,
-    description: 'User activity logs retrieved successfully. Returns paginated list of activity logs with user information.',
+    description:
+      'User activity logs retrieved successfully. Returns paginated list of activity logs with user information.',
     example: RESPONSES.listUserActivityLogsSuccess,
   })
   @ApiResponse({
@@ -183,7 +192,8 @@ export class UserManagementController {
   @Get('enums')
   @ApiResponse({
     status: 200,
-    description: 'Enum options retrieved successfully. Returns all enum values in label/value format for frontend filter dropdowns.',
+    description:
+      'Enum options retrieved successfully. Returns all enum values in label/value format for frontend filter dropdowns.',
     example: RESPONSES.userManagementEnumsSuccess,
   })
   @ApiResponse({
@@ -238,5 +248,4 @@ export class UserManagementController {
   async getUserDetail(@Param() params: UserDetailDto) {
     return this.userManagementService.getUserDetail(params.id);
   }
-
 }

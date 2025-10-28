@@ -63,9 +63,7 @@ describe('AdminAuthController', () => {
     it('should handle login errors gracefully', async () => {
       const dto = { email: 'admin@test.com', password: 'wrongpassword' };
 
-      jest
-        .spyOn(service, 'login')
-        .mockRejectedValue(new Error('Unauthorized'));
+      jest.spyOn(service, 'login').mockRejectedValue(new Error('Unauthorized'));
 
       await expect(controller.login(dto, mockResponse as Response)).rejects.toThrow();
     });
