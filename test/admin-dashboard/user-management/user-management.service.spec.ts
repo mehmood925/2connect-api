@@ -400,8 +400,8 @@ describe('UserManagementService', () => {
       const dto: SearchUsersDto = { query: 'john' };
       const result = await service.searchUsers(dto);
 
-  const keys = Object.keys(result.data[0]);
-  expect(keys.length).toBe(9); // id, full_name, email, gender, age, onboarding_status, account_status, created_at, updated_at
+      const keys = Object.keys(result.data[0]);
+      expect(keys.length).toBe(9); // id, full_name, email, gender, age, onboarding_status, account_status, created_at, updated_at
     });
 
     it('should capitalize gender in search results', async () => {
@@ -464,9 +464,7 @@ describe('UserManagementService', () => {
     it('should throw NotFoundException for non-existent user', async () => {
       jest.spyOn(userModel, 'findByPk').mockResolvedValue(null);
 
-      await expect(service.getUserDetail('nonexistent')).rejects.toThrow(
-        NotFoundException,
-      );
+      await expect(service.getUserDetail('nonexistent')).rejects.toThrow(NotFoundException);
     });
 
     it('should throw NotFoundException if user is admin', async () => {
@@ -477,9 +475,7 @@ describe('UserManagementService', () => {
 
       jest.spyOn(userModel, 'findByPk').mockResolvedValue(mockAdminUser);
 
-      await expect(service.getUserDetail('admin-1')).rejects.toThrow(
-        NotFoundException,
-      );
+      await expect(service.getUserDetail('admin-1')).rejects.toThrow(NotFoundException);
     });
 
     it('should fetch user with role association', async () => {
@@ -589,8 +585,6 @@ describe('UserManagementService', () => {
         }),
       );
     });
-
-
 
     it('should map document properties correctly', async () => {
       const mockUser = {
@@ -704,11 +698,11 @@ describe('UserManagementService', () => {
       const result = await service.getUserDetail('user-1');
 
       const userKeys = Object.keys(result.user);
-  // Implementation currently returns 20 fields (id, full_name, email, gender, age,
-  // date_of_birth, bio, objective, avatar, linkedin_profile, onboarding_status, is_active,
-  // account_status, is_email_verified, email_notifications, allow_matching, timezone,
-  // last_login_at, created_at, updated_at)
-  expect(userKeys.length).toBe(20);
+      // Implementation currently returns 20 fields (id, full_name, email, gender, age,
+      // date_of_birth, bio, objective, avatar, linkedin_profile, onboarding_status, is_active,
+      // account_status, is_email_verified, email_notifications, allow_matching, timezone,
+      // last_login_at, created_at, updated_at)
+      expect(userKeys.length).toBe(20);
     });
 
     it('should return null for summary if not exists', async () => {
@@ -961,7 +955,7 @@ describe('UserManagementService', () => {
 
       expect(Array.isArray(result.sort_fields)).toBe(true);
       expect(result.sort_fields.length).toBeGreaterThan(0);
-      
+
       result.sort_fields.forEach((field: any) => {
         expect(field).toHaveProperty('label');
         expect(field).toHaveProperty('value');
@@ -975,7 +969,7 @@ describe('UserManagementService', () => {
 
       expect(Array.isArray(result.sort_orders)).toBe(true);
       expect(result.sort_orders.length).toBe(2);
-      
+
       result.sort_orders.forEach((order: any) => {
         expect(order).toHaveProperty('label');
         expect(order).toHaveProperty('value');
@@ -988,7 +982,7 @@ describe('UserManagementService', () => {
 
       expect(Array.isArray(result.account_statuses)).toBe(true);
       expect(result.account_statuses.length).toBe(2);
-      
+
       result.account_statuses.forEach((status: any) => {
         expect(status).toHaveProperty('label');
         expect(status).toHaveProperty('value');
@@ -1001,7 +995,7 @@ describe('UserManagementService', () => {
 
       expect(Array.isArray(result.onboarding_statuses)).toBe(true);
       expect(result.onboarding_statuses.length).toBe(3);
-      
+
       result.onboarding_statuses.forEach((status: any) => {
         expect(status).toHaveProperty('label');
         expect(status).toHaveProperty('value');
@@ -1014,7 +1008,7 @@ describe('UserManagementService', () => {
 
       expect(Array.isArray(result.genders)).toBe(true);
       expect(result.genders.length).toBe(3);
-      
+
       result.genders.forEach((gender: any) => {
         expect(gender).toHaveProperty('label');
         expect(gender).toHaveProperty('value');

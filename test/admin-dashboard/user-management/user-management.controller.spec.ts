@@ -351,9 +351,7 @@ describe('UserManagementController', () => {
     it('should handle service errors gracefully', async () => {
       const userId = 'nonexistent';
 
-      jest
-        .spyOn(service, 'getUserDetail')
-        .mockRejectedValue(new Error('User not found'));
+      jest.spyOn(service, 'getUserDetail').mockRejectedValue(new Error('User not found'));
 
       await expect(controller.getUserDetail({ id: userId })).rejects.toThrow();
     });
@@ -630,7 +628,7 @@ describe('UserManagementController', () => {
         },
       };
 
-  jest.spyOn(service, 'setUserActiveStatus').mockResolvedValue(expectedResult as any);
+      jest.spyOn(service, 'setUserActiveStatus').mockResolvedValue(expectedResult as any);
 
       const result = await controller.setUserActivation(body as any);
 
@@ -646,5 +644,4 @@ describe('UserManagementController', () => {
       await expect(controller.setUserActivation(body as any)).rejects.toThrow('User not found');
     });
   });
-
 });

@@ -1,5 +1,16 @@
 import { ApiProperty } from '@nestjs/swagger';
-import { IsNotEmpty, IsObject, IsString } from 'class-validator';
+import { Type } from 'class-transformer';
+import {
+  IsNotEmpty,
+  IsObject,
+  IsOptional,
+  IsString,
+  IsInt,
+  Min,
+  IsEnum,
+  IsDate,
+} from 'class-validator';
+import { StatusEnum, SubStatusEnum } from 'src/common/utils/constants/list-matches.constant';
 
 export class decideMatchDto {
   @ApiProperty({ example: 'approved' })
@@ -23,4 +34,73 @@ export class submitMatchFeedbackDto {
   @IsNotEmpty()
   @IsString()
   match_id: string;
+}
+
+export class ListMatchesDto {
+  @ApiProperty({
+    example: 1,
+    description: 'Page number starting from 1. Each page contains up to limit results.',
+    required: false,
+    default: 1,
+  })
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  page?: number = 1;
+
+  @ApiProperty({
+    example: 20,
+    description: 'Results per page. Default: 20, Maximum: 100.',
+    required: false,
+    default: 20,
+  })
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  limit?: number = 20;
+
+  @ApiProperty({
+    enum: StatusEnum,
+    description: 'Filter by status. Options: pending, approved, declined',
+    required: false,
+    default: StatusEnum.PENDING,
+    example: StatusEnum.PENDING,
+  })
+  @IsOptional()
+  @IsEnum(StatusEnum)
+  status?: StatusEnum;
+
+  @ApiProperty({
+    enum: SubStatusEnum,
+    description:
+      'Filter by sub status. Options: all, awaiting_other, approved, passed_by_me, passed_by_other, passed',
+    required: false,
+    default: SubStatusEnum.ALL,
+    example: SubStatusEnum.ALL,
+  })
+  @IsOptional()
+  @IsEnum(SubStatusEnum)
+  sub_status?: SubStatusEnum;
+
+  @ApiProperty({
+    example: '2025-01-01',
+    description: 'Filter by match date. Format: YYYY-MM-DD',
+    required: false,
+  })
+  @IsOptional()
+  @Type(() => Date)
+  @IsDate()
+  start_date?: Date;
+
+  @ApiProperty({
+    example: '2025-01-01',
+    description: 'Filter by match date. Format: YYYY-MM-DD',
+    required: false,
+  })
+  @IsOptional()
+  @Type(() => Date)
+  @IsDate()
+  end_date?: Date;
 }

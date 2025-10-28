@@ -124,17 +124,13 @@ describe('Admin Dashboard E2E', () => {
     });
 
     it('should return 401 without token', () => {
-      return request(app.getHttpServer())
-        .post('/admin/auth/logout')
-        .expect(401);
+      return request(app.getHttpServer()).post('/admin/auth/logout').expect(401);
     });
   });
 
   describe('List Users (GET /admin/users/list)', () => {
     it('should require authentication', () => {
-      return request(app.getHttpServer())
-        .get('/admin/users/list')
-        .expect(401);
+      return request(app.getHttpServer()).get('/admin/users/list').expect(401);
     });
 
     it('should require admin role', () => {
@@ -226,9 +222,7 @@ describe('Admin Dashboard E2E', () => {
 
   describe('Search Users (GET /admin/users/search)', () => {
     it('should require authentication', () => {
-      return request(app.getHttpServer())
-        .get('/admin/users/search?query=test')
-        .expect(401);
+      return request(app.getHttpServer()).get('/admin/users/search?query=test').expect(401);
     });
 
     it('should require query parameter', () => {
@@ -395,8 +389,10 @@ describe('Admin Dashboard E2E', () => {
             .set('Authorization', `Bearer ${adminToken}`)
             .expect(200)
             .expect((res: Record<string, unknown>) => {
-              const documents = (res.body.result as Record<string, unknown>)
-                .documents as Record<string, unknown>[];
+              const documents = (res.body.result as Record<string, unknown>).documents as Record<
+                string,
+                unknown
+              >[];
               expect(Array.isArray(documents)).toBe(true);
             });
         });

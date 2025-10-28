@@ -10,11 +10,23 @@ import {
   Query,
 } from '@nestjs/common';
 import { AuthGuard } from '@nestjs/passport';
-import { ApiTags, ApiResponse, ApiBearerAuth, ApiBody, ApiQuery } from '@nestjs/swagger';
+import {
+  ApiTags,
+  ApiResponse,
+  ApiBearerAuth,
+  ApiBody,
+  ApiQuery,
+  ApiOperation,
+} from '@nestjs/swagger';
 import type { Response } from 'express';
 import { RESPONSES } from 'src/common/responses';
 import { DashboardService } from 'src/modules/dashboard/dashboard.service';
-import { decideMatchDto, submitMatchFeedbackDto } from 'src/modules/dashboard/dto/dashboard.dto';
+import {
+  decideMatchDto,
+  ListMatchesDto,
+  submitMatchFeedbackDto,
+} from 'src/modules/dashboard/dto/dashboard.dto';
+import { StatusEnum, SubStatusEnum } from 'src/common/utils/constants/list-matches.constant';
 
 /**
  * DashboardController
@@ -240,6 +252,99 @@ export class DashboardController {
     const pageSize = Number.isFinite(+limit!) && +limit! > 0 ? +limit! : 10;
 
     const response = await this.dashboardService.recentAgentActivity(userId, currentPage, pageSize);
+    return response;
+  }
+
+  /**
+   * GET /dashboard/matches
+   * ----------------------
+   * Summary:
+   * - Returns paginated matches for the logged-in user.
+   *
+   * Flow:
+   * 1) Read user id from JWT.
+   * 2) Validate and parse filters from query (page, limit, status, sub_status, dates).
+   * 3) Ask service for paginated results.
+   * 4) Return meta + items.
+   */
+  @Get('list-matches')
+  @HttpCode(200)
+  @UseGuards(AuthGuard('jwt'))
+  @ApiBearerAuth()
+  @ApiOperation({ summary: 'List matches (paginated + filterable)' })
+  @ApiQuery({
+    name: 'page',
+    required: false,
+    type: Number,
+    example: 1,
+    description: 'Page number (>=1)',
+  })
+  @ApiQuery({
+    name: 'limit',
+    required: false,
+    type: Number,
+    example: 20,
+    description: 'Page size (1..100)',
+  })
+  @ApiQuery({
+    name: 'status',
+    required: false,
+    enum: StatusEnum,
+    example: StatusEnum.PENDING,
+    description: 'Match status filter',
+  })
+  @ApiQuery({
+    name: 'sub_status',
+    required: false,
+    enum: SubStatusEnum,
+    example: SubStatusEnum.ALL,
+    description:
+      'Sub status filter. Ignored when status=pending. For approved: approved | awaiting_other | all. For declined: passed_by_me | passed_by_other | passed | all.',
+  })
+  @ApiQuery({
+    name: 'start_date',
+    required: false,
+    type: String,
+    example: '2025-01-01',
+    description: 'Filter from this date (YYYY-MM-DD) inclusive',
+  })
+  @ApiQuery({
+    name: 'end_date',
+    required: false,
+    type: String,
+    example: '2025-12-31',
+    description: 'Filter up to this date (YYYY-MM-DD) inclusive',
+  })
+  @ApiResponse({
+    status: 200,
+    description: 'Paginated matches list',
+    schema: {
+      example: {
+        meta: { page: 1, limit: 20, total: 2, pages: 1 },
+        items: [
+          {
+            id: 'a52b9f2e-2bf7-4b9a-8a9f-9f9d2a9f2b7c',
+            match_date: '2025-01-05T10:20:30.000Z',
+            status: 'pending',
+            other_user: {
+              id: 'c1d2e3f4-5678-90ab-cdef-1234567890ab',
+              name: 'Jane Doe',
+              designation: 'Senior PM',
+              objective: 'Find mentors in product leadership',
+            },
+          },
+        ],
+      },
+    },
+  })
+  async listMatches(
+    @Request() req,
+    @Query() query: ListMatchesDto,
+    @Res({ passthrough: true }) _res: Response,
+  ) {
+    const userId = req.user.id;
+    // Delegates all filtering/pagination logic to service
+    const response = await this.dashboardService.listMatches(userId, query);
     return response;
   }
 }
