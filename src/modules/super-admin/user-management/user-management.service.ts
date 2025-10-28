@@ -50,7 +50,7 @@ export class UserManagementService {
     @InjectModel(UserDocument) private readonly userDocumentModel: typeof UserDocument,
     @InjectModel(UserSummaries) private readonly userSummariesModel: typeof UserSummaries,
     @InjectModel(UserActivityLog) private readonly userActivityLogModel: typeof UserActivityLog,
-  ) { }
+  ) {}
 
   /**
    * List users with pagination, filtering, and sorting.
@@ -328,14 +328,14 @@ export class UserManagementService {
     // Format summary
     const formattedSummary = summary
       ? {
-        id: summary.id,
-        user_id: summary.user_id,
-        summary_text: summary.summary,
-        status: summary.status || null,
-        version: summary.version || null,
-        created_at: summary.created_at,
-        updated_at: summary.updated_at,
-      }
+          id: summary.id,
+          user_id: summary.user_id,
+          summary_text: summary.summary,
+          status: summary.status || null,
+          version: summary.version || null,
+          created_at: summary.created_at,
+          updated_at: summary.updated_at,
+        }
       : null;
 
     return {
@@ -392,10 +392,10 @@ export class UserManagementService {
       user_id: log.user_id,
       user: log.user
         ? {
-          id: log.user.id,
-          full_name: `${log.user.first_name} ${log.user.last_name}`,
-          email: log.user.email,
-        }
+            id: log.user.id,
+            full_name: `${log.user.first_name} ${log.user.last_name}`,
+            email: log.user.email,
+          }
         : null,
       event_type: log.event_type,
       event_time: log.event_time,
@@ -404,7 +404,8 @@ export class UserManagementService {
     }));
 
     this.logger.debug(
-      `Listed user activity logs - Page: ${page}, Total: ${count}${user_id ? `, User: ${user_id}` : ''
+      `Listed user activity logs - Page: ${page}, Total: ${count}${
+        user_id ? `, User: ${user_id}` : ''
       }`,
     );
 

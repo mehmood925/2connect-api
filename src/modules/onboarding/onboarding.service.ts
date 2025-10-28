@@ -142,12 +142,12 @@ export class OnBoardingService {
 
       if (savedResume?.id) {
         await this.userDocumentModel.update(
-          { url: uploaded.url },
+          { url: uploaded.url, title: file.originalname },
           { where: { id: savedResume.id }, transaction: t },
         );
       } else {
         await this.userDocumentModel.create(
-          { user_id: userId, type: 'resume', url: uploaded.url },
+          { user_id: userId, type: 'resume', url: uploaded.url, title: file.originalname },
           { transaction: t },
         );
       }

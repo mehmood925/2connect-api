@@ -20,4 +20,3 @@ import { UserManagementModule } from './user-management/user-management.module';
   providers: [],
 })
 export class SuperAdminModule {}
-

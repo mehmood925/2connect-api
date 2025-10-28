@@ -40,6 +40,13 @@ export class UserDocument extends Model {
   declare type: string;
 
   @Column({
+    type: DataType.STRING(50),
+    allowNull: true,
+    defaultValue: null,
+  })
+  declare title: string;
+
+  @Column({
     type: DataType.TEXT,
     allowNull: false,
   })
