@@ -1007,4 +1007,13 @@ export const RESPONSES = {
       { label: 'Week 6', value: 18 },
     ],
   },
+  userOnboardingStatisticsSuccess: {
+    code: 200,
+    message: 'success',
+    result: [
+      { status: 'not_started', label: 'Not Started', count: 12 },
+      { status: 'in_progress', label: 'In Progress', count: 0 },
+      { status: 'completed', label: 'Completed', count: 31 },
+    ],
+  },
 } as const;

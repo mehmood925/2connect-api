@@ -101,4 +101,34 @@ export class DashboardController {
   async getUserSignupStatistics(@Query() query: UserSignupStatisticsDto) {
     return this.dashboardService.getUserSignupStatistics(query);
   }
+
+  /**
+   * Get user onboarding statistics.
+   * Endpoint: GET /api/admin/dashboard/user-onboarding-statistics
+  *
+  * Features:
+  * - Returns onboarding counts grouped by `onboarding_status`.
+  * - Example response: [{ status: 'not_started', label: 'Not Started', count: 12 }, { status: 'in_progress', label: 'In Progress', count: 123 }]
+  * - Excludes admin users.
+  * - Security: Requires ADMIN role and valid JWT.
+   */
+  @Get('user-onboarding-statistics')
+  @ApiResponse({
+    status: 200,
+    description: 'User onboarding statistics retrieved successfully.',
+    example: RESPONSES.userOnboardingStatisticsSuccess,
+  })
+  @ApiResponse({
+    status: 401,
+    description: 'Unauthorized - Invalid or expired JWT token',
+    example: RESPONSES.unauthorized,
+  })
+  @ApiResponse({
+    status: 403,
+    description: 'Forbidden - Only ADMIN role users can access this resource',
+    example: RESPONSES.forbidden,
+  })
+  async getUserOnboardingStatistics() {
+    return this.dashboardService.getUserOnboardingStatistics();
+  }
 }

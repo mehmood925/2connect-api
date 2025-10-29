@@ -17,7 +17,7 @@ export class AdminLoginDto {
   @IsEmail()
   email: string;
 
-  @ApiProperty({ example: 'Admin@123', description: 'Admin password' })
+  @ApiProperty({ example: 'Password1@', description: 'Admin password' })
   @IsNotEmpty()
   @IsString()
   password: string;

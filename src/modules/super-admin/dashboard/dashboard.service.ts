@@ -4,6 +4,8 @@ import { Op } from 'sequelize';
 import { User } from 'src/common/entities/user.entity';
 import { UserSummaries } from 'src/common/entities/user-summaries.entity';
 import { RoleEnum } from 'src/common/enums';
+import { OnboardingStatusEnum } from 'src/common/enums';
+import { makeLabelForEnums } from 'src/common/utils/enum.helper';
 import { StatisticsVisibilityEnum } from 'src/common/utils/constants/dashboard.constant';
 import { DayjsHelper } from 'src/common/utils/dayjs.helper';
 import { UserSignupStatisticsDto } from './dto/user-signup-statistics.dto';
@@ -24,7 +26,7 @@ export class DashboardService {
   constructor(
     @InjectModel(User) private readonly userModel: typeof User,
     @InjectModel(UserSummaries) private readonly userSummariesModel: typeof UserSummaries,
-  ) {}
+  ) { }
 
   /**
    * Get dashboard counts.
@@ -112,5 +114,45 @@ export class DashboardService {
     );
 
     return signupsData;
+  }
+
+  /**
+   * Get user onboarding statistics.
+   * Summary:
+   * - Returns onboarding counts grouped by onboarding_status.
+   * - Excludes admin users.
+   *
+   * Returns: Array of { status: string, count: number, label: string }
+   */
+  async getUserOnboardingStatistics() {
+
+    const rows = (await this.userModel.count({
+      where: {
+        '$role.title$': { [Op.ne]: RoleEnum.ADMIN },
+      },
+      include: [{ association: 'role', required: true }],
+      group: ['onboarding_status'],
+    })) as unknown[];
+
+    const lookup: Record<string, number> = {};
+    (rows as any[]).forEach(r => {
+      // eslint-disable-next-line @typescript-eslint/no-unsafe-member-access
+      const key = String(r.onboarding_status ?? r['onboarding_status'] ?? '');
+      // eslint-disable-next-line @typescript-eslint/no-unsafe-member-access
+      const val = Number(r.count ?? r['count'] ?? 0);
+      if (key) lookup[key] = val;
+    });
+
+    const statuses = Object.values(OnboardingStatusEnum);
+    const results: { status: string; label: string; count: number }[] = statuses.map(s => ({
+      status: s,
+      label: makeLabelForEnums(s),
+      count: lookup[s] ?? 0,
+    }));
+
+    const debugStr = results.map(d => `${d.status}=${d.count}`).join(', ');
+    this.logger.debug(`User onboarding statistics (grouped by status): ${debugStr}`);
+
+    return results;
   }
 }
