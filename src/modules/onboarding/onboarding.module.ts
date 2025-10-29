@@ -33,6 +33,12 @@ import { DailyAnalytics } from 'src/common/entities/daily-analytics.entity';
     ]),
   ],
   controllers: [OnBoardingController],
-  providers: [OnBoardingService, S3Service, UserService, NotificationService, DailyAnalyticsService],
+  providers: [
+    OnBoardingService,
+    S3Service,
+    UserService,
+    NotificationService,
+    DailyAnalyticsService,
+  ],
 })
 export class OnBoardingModule {}

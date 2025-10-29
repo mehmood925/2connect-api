@@ -54,7 +54,7 @@ export class ProfileService {
           attributes: { exclude: ['password'] },
           include: [
             { model: Role, attributes: ['id', 'title'] },
-            { model: UserDocument, attributes: ['url'] },
+            { model: UserDocument, attributes: ['url', 'title'] },
           ],
           raw: true,
           nest: true,

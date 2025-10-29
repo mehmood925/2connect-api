@@ -5,7 +5,7 @@ import {
   ForbiddenException,
 } from '@nestjs/common';
 import { InjectModel } from '@nestjs/sequelize';
-import { Op, Transaction } from 'sequelize';
+import { Op, Transaction, WhereOptions, literal, fn, col } from 'sequelize';
 import { Sequelize } from 'sequelize-typescript';
 import { User } from 'src/common/entities/user.entity';
 import { Match } from 'src/common/entities/match.entity';
@@ -13,6 +13,8 @@ import { UserActivityLog } from 'src/common/entities/user-activity-log.entity';
 import { MailService } from 'src/modules/mail/mail.service';
 import { DailyAnalyticsService } from 'src/modules/daily-analytics/daily-analytics.service';
 import { UserActivityEventsEnum } from 'src/common/enums';
+import { ListMatchesDto } from 'src/modules/dashboard/dto/dashboard.dto';
+import { StatusEnum, SubStatusEnum } from 'src/common/utils/constants/list-matches.constant';
 
 const DASHBOARD_ACTIVITY_EVENTS = [
   // Only these types are shown on the dashboard agent activity
@@ -216,7 +218,6 @@ export class DashboardService {
 
       const isUserA = match.user_a_id === userId;
       const myField = isUserA ? 'user_a_decision' : 'user_b_decision';
-
       let otherUserId;
       let thisUserId;
       if (isUserA) {
@@ -227,9 +228,9 @@ export class DashboardService {
         thisUserId = match.user_b_id;
       }
       // 2) Only allow decision if still pending
-      // if (match[myField] !== 'pending' || match[myField] !== null ) {
-      //   throw new BadRequestException('You have already decided this match');
-      // }
+      if (match[myField] !== 'pending' && match[myField] !== null && match[myField] !== undefined) {
+        throw new BadRequestException('You have already submitted your decision for this match');
+      }
 
       // 3) Update my decision, with a conditional WHERE to keep it safe
       const [affected] = await this.matchModel.update(
@@ -249,6 +250,13 @@ export class DashboardService {
       );
       if (affected !== 1) throw new BadRequestException('Failed to update decision');
 
+      // daily analytics entry
+      if (decision === 'declined') {
+        await this.dailyAnalyticsService.bumpToday('matches_declined', { by: 1, transaction: tx });
+      } else if (decision === 'approved') {
+        await this.dailyAnalyticsService.bumpToday('matches_approved', { by: 1, transaction: tx });
+      }
+
       // 4) Reload to compute overall status
       const updated = await this.matchModel.findByPk(matchId, {
         transaction: tx,
@@ -266,13 +274,9 @@ export class DashboardService {
       let finalStatus: MatchStatus = updated.status as MatchStatus;
 
       if (a === 'declined' || b === 'declined') {
-        // daily analytics entry
-        await this.dailyAnalyticsService.bumpToday('matches_declined', { by: 1, transaction: tx });
         finalStatus = 'declined';
       } else if (a === 'approved' && b === 'approved') {
         finalStatus = 'approved';
-        // daily analytics entry
-        await this.dailyAnalyticsService.bumpToday('matches_approved', { by: 1, transaction: tx });
       } else {
         finalStatus = 'pending';
       }
@@ -584,5 +588,361 @@ export class DashboardService {
       totalPages,
       range: { from: start.toISOString(), to: end.toISOString() },
     };
+  }
+
+  /**
+   * List matches for the logged-in user with filters & pagination.
+   * - status: pending | approved | declined
+   * - sub_status depends on status (see JSDoc switch below)
+   * - start_date, end_date filter by created_at (match_date)
+   * - returns paginated items with "other_user" fields (id, name, designation, objective)
+   */
+  async listMatches(userId: string, dto: ListMatchesDto) {
+    // 1) Safety + pagination
+    // validate status and sub_status
+    await this.assertStatusSubStatusRules(dto);
+
+    const page = Math.max(1, Number(dto.page ?? 1));
+    const limit = Math.min(100, Math.max(1, Number(dto.limit ?? 20)));
+    const offset = (page - 1) * limit;
+
+    // 2) Precompute common bits
+    const uid = this.sequelize.escape(userId); // safe for CASE literals
+
+    // 3) Date window (inclusive)
+    const dateWhere: WhereOptions = {};
+    if (dto.start_date || dto.end_date) {
+      dateWhere['created_at'] = {
+        ...(dto.start_date ? { [Op.gte]: dto.start_date } : {}),
+        ...(dto.end_date ? { [Op.lte]: dto.end_date } : {}),
+      };
+    }
+
+    /**
+     * 4) Status/Sub-Status Matrix (A-side and B-side branches)
+     *
+     * PENDING (ignore sub_status):
+     *   A-branch: user_a_id=userId AND user_a_decision IN (pending,NULL) AND user_b_decision IN (pending,approved,NULL)
+     *   B-branch: user_b_id=userId AND user_b_decision IN (pending,NULL) AND user_a_decision IN (pending,approved,NULL)
+     *
+     * APPROVED:
+     *   sub_status=approved:
+     *     BOTH approved & status=approved
+     *   sub_status=awaiting_other:
+     *     A approved / B pending | A pending / B approved, but overall status still pending
+     *   sub_status=all:
+     *     UNION of above two
+     *
+     * DECLINED:
+     *   sub_status=passed_by_me:
+     *     logged user's decision = declined (status overall declined)
+     *   sub_status=passed_by_other:
+     *     other user's decision = declined (status overall declined)
+     *   sub_status=passed (both declined):
+     *     both decisions declined (status overall declined)
+     *   sub_status=all:
+     *     UNION of the three above
+     */
+
+    // helpers for NULL-safe "pending"
+    const isPendingOrNull = { [Op.or]: [{ [Op.eq]: 'pending' }, { [Op.is]: null }] };
+    const isPendingApprovedOrNull = {
+      [Op.or]: [{ [Op.in]: ['pending', 'approved'] }, { [Op.is]: null }],
+    };
+
+    // Build OR branches for "user is A" and "user is B"
+    const branches: WhereOptions[] = [];
+
+    // --- PENDING ---
+    if (dto.status === StatusEnum.PENDING) {
+      branches.push(
+        {
+          [Op.and]: [
+            { status: StatusEnum.PENDING },
+            dateWhere,
+            { user_a_id: userId },
+            { user_a_decision: isPendingOrNull },
+            { user_b_decision: isPendingApprovedOrNull },
+          ],
+        },
+        {
+          [Op.and]: [
+            { status: StatusEnum.PENDING },
+            dateWhere,
+            { user_b_id: userId },
+            { user_b_decision: isPendingOrNull },
+            { user_a_decision: isPendingApprovedOrNull },
+          ],
+        },
+      );
+    }
+
+    // --- APPROVED ---
+    if (dto.status === StatusEnum.APPROVED) {
+      const sub = dto.sub_status ?? SubStatusEnum.ALL;
+
+      // Case 1: both approved & status=approved
+      const bothApprovedA: WhereOptions = {
+        [Op.and]: [
+          { status: StatusEnum.APPROVED },
+          dateWhere,
+          { user_a_id: userId },
+          { user_a_decision: StatusEnum.APPROVED },
+          { user_b_decision: StatusEnum.APPROVED },
+        ],
+      };
+      const bothApprovedB: WhereOptions = {
+        [Op.and]: [
+          { status: StatusEnum.APPROVED },
+          dateWhere,
+          { user_b_id: userId },
+          { user_a_decision: StatusEnum.APPROVED },
+          { user_b_decision: StatusEnum.APPROVED },
+        ],
+      };
+
+      // Case 2: I approved, other pending (awaiting_other). Overall status still pending.
+      const awaitingOtherA: WhereOptions = {
+        [Op.and]: [
+          { status: StatusEnum.PENDING },
+          dateWhere,
+          { user_a_id: userId },
+          { user_a_decision: StatusEnum.APPROVED },
+          { user_b_decision: { [Op.or]: [StatusEnum.PENDING, { [Op.is]: null }] } },
+        ],
+      };
+      const awaitingOtherB: WhereOptions = {
+        [Op.and]: [
+          { status: StatusEnum.PENDING },
+          dateWhere,
+          { user_b_id: userId },
+          { user_b_decision: StatusEnum.APPROVED },
+          { user_a_decision: { [Op.or]: [StatusEnum.PENDING, { [Op.is]: null }] } },
+        ],
+      };
+
+      if (sub === SubStatusEnum.APPROVED) {
+        branches.push(bothApprovedA, bothApprovedB);
+      } else if (sub === SubStatusEnum.AWAITING_OTHER) {
+        branches.push(awaitingOtherA, awaitingOtherB);
+      } else {
+        // ALL = union of bothApproved and awaitingOther
+        branches.push(bothApprovedA, bothApprovedB, awaitingOtherA, awaitingOtherB);
+      }
+    }
+
+    // --- DECLINED ---
+    if (dto.status === StatusEnum.DECLINED) {
+      const sub = dto.sub_status ?? SubStatusEnum.ALL;
+
+      // passed_by_me: my decision declined (overall status declined)
+      const passedByMeA: WhereOptions = {
+        [Op.and]: [
+          { status: StatusEnum.DECLINED },
+          dateWhere,
+          { user_a_id: userId },
+          { user_a_decision: StatusEnum.DECLINED },
+        ],
+      };
+      const passedByMeB: WhereOptions = {
+        [Op.and]: [
+          { status: StatusEnum.DECLINED },
+          dateWhere,
+          { user_b_id: userId },
+          { user_b_decision: StatusEnum.DECLINED },
+        ],
+      };
+
+      // passed_by_other: the other person declined
+      const passedByOtherA: WhereOptions = {
+        [Op.and]: [
+          { status: StatusEnum.DECLINED },
+          dateWhere,
+          { user_a_id: userId },
+          { user_b_decision: StatusEnum.DECLINED },
+        ],
+      };
+      const passedByOtherB: WhereOptions = {
+        [Op.and]: [
+          { status: StatusEnum.DECLINED },
+          dateWhere,
+          { user_b_id: userId },
+          { user_a_decision: StatusEnum.DECLINED },
+        ],
+      };
+
+      // passed: both declined
+      const bothDeclinedA: WhereOptions = {
+        [Op.and]: [
+          { status: StatusEnum.DECLINED },
+          dateWhere,
+          { user_a_id: userId },
+          { user_a_decision: StatusEnum.DECLINED },
+          { user_b_decision: StatusEnum.DECLINED },
+        ],
+      };
+      const bothDeclinedB: WhereOptions = {
+        [Op.and]: [
+          { status: StatusEnum.DECLINED },
+          dateWhere,
+          { user_b_id: userId },
+          { user_a_decision: StatusEnum.DECLINED },
+          { user_b_decision: StatusEnum.DECLINED },
+        ],
+      };
+
+      if (sub === SubStatusEnum.PASSED_BY_ME) {
+        branches.push(passedByMeA, passedByMeB);
+      } else if (sub === SubStatusEnum.PASSED_BY_OTHER) {
+        branches.push(passedByOtherA, passedByOtherB);
+      } else if (sub === SubStatusEnum.PASSED) {
+        branches.push(bothDeclinedA, bothDeclinedB);
+      } else {
+        // ALL = union of the three groups
+        branches.push(
+          passedByMeA,
+          passedByMeB,
+          passedByOtherA,
+          passedByOtherB,
+          bothDeclinedA,
+          bothDeclinedB,
+        );
+      }
+    }
+
+    // Fallback: if no branches (shouldn't happen), return empty
+    if (branches.length === 0) {
+      return {
+        meta: { page, limit, total: 0, pages: 0 },
+        items: [],
+      };
+    }
+
+    // 5) Query using a single OR across A/B branches
+    const { rows, count } = await this.matchModel.findAndCountAll({
+      where: { [Op.or]: branches },
+      include: [
+        { model: this.userModel, as: 'userA', attributes: [] },
+        { model: this.userModel, as: 'userB', attributes: [] },
+      ],
+      attributes: [
+        'id',
+        ['created_at', 'match_date'],
+        'status',
+        // other_user_id
+        [
+          literal(`CASE WHEN "Match"."user_a_id" = ${uid} THEN "userB"."id" ELSE "userA"."id" END`),
+          'other_user_id',
+        ],
+        // other_user_name
+        [
+          literal(
+            `CASE WHEN "Match"."user_a_id" = ${uid}
+                THEN COALESCE("userB"."first_name",'') || ' ' || COALESCE("userB"."last_name",'')
+                ELSE COALESCE("userA"."first_name",'') || ' ' || COALESCE("userA"."last_name",'') END`,
+          ),
+          'other_user_name',
+        ],
+        // other_user_designation
+        [
+          literal(
+            `CASE WHEN "Match"."user_a_id" = ${uid}
+                THEN "Match"."user_b_designation"
+                ELSE "Match"."user_a_designation" END`,
+          ),
+          'other_user_designation',
+        ],
+        // other_user_objective
+        [
+          literal(
+            `CASE WHEN "Match"."user_a_id" = ${uid}
+                THEN "Match"."user_b_objective"
+                ELSE "Match"."user_a_objective" END`,
+          ),
+          'other_user_objective',
+        ],
+      ],
+      order: [['created_at', 'DESC']],
+      offset,
+      limit,
+      raw: true,
+      nest: false,
+    });
+
+    const items = rows.map((r: any) => ({
+      id: r.id,
+      match_date: r.match_date,
+      status: r.status,
+      other_user: {
+        id: r.other_user_id,
+        name: String(r.other_user_name || '').trim(),
+        designation: r.other_user_designation || null,
+        objective: r.other_user_objective || null,
+      },
+    }));
+
+    return {
+      meta: {
+        page,
+        limit,
+        total: count,
+        pages: Math.ceil(count / limit),
+      },
+      items,
+    };
+  }
+
+  /**
+   * Validates the (status, sub_status) pair.
+   * Rules:
+   * - status=pending  -> sub_status MUST be omitted/undefined.
+   * - status=approved -> sub_status (if provided) ∈ { all, awaiting_other, approved }
+   * - status=declined -> sub_status (if provided) ∈ { all, passed, passed_by_me, passed_by_other }
+   */
+  async assertStatusSubStatusRules(dto: ListMatchesDto) {
+    const status = dto.status ?? StatusEnum.PENDING; // your DTO default
+    const sub = dto.sub_status;
+
+    // 1) pending: sub_status must NOT be present
+    if (status === StatusEnum.PENDING) {
+      if (typeof sub !== 'undefined' && sub !== null) {
+        throw new BadRequestException('sub_status must not be provided when status=pending');
+      }
+      return; // valid
+    }
+
+    // 2) approved: sub_status optional, but if present must be in allowed set
+    if (status === StatusEnum.APPROVED) {
+      const allowed = new Set<SubStatusEnum>([
+        SubStatusEnum.ALL,
+        SubStatusEnum.AWAITING_OTHER,
+        SubStatusEnum.APPROVED,
+      ]);
+      if (typeof sub !== 'undefined' && sub !== null && !allowed.has(sub)) {
+        throw new BadRequestException(
+          `Invalid sub_status for status=approved. Allowed: ${Array.from(allowed).join(', ')}`,
+        );
+      }
+      return; // valid
+    }
+
+    // 3) declined: sub_status optional, but if present must be in allowed set
+    if (status === StatusEnum.DECLINED) {
+      const allowed = new Set<SubStatusEnum>([
+        SubStatusEnum.ALL,
+        SubStatusEnum.PASSED,
+        SubStatusEnum.PASSED_BY_ME,
+        SubStatusEnum.PASSED_BY_OTHER,
+      ]);
+      if (typeof sub !== 'undefined' && sub !== null && !allowed.has(sub)) {
+        throw new BadRequestException(
+          `Invalid sub_status for status=declined. Allowed: ${Array.from(allowed).join(', ')}`,
+        );
+      }
+      return; // valid
+    }
+
+    // 4) unknown status
+    throw new BadRequestException('Invalid status value.');
   }
 }
