@@ -3,15 +3,12 @@ import { IsEnum, IsOptional } from 'class-validator';
 import { StatisticsVisibilityEnum } from 'src/common/utils/constants/dashboard.constant';
 
 /**
- * UserSignupStatisticsDto
- * -----------------------
- * Purpose:
- * - Validate user signup statistics API query parameters.
- *
- * Summary:
- * - Visibility: Period type for statistics (week or month, default: week).
+ * StatsVisibilityDto
+ * ------------------
+ * Generic DTO for visibility-based statistics endpoints.
+ * - visibility: week | month
  */
-export class UserSignupStatisticsDto {
+export class StatsVisibilityDto {
   @ApiPropertyOptional({
     enum: StatisticsVisibilityEnum,
     description: 'Period type for statistics (week or month)',

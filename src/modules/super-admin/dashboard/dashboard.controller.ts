@@ -6,7 +6,7 @@ import { JwtAuthGuard } from 'src/common/guards/jwt-auth.guard';
 import { RolesGuard } from 'src/common/guards/roles.guard';
 import { RESPONSES } from 'src/common/responses';
 import { DashboardService } from './dashboard.service';
-import { UserSignupStatisticsDto } from './dto/user-signup-statistics.dto';
+import { StatsVisibilityDto } from './dto/stats-visibility.dto';
 
 /**
  * DashboardController
@@ -98,19 +98,19 @@ export class DashboardController {
     description: 'Forbidden - Only ADMIN role users can access this resource',
     example: RESPONSES.forbidden,
   })
-  async getUserSignupStatistics(@Query() query: UserSignupStatisticsDto) {
+  async getUserSignupStatistics(@Query() query: StatsVisibilityDto) {
     return this.dashboardService.getUserSignupStatistics(query);
   }
 
   /**
    * Get user onboarding statistics.
    * Endpoint: GET /api/admin/dashboard/user-onboarding-statistics
-  *
-  * Features:
-  * - Returns onboarding counts grouped by `onboarding_status`.
-  * - Example response: [{ status: 'not_started', label: 'Not Started', count: 12 }, { status: 'in_progress', label: 'In Progress', count: 123 }]
-  * - Excludes admin users.
-  * - Security: Requires ADMIN role and valid JWT.
+   *
+   * Features:
+   * - Returns onboarding counts grouped by `onboarding_status`.
+   * - Example response: [{ status: 'not_started', label: 'Not Started', count: 12 }, { status: 'in_progress', label: 'In Progress', count: 123 }]
+   * - Excludes admin users.
+   * - Security: Requires ADMIN role and valid JWT.
    */
   @Get('user-onboarding-statistics')
   @ApiResponse({
@@ -130,5 +130,56 @@ export class DashboardController {
   })
   async getUserOnboardingStatistics() {
     return this.dashboardService.getUserOnboardingStatistics();
+  }
+
+  /**
+   * Get common core objectives statistics.
+   * Endpoint: GET /api/admin/dashboard/common-core-objectives
+   *
+   * Features:
+   * - Aggregates users.objective and returns counts per objective value.
+   * - Excludes admin users.
+   */
+  @Get('common-core-objectives')
+  @ApiResponse({
+    status: 200,
+    description: 'Common core objectives statistics retrieved successfully.',
+    example: RESPONSES.commonCoreObjectivesSuccess,
+  })
+  @ApiResponse({
+    status: 401,
+    description: 'Unauthorized - Invalid or expired JWT token',
+    example: RESPONSES.unauthorized,
+  })
+  @ApiResponse({
+    status: 403,
+    description: 'Forbidden - Only ADMIN role users can access this resource',
+    example: RESPONSES.forbidden,
+  })
+  async getCommonCoreObjectivesStatistics() {
+    return this.dashboardService.getCommonCoreObjectivesStats();
+  }
+
+  /**
+   * Get match acceptance/rejection rates.
+   * Endpoint: GET /api/admin/dashboard/match-acceptance-rates
+   * Query params: visibility (week|month, default: week)
+   *
+   * Returns counts by match status and percent share over the last 6 periods combined.
+   */
+  @Get('match-acceptance-rates')
+  @ApiQuery({
+    name: 'visibility',
+    required: false,
+    enum: ['week', 'month'],
+    description: 'Period type for statistics (week or month, default: week)'
+  })
+  @ApiResponse({
+    status: 200,
+    description: 'Match acceptance/rejection rates retrieved successfully.',
+    example: RESPONSES.matchAcceptanceRatesSuccess,
+  })
+  async getMatchAcceptanceRates(@Query() query: StatsVisibilityDto) {
+    return this.dashboardService.getMatchAcceptanceRates(query);
   }
 }

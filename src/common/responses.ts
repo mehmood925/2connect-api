@@ -1016,4 +1016,22 @@ export const RESPONSES = {
       { status: 'completed', label: 'Completed', count: 31 },
     ],
   },
+  commonCoreObjectivesSuccess: {
+    code: 200,
+    message: 'success',
+    result: [
+      { label: 'Raising Capital', count: 12 },
+      { label: 'Networking', count: 8 },
+      { label: 'Career Growth', count: 5 },
+    ],
+  },
+  matchAcceptanceRatesSuccess: {
+    code: 200,
+    message: 'success',
+    result: [
+      { status: 'approved', label: 'Approved', count: 120, percent: 40 },
+      { status: 'declined', label: 'Declined', count: 60, percent: 20 },
+      { status: 'pending', label: 'Pending', count: 120, percent: 40 },
+    ],
+  },
 } as const;

@@ -1,7 +1,8 @@
 import { Module } from '@nestjs/common';
 import { SequelizeModule } from '@nestjs/sequelize';
-import { User } from 'src/common/entities/user.entity';
+import { Match } from 'src/common/entities/match.entity';
 import { UserSummaries } from 'src/common/entities/user-summaries.entity';
+import { User } from 'src/common/entities/user.entity';
 import { DashboardController } from './dashboard.controller';
 import { DashboardService } from './dashboard.service';
 
@@ -15,7 +16,7 @@ import { DashboardService } from './dashboard.service';
  * - Provides dashboard counts for super-admin.
  */
 @Module({
-  imports: [SequelizeModule.forFeature([User, UserSummaries])],
+  imports: [SequelizeModule.forFeature([User, UserSummaries, Match])],
   controllers: [DashboardController],
   providers: [DashboardService],
 })

@@ -1,14 +1,15 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { InjectModel } from '@nestjs/sequelize';
-import { Op } from 'sequelize';
+import { Op, fn, col } from 'sequelize';
+import { Match } from 'src/common/entities/match.entity';
 import { User } from 'src/common/entities/user.entity';
+import { StatsVisibilityDto } from './dto/stats-visibility.dto';
 import { UserSummaries } from 'src/common/entities/user-summaries.entity';
 import { RoleEnum } from 'src/common/enums';
 import { OnboardingStatusEnum } from 'src/common/enums';
 import { makeLabelForEnums } from 'src/common/utils/enum.helper';
 import { StatisticsVisibilityEnum } from 'src/common/utils/constants/dashboard.constant';
 import { DayjsHelper } from 'src/common/utils/dayjs.helper';
-import { UserSignupStatisticsDto } from './dto/user-signup-statistics.dto';
 
 /**
  * DashboardService
@@ -25,8 +26,9 @@ export class DashboardService {
 
   constructor(
     @InjectModel(User) private readonly userModel: typeof User,
+    @InjectModel(Match) private readonly matchModel: typeof Match,
     @InjectModel(UserSummaries) private readonly userSummariesModel: typeof UserSummaries,
-  ) { }
+  ) {}
 
   /**
    * Get dashboard counts.
@@ -77,8 +79,8 @@ export class DashboardService {
    *
    * Returns: Array of { label: string, value: number }
    */
-  async getUserSignupStatistics(filters: UserSignupStatisticsDto) {
-    const { visibility = StatisticsVisibilityEnum.WEEK } = filters;
+  async getUserSignupStatistics(filters: StatsVisibilityDto) {
+    const { visibility = StatisticsVisibilityEnum.WEEK } = filters ?? {};
     const signupsData: { label: string; value: number }[] = [];
     const periods = 6;
 
@@ -152,6 +154,127 @@ export class DashboardService {
 
     const debugStr = results.map(d => `${d.status}=${d.count}`).join(', ');
     this.logger.debug(`User onboarding statistics (grouped by status): ${debugStr}`);
+
+    return results;
+  }
+
+  /**
+   * Get common core objectives statistics.
+   * Summary:
+   * - Aggregates users.objective and returns counts per objective value.
+   * - Excludes admin users.
+   * Returns: Array of { label: string, count: number }
+   */
+  async getCommonCoreObjectivesStats() {
+    const rows = (await this.userModel.findAll({
+      attributes: ['objective', [fn('COUNT', col('objective')), 'count']],
+      where: {
+        objective: { [Op.ne]: null },
+        '$role.title$': { [Op.ne]: RoleEnum.ADMIN },
+      },
+      include: [{ association: 'role', required: true, attributes: [] }],
+      group: ['objective'],
+      order: [[fn('COUNT', col('objective')), 'DESC']],
+      raw: true,
+    })) as unknown[];
+
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const results = (rows as any[]).map(r => ({
+      // eslint-disable-next-line @typescript-eslint/no-unsafe-member-access
+      label: String(r.objective ?? ''),
+      // eslint-disable-next-line @typescript-eslint/no-unsafe-member-access
+      count: Number(r.count ?? 0),
+    }));
+
+    this.logger.debug(
+      `Common core objectives stats: ${results.map(d => `${d.label}=${d.count}`).join(', ')}`,
+    );
+    return results;
+  }
+
+  /**
+   * Get match acceptance/rejection rates aggregated over the last 6 periods.
+   * - visibility: 'week' | 'month' (defaults to week)
+   * - Aggregates matches.created_at across the last 6 weeks/months (most recent first)
+   * - Excludes matches involving admin users
+   * Returns: Array of { status: string, label: string, count: number, percent: number }
+   */
+  async getMatchAcceptanceRates(filters: StatsVisibilityDto) {
+    const { visibility = StatisticsVisibilityEnum.WEEK } = filters ?? {};
+    const periods = 6;
+
+    const dateRanges =
+      visibility === StatisticsVisibilityEnum.WEEK
+        ? DayjsHelper.getLastNWeeks(periods)
+        : DayjsHelper.getLastNMonths(periods);
+
+    // Combine the range: from oldest start to most recent end
+    const oldest = dateRanges[dateRanges.length - 1];
+    const newest = dateRanges[0];
+
+    const rows = (await this.matchModel.findAll({
+      attributes: ['status', [fn('COUNT', col('status')), 'count']],
+      where: {
+        created_at: { [Op.gte]: oldest.startDate, [Op.lte]: newest.endDate },
+      },
+      // exclude matches that include admin users by joining both user sides but
+      // avoid selecting their columns (attributes: []) so GROUP BY remains valid
+      include: [
+        {
+          model: this.userModel,
+          as: 'userA',
+          required: true,
+          attributes: [],
+          include: [
+            {
+              association: 'role',
+              required: true,
+              attributes: [],
+              where: { title: { [Op.ne]: RoleEnum.ADMIN } },
+            },
+          ],
+        },
+        {
+          model: this.userModel,
+          as: 'userB',
+          required: true,
+          attributes: [],
+          include: [
+            {
+              association: 'role',
+              required: true,
+              attributes: [],
+              where: { title: { [Op.ne]: RoleEnum.ADMIN } },
+            },
+          ],
+        },
+      ],
+      group: ['status'],
+      order: [[fn('COUNT', col('status')), 'DESC']],
+      raw: true,
+    })) as unknown[];
+
+    // Build lookup for all possible statuses
+    const lookup: Record<string, number> = {};
+    (rows as any[]).forEach(r => {
+      const key = String(r.status ?? r['status'] ?? '');
+      const val = Number(r.count ?? r['count'] ?? 0);
+      if (key) lookup[key] = val;
+    });
+
+    const statuses = ['pending', 'approved', 'declined'];
+    const total = statuses.reduce((s, st) => s + (lookup[st] ?? 0), 0);
+
+    const results = statuses.map(s => ({
+      status: s,
+      label: makeLabelForEnums(s),
+      count: lookup[s] ?? 0,
+      percent: total > 0 ? Math.round(((lookup[s] ?? 0) / total) * 10000) / 100 : 0,
+    }));
+
+    this.logger.debug(
+      `Match acceptance rates (${visibility} - ${oldest.label}..${newest.label}): ${results.map(r => `${r.status}=${r.count}`).join(', ')}`,
+    );
 
     return results;
   }
