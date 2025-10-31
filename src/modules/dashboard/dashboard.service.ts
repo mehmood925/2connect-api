@@ -856,9 +856,7 @@ export class DashboardService {
         [
           literal(
             `CASE WHEN "Match"."user_a_id" = ${uid}
-                THEN "Match"."user_b_objective"
-                ELSE "Match"."user_a_objective" END`,
-          ),
+               THEN "userB"."objective" ELSE "userA"."objective" END`),
           'other_user_objective',
         ],
       ],
@@ -876,7 +874,7 @@ export class DashboardService {
       other_user: {
         id: r.other_user_id,
         name: String(r.other_user_name || '').trim(),
-        designation: r.other_user_designation || null,
+        designation: r.other_user_designation || 'Member',
         objective: r.other_user_objective || null,
       },
     }));
