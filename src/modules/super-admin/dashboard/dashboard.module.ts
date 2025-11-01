@@ -5,6 +5,7 @@ import { UserSummaries } from 'src/common/entities/user-summaries.entity';
 import { User } from 'src/common/entities/user.entity';
 import { DashboardController } from './dashboard.controller';
 import { DashboardService } from './dashboard.service';
+import { AiConversation } from 'src/common/entities/ai-conversation.entity';
 
 /**
  * DashboardModule
@@ -16,7 +17,7 @@ import { DashboardService } from './dashboard.service';
  * - Provides dashboard counts for super-admin.
  */
 @Module({
-  imports: [SequelizeModule.forFeature([User, UserSummaries, Match])],
+  imports: [SequelizeModule.forFeature([User, UserSummaries, Match, AiConversation])],
   controllers: [DashboardController],
   providers: [DashboardService],
 })

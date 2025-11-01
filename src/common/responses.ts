@@ -1034,4 +1034,13 @@ export const RESPONSES = {
       { status: 'pending', label: 'Pending', count: 120, percent: 40 },
     ],
   },
+  aiConversationSuccessMetricsSuccess: {
+    code: 200,
+    message: 'AI conversation success metrics retrieved successfully',
+    result: [
+      { label: 'Successful AI-to-AI Alignments', count: 450, status: 'total' },
+      { label: 'Conversations Marked as Rejected', count: 280, status: 'rejected' },
+      { label: 'Human Intervention', count: 170, status: 'completed' },
+    ],
+  },
 } as const;

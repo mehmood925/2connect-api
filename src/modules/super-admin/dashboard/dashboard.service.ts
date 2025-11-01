@@ -5,6 +5,7 @@ import { Match } from 'src/common/entities/match.entity';
 import { User } from 'src/common/entities/user.entity';
 import { StatsVisibilityDto } from './dto/stats-visibility.dto';
 import { UserSummaries } from 'src/common/entities/user-summaries.entity';
+import { AiConversation } from 'src/common/entities/ai-conversation.entity';
 import { RoleEnum } from 'src/common/enums';
 import { OnboardingStatusEnum } from 'src/common/enums';
 import { makeLabelForEnums } from 'src/common/utils/enum.helper';
@@ -28,6 +29,7 @@ export class DashboardService {
     @InjectModel(User) private readonly userModel: typeof User,
     @InjectModel(Match) private readonly matchModel: typeof Match,
     @InjectModel(UserSummaries) private readonly userSummariesModel: typeof UserSummaries,
+    @InjectModel(AiConversation) private readonly aiConversationModel: typeof AiConversation,
   ) {}
 
   /**
@@ -273,9 +275,88 @@ export class DashboardService {
     }));
 
     this.logger.debug(
-      `Match acceptance rates (${visibility} - ${oldest.label}..${newest.label}): ${results.map(r => `${r.status}=${r.count}`).join(', ')}`,
+      `Match acceptance rates (${visibility} - ${oldest.label}..${newest.label}): ${results
+        .map(r => `${r.status}=${r.count}`)
+        .join(', ')}`,
     );
 
     return results;
+  }
+
+  /**
+   * Get AI conversation success metrics.
+   * Summary:
+   * - Returns conversation counts grouped by status (total, rejected, completed).
+   * - Rejected: AI-to-AI conversations (user_to_user_conversation = false)
+   * - Completed: User-to-user conversations (user_to_user_conversation = true)
+   * - Supports time-based filtering: week (last 6 weeks) or month (last 6 months)
+   *
+   * Params:
+   * - filters: { visibility: 'week' | 'month' }
+   *
+   * Returns: Array of { label: string, count: number, status: string }
+   */
+  async getAiConversationSuccessMetrics(filters: StatsVisibilityDto) {
+    const { visibility = StatisticsVisibilityEnum.WEEK } = filters ?? {};
+    const metricsData: { label: string; count: number; status: string }[] = [];
+
+    // Get date ranges based on visibility mode
+    const dateRanges =
+      visibility === StatisticsVisibilityEnum.WEEK
+        ? DayjsHelper.getLastNWeeks(6)
+        : DayjsHelper.getLastNMonths(6);
+
+    // Build date filter for all periods
+    const allDates: { startDate: Date; endDate: Date }[] = [];
+    dateRanges.forEach(range => {
+      allDates.push(range);
+    });
+
+    const earliestStart = allDates[allDates.length - 1]?.startDate;
+    const latestEnd = allDates[0]?.endDate;
+
+    // Total conversations in the period
+    const totalCount = await this.aiConversationModel.count({
+      where: {
+        created_at: {
+          [Op.gte]: earliestStart,
+          [Op.lte]: latestEnd,
+        },
+      },
+    });
+
+    // Rejected conversations (AI-to-AI only)
+    const rejectedCount = await this.aiConversationModel.count({
+      where: {
+        user_to_user_conversation: false,
+        created_at: {
+          [Op.gte]: earliestStart,
+          [Op.lte]: latestEnd,
+        },
+      },
+    });
+
+    // Completed conversations (user-to-user)
+    const completedCount = await this.aiConversationModel.count({
+      where: {
+        user_to_user_conversation: true,
+        created_at: {
+          [Op.gte]: earliestStart,
+          [Op.lte]: latestEnd,
+        },
+      },
+    });
+
+    metricsData.push(
+      { label: 'Successful AI-to-AI Alignments', count: totalCount, status: 'total' },
+      { label: 'Conversations Marked as Rejected', count: rejectedCount, status: 'rejected' },
+      { label: 'Human Intervention', count: completedCount, status: 'completed' },
+    );
+
+    this.logger.debug(
+      `AI conversation success metrics (${visibility}): total=${totalCount}, rejected=${rejectedCount}, completed=${completedCount}`,
+    );
+
+    return metricsData;
   }
 }

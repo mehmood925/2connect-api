@@ -58,6 +58,11 @@ describe('DashboardController (Unit Tests)', () => {
       { status: 'declined', label: 'Declined', count: 2, percent: 20 },
       { status: 'pending', label: 'Pending', count: 2, percent: 20 },
     ]),
+    getAiConversationSuccessMetrics: jest.fn().mockResolvedValue([
+      { label: 'Successful AI-to-AI Alignments', count: 450, status: 'total' },
+      { label: 'Conversations Marked as Rejected', count: 280, status: 'rejected' },
+      { label: 'Human Intervention', count: 170, status: 'completed' },
+    ]),
   };
 
   beforeEach(async () => {
@@ -85,6 +90,7 @@ describe('DashboardController (Unit Tests)', () => {
     expect(controller.getUserOnboardingStatistics).toBeDefined();
     expect(controller.getCommonCoreObjectivesStatistics).toBeDefined();
     expect(controller.getMatchAcceptanceRates).toBeDefined();
+    expect(controller.getAiConversationSuccessMetrics).toBeDefined();
   });
 
   describe('getCounts()', () => {
@@ -583,6 +589,157 @@ describe('DashboardController (Unit Tests)', () => {
     });
   });
 
+  describe('getAiConversationSuccessMetrics()', () => {
+    describe('happy path', () => {
+      it('should return AI conversation success metrics', async () => {
+        const result = await controller.getAiConversationSuccessMetrics({});
+
+        expect(result).toBeDefined();
+        expect(serviceMock.getAiConversationSuccessMetrics).toHaveBeenCalledTimes(1);
+      });
+
+      it('should return array with required properties', async () => {
+        const result = await controller.getAiConversationSuccessMetrics({});
+
+        expect(Array.isArray(result)).toBe(true);
+        expect(result).toHaveLength(3);
+        result.forEach(metric => {
+          expect(metric).toHaveProperty('label');
+          expect(metric).toHaveProperty('count');
+          expect(metric).toHaveProperty('status');
+        });
+      });
+
+      it('should return correct values from service', async () => {
+        const result = await controller.getAiConversationSuccessMetrics({});
+
+        expect(result[0].count).toBe(450);
+        expect(result[1].count).toBe(280);
+        expect(result[2].count).toBe(170);
+      });
+
+      it('should return correct labels', async () => {
+        const result = await controller.getAiConversationSuccessMetrics({});
+
+        expect(result[0].label).toBe('Successful AI-to-AI Alignments');
+        expect(result[1].label).toBe('Conversations Marked as Rejected');
+        expect(result[2].label).toBe('Human Intervention');
+      });
+
+      it('should return correct status values', async () => {
+        const result = await controller.getAiConversationSuccessMetrics({});
+
+        expect(result[0].status).toBe('total');
+        expect(result[1].status).toBe('rejected');
+        expect(result[2].status).toBe('completed');
+      });
+
+      it('should pass query parameter to service', async () => {
+        const query = { visibility: StatisticsVisibilityEnum.WEEK };
+        await controller.getAiConversationSuccessMetrics(query);
+
+        expect(serviceMock.getAiConversationSuccessMetrics).toHaveBeenCalledWith(query);
+      });
+    });
+
+    describe('response shape validation', () => {
+      it('should have numeric count values', async () => {
+        const result = await controller.getAiConversationSuccessMetrics({});
+
+        result.forEach(metric => {
+          expect(typeof metric.count).toBe('number');
+        });
+      });
+
+      it('should have string label values', async () => {
+        const result = await controller.getAiConversationSuccessMetrics({});
+
+        result.forEach(metric => {
+          expect(typeof metric.label).toBe('string');
+        });
+      });
+
+      it('should have string status values', async () => {
+        const result = await controller.getAiConversationSuccessMetrics({});
+
+        result.forEach(metric => {
+          expect(typeof metric.status).toBe('string');
+        });
+      });
+
+      it('should have exactly 3 metrics', async () => {
+        const result = await controller.getAiConversationSuccessMetrics({});
+
+        expect(result).toHaveLength(3);
+      });
+
+      it('should have valid status values', async () => {
+        const result = await controller.getAiConversationSuccessMetrics({});
+
+        const statuses = result.map(m => m.status);
+        expect(statuses).toEqual(expect.arrayContaining(['total', 'rejected', 'completed']));
+      });
+
+      it('all counts should be non-negative', async () => {
+        const result = await controller.getAiConversationSuccessMetrics({});
+
+        result.forEach(metric => {
+          expect(metric.count).toBeGreaterThanOrEqual(0);
+        });
+      });
+    });
+
+    describe('service integration', () => {
+      it('should call service method with default query', async () => {
+        await controller.getAiConversationSuccessMetrics({});
+
+        expect(serviceMock.getAiConversationSuccessMetrics).toHaveBeenCalled();
+      });
+
+      it('should call service method with week visibility', async () => {
+        await controller.getAiConversationSuccessMetrics({
+          visibility: StatisticsVisibilityEnum.WEEK,
+        });
+
+        expect(serviceMock.getAiConversationSuccessMetrics).toHaveBeenCalledWith({
+          visibility: StatisticsVisibilityEnum.WEEK,
+        });
+      });
+
+      it('should call service method with month visibility', async () => {
+        await controller.getAiConversationSuccessMetrics({
+          visibility: StatisticsVisibilityEnum.MONTH,
+        });
+
+        expect(serviceMock.getAiConversationSuccessMetrics).toHaveBeenCalledWith({
+          visibility: StatisticsVisibilityEnum.MONTH,
+        });
+      });
+
+      it('should return service result directly', async () => {
+        const mockResult = [
+          { label: 'Test Total', count: 100, status: 'total' },
+          { label: 'Test Rejected', count: 60, status: 'rejected' },
+          { label: 'Test Completed', count: 40, status: 'completed' },
+        ];
+        serviceMock.getAiConversationSuccessMetrics?.mockResolvedValueOnce(mockResult);
+
+        const result = await controller.getAiConversationSuccessMetrics({});
+
+        expect(result).toEqual(mockResult);
+      });
+
+      it('should propagate service errors', async () => {
+        const error = new Error('Database error');
+        serviceMock.getAiConversationSuccessMetrics?.mockRejectedValueOnce(error);
+
+        await expect(controller.getAiConversationSuccessMetrics({})).rejects.toThrow(
+          'Database error',
+        );
+      });
+    });
+  });
+
   describe('integration patterns', () => {
     it('all endpoints should be callable without errors', async () => {
       await expect(controller.getCounts()).resolves.not.toThrow();
@@ -590,6 +747,7 @@ describe('DashboardController (Unit Tests)', () => {
       await expect(controller.getUserOnboardingStatistics()).resolves.not.toThrow();
       await expect(controller.getCommonCoreObjectivesStatistics()).resolves.not.toThrow();
       await expect(controller.getMatchAcceptanceRates({})).resolves.not.toThrow();
+      await expect(controller.getAiConversationSuccessMetrics({})).resolves.not.toThrow();
     });
 
     it('service methods should be called correct number of times', async () => {
@@ -598,12 +756,14 @@ describe('DashboardController (Unit Tests)', () => {
       await controller.getUserOnboardingStatistics();
       await controller.getCommonCoreObjectivesStatistics();
       await controller.getMatchAcceptanceRates({});
+      await controller.getAiConversationSuccessMetrics({});
 
       expect(serviceMock.getDashboardCounts).toHaveBeenCalledTimes(1);
       expect(serviceMock.getUserSignupStatistics).toHaveBeenCalledTimes(1);
       expect(serviceMock.getUserOnboardingStatistics).toHaveBeenCalledTimes(1);
       expect(serviceMock.getCommonCoreObjectivesStats).toHaveBeenCalledTimes(1);
       expect(serviceMock.getMatchAcceptanceRates).toHaveBeenCalledTimes(1);
+      expect(serviceMock.getAiConversationSuccessMetrics).toHaveBeenCalledTimes(1);
     });
   });
 });

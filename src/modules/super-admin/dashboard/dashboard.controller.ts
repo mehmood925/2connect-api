@@ -172,7 +172,7 @@ export class DashboardController {
     name: 'visibility',
     required: false,
     enum: ['week', 'month'],
-    description: 'Period type for statistics (week or month, default: week)'
+    description: 'Period type for statistics (week or month, default: week)',
   })
   @ApiResponse({
     status: 200,
@@ -181,5 +181,52 @@ export class DashboardController {
   })
   async getMatchAcceptanceRates(@Query() query: StatsVisibilityDto) {
     return this.dashboardService.getMatchAcceptanceRates(query);
+  }
+
+  /**
+   * Get AI conversation success metrics.
+   * Endpoint: GET /api/admin/dashboard/ai-conversation-success-metrics
+   * Query params: visibility (week or month, default: week)
+   *
+   * Features:
+   * - Returns conversation counts grouped by status (total, rejected, completed).
+   * - Rejected: AI-to-AI conversations (user_to_user_conversation = false)
+   * - Completed: User-to-user conversations (user_to_user_conversation = true)
+   * - Supports time-based filtering for last 6 weeks or 6 months.
+   * - Security: Requires ADMIN role and valid JWT.
+   *
+   * Message: "AI conversation success metrics retrieved successfully"
+   */
+  @Get('ai-conversation-success-metrics')
+  @ApiQuery({
+    name: 'visibility',
+    required: false,
+    enum: ['week', 'month'],
+    description: 'Period type for statistics (week or month, default: week)',
+    example: 'week',
+  })
+  @ApiResponse({
+    status: 200,
+    description:
+      'AI conversation success metrics retrieved successfully. Returns conversation counts by status (total, rejected, completed) for the selected period.',
+    example: RESPONSES.aiConversationSuccessMetricsSuccess,
+  })
+  @ApiResponse({
+    status: 400,
+    description: 'Bad request - Invalid visibility parameter',
+    example: RESPONSES.badRequest,
+  })
+  @ApiResponse({
+    status: 401,
+    description: 'Unauthorized - Invalid or expired JWT token',
+    example: RESPONSES.unauthorized,
+  })
+  @ApiResponse({
+    status: 403,
+    description: 'Forbidden - Only ADMIN role users can access this resource',
+    example: RESPONSES.forbidden,
+  })
+  async getAiConversationSuccessMetrics(@Query() query: StatsVisibilityDto) {
+    return this.dashboardService.getAiConversationSuccessMetrics(query);
   }
 }
