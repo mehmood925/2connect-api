@@ -1,5 +1,6 @@
 import { Module } from '@nestjs/common';
 import { AdminAuthModule } from './auth/auth.module';
+import { DashboardModule } from './dashboard/dashboard.module';
 import { UserManagementModule } from './user-management/user-management.module';
 
 /**
@@ -15,7 +16,7 @@ import { UserManagementModule } from './user-management/user-management.module';
  * - All child modules enforce role-based access control.
  */
 @Module({
-  imports: [AdminAuthModule, UserManagementModule],
+  imports: [AdminAuthModule, DashboardModule, UserManagementModule],
   controllers: [],
   providers: [],
 })

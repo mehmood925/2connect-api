@@ -26,7 +26,7 @@ import {
   ListMatchesDto,
   submitMatchFeedbackDto,
 } from 'src/modules/dashboard/dto/dashboard.dto';
-import { StatusEnum, SubStatusEnum } from 'src/common/utils/constants/list-matches.constant';
+import { StatusEnum, SubStatusEnum } from '../../common/utils/constants/list-matches.constant';
 
 /**
  * DashboardController

@@ -1057,7 +1057,7 @@ describe('UserManagementService', () => {
         update: jest.fn().mockResolvedValue(true),
       };
 
-      jest.spyOn(userModel, 'findByPk').mockResolvedValue(mockUser as any);
+      jest.spyOn(userModel, 'findByPk').mockResolvedValue(mockUser);
 
       const result = await service.setUserActiveStatus({ user_id: 'user-1', is_active: false });
 
@@ -1077,7 +1077,7 @@ describe('UserManagementService', () => {
     it('should throw NotFoundException when trying to change admin user', async () => {
       const mockAdmin: any = { id: 'admin-1', role: { id: 'role-1', title: RoleEnum.ADMIN } };
 
-      jest.spyOn(userModel, 'findByPk').mockResolvedValue(mockAdmin as any);
+      jest.spyOn(userModel, 'findByPk').mockResolvedValue(mockAdmin);
 
       await expect(
         service.setUserActiveStatus({ user_id: 'admin-1', is_active: false }),
