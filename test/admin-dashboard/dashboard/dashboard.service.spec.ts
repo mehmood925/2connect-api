@@ -591,9 +591,7 @@ describe('DashboardService (Unit Tests)', () => {
       });
 
       it('should handle single objective', async () => {
-        userModel.findAll.mockResolvedValueOnce([
-          { objective: 'raising_capital', count: 100 },
-        ]);
+        userModel.findAll.mockResolvedValueOnce([{ objective: 'raising_capital', count: 100 }]);
 
         const result = await service.getCommonCoreObjectivesStats();
 
@@ -657,7 +655,7 @@ describe('DashboardService (Unit Tests)', () => {
 
         expect(result).toHaveLength(3);
         expect(result.map((r: any) => r.status)).toEqual(
-          expect.arrayContaining(['approved', 'declined', 'pending'])
+          expect.arrayContaining(['approved', 'declined', 'pending']),
         );
       });
 
@@ -1113,7 +1111,10 @@ describe('DashboardService (Unit Tests)', () => {
         // Second call should have rejected filter
         const secondCall = aiConversationModel.count.mock.calls[1][0];
         expect(secondCall).toHaveProperty('where');
-        expect((secondCall as Record<string, unknown>).where).toHaveProperty('user_to_user_conversation', false);
+        expect((secondCall as Record<string, unknown>).where).toHaveProperty(
+          'user_to_user_conversation',
+          false,
+        );
       });
 
       it('should filter for completed conversations (user_to_user_conversation = true)', async () => {
@@ -1126,7 +1127,10 @@ describe('DashboardService (Unit Tests)', () => {
         // Third call should have completed filter
         const thirdCall = aiConversationModel.count.mock.calls[2][0];
         expect(thirdCall).toHaveProperty('where');
-        expect((thirdCall as Record<string, unknown>).where).toHaveProperty('user_to_user_conversation', true);
+        expect((thirdCall as Record<string, unknown>).where).toHaveProperty(
+          'user_to_user_conversation',
+          true,
+        );
       });
 
       it('should call with WEEK period when week visibility specified', async () => {

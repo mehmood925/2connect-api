@@ -9,7 +9,7 @@ import { StatisticsVisibilityEnum } from '../../../src/common/utils/constants/da
  * ============================================================================================
  * Purpose: Test all dashboard controller endpoints at the HTTP/route level
  *
- * Scope: 
+ * Scope:
  * - Route handlers call the correct service methods
  * - Responses match expected shape (labels, values, counts, percentages)
  * - Query parameters are passed correctly to service
@@ -267,7 +267,7 @@ describe('DashboardController (Unit Tests)', () => {
           Array.from({ length: 6 }, (_, i) => ({
             label: `Week ${i + 1}`,
             value: 0,
-          }))
+          })),
         );
 
         const result = await controller.getUserSignupStatistics({});
@@ -280,7 +280,7 @@ describe('DashboardController (Unit Tests)', () => {
           Array.from({ length: 6 }, (_, i) => ({
             label: `Week ${i + 1}`,
             value: 10000 * (i + 1),
-          }))
+          })),
         );
 
         const result = await controller.getUserSignupStatistics({});
@@ -475,7 +475,7 @@ describe('DashboardController (Unit Tests)', () => {
 
         expect(result).toHaveLength(3);
         expect(result.map(r => r.status)).toEqual(
-          expect.arrayContaining(['approved', 'declined', 'pending'])
+          expect.arrayContaining(['approved', 'declined', 'pending']),
         );
       });
 

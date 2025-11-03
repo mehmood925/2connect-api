@@ -129,7 +129,6 @@ export class DashboardService {
    * Returns: Array of { status: string, count: number, label: string }
    */
   async getUserOnboardingStatistics() {
-
     const rows = (await this.userModel.count({
       where: {
         '$role.title$': { [Op.ne]: RoleEnum.ADMIN },
