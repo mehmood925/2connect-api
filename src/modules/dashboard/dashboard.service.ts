@@ -856,7 +856,8 @@ export class DashboardService {
         [
           literal(
             `CASE WHEN "Match"."user_a_id" = ${uid}
-               THEN "userB"."objective" ELSE "userA"."objective" END`),
+               THEN "userB"."objective" ELSE "userA"."objective" END`,
+          ),
           'other_user_objective',
         ],
       ],

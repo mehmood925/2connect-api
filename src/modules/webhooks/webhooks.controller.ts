@@ -98,7 +98,6 @@ export class WebhooksController {
     return response;
   }
 
-
   /**
    * POST /webhooks/ai-chat-ready
    * Summary:

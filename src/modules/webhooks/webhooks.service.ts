@@ -502,7 +502,6 @@ export class WebhooksService {
    * webhook → validate → TX(upsert conv + insert messages) → commit → FCM notify → return
    */
   async aiChatReadyWebhook(body: AiChatReadyDto) {
-
     const {
       initiator_id,
       responder_id,
@@ -566,18 +565,6 @@ export class WebhooksService {
           { transaction: tx },
         );
 
-        // reflect the compatibility scores in match
-        await this.matchModel.update(
-          {
-            user_a_compatibility_score: compatibility_score,
-            user_b_compatibility_score: compatibility_score,
-          },
-          {
-            where: { id: match_id },
-            transaction: tx,
-          },
-        );
-
         // Prepare message rows
         const rows = conversation_data.map(m => ({
           conversation_id: conv.id,
@@ -603,12 +590,16 @@ export class WebhooksService {
           tx,
         );
 
-        /* add ai-to-ai-chat boolean = true to the match */
+        /* reflect the compatibility scores & add ai-to-ai-chat boolean = true to the match */
         await this.matchModel.update(
-          { ai_to_ai_conversation: true, ai_remarks_after_chat: ai_remarks },
+          {
+            ai_to_ai_conversation: true,
+            ai_remarks_after_chat: ai_remarks,
+            user_a_compatibility_score: compatibility_score,
+            user_b_compatibility_score: compatibility_score,
+          },
           { where: { id: match_id }, transaction: tx },
         );
-    
 
         return { conversation: conv, savedMessages: created };
       },
