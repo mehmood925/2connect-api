@@ -2,7 +2,6 @@ import { Test, TestingModule } from '@nestjs/testing';
 import { INestApplication, ValidationPipe } from '@nestjs/common';
 import request from 'supertest';
 import { AppModule } from 'src/app.module';
-import { RoleEnum } from 'src/common/enums';
 import { ResponseInterceptor } from 'src/common/interceptors/response.interceptor';
 import { GlobalExceptionFilter } from 'src/common/filters/global-exception.filter';
 import { LoggerService } from 'src/common/logger/logger.service';
@@ -265,12 +264,16 @@ describe('Admin Dashboard E2E', () => {
           if (userList.length > 0) {
             const user = userList[0];
             const keys = Object.keys(user);
-            expect(keys.length).toBe(5);
+            expect(keys.length).toBe(9);
             expect(user).toHaveProperty('id');
             expect(user).toHaveProperty('full_name');
             expect(user).toHaveProperty('email');
             expect(user).toHaveProperty('gender');
             expect(user).toHaveProperty('age');
+            expect(user).toHaveProperty('account_status');
+            expect(user).toHaveProperty('onboarding_status');
+            expect(user).toHaveProperty('created_at');
+            expect(user).toHaveProperty('updated_at');
           }
         });
     });

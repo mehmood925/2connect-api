@@ -986,4 +986,61 @@ export const RESPONSES = {
     message: 'Bad request',
     result: null,
   },
+  dashboardCountsSuccess: {
+    code: 200,
+    message: 'Dashboard counts retrieved successfully',
+    result: [
+      { label: 'Total Users', value: 150 },
+      { label: 'Active Users', value: 120 },
+      { label: 'AI Generated Summaries', value: 85 },
+    ],
+  },
+  userSignupStatisticsSuccess: {
+    code: 200,
+    message: 'User signup statistics retrieved successfully',
+    result: [
+      { label: 'Week 1', value: 5 },
+      { label: 'Week 2', value: 12 },
+      { label: 'Week 3', value: 8 },
+      { label: 'Week 4', value: 15 },
+      { label: 'Week 5', value: 10 },
+      { label: 'Week 6', value: 18 },
+    ],
+  },
+  userOnboardingStatisticsSuccess: {
+    code: 200,
+    message: 'success',
+    result: [
+      { status: 'not_started', label: 'Not Started', count: 12 },
+      { status: 'in_progress', label: 'In Progress', count: 0 },
+      { status: 'completed', label: 'Completed', count: 31 },
+    ],
+  },
+  commonCoreObjectivesSuccess: {
+    code: 200,
+    message: 'success',
+    result: [
+      { label: 'Raising Capital', count: 12 },
+      { label: 'Networking', count: 8 },
+      { label: 'Career Growth', count: 5 },
+    ],
+  },
+  matchAcceptanceRatesSuccess: {
+    code: 200,
+    message: 'success',
+    result: [
+      { status: 'approved', label: 'Approved', count: 120, percent: 40 },
+      { status: 'declined', label: 'Declined', count: 60, percent: 20 },
+      { status: 'pending', label: 'Pending', count: 120, percent: 40 },
+    ],
+  },
+  aiConversationSuccessMetricsSuccess: {
+    code: 200,
+    message: 'AI conversation success metrics retrieved successfully',
+    result: [
+      { label: 'Successful AI-to-AI Alignments', count: 450, status: 'total' },
+      { label: 'Conversations Marked as Rejected', count: 280, status: 'rejected' },
+      { label: 'Human Intervention', count: 170, status: 'completed' },
+    ],
+  },
 } as const;
