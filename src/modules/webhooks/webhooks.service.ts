@@ -502,6 +502,7 @@ export class WebhooksService {
    * webhook → validate → TX(upsert conv + insert messages) → commit → FCM notify → return
    */
   async aiChatReadyWebhook(body: AiChatReadyDto) {
+
     const {
       initiator_id,
       responder_id,
@@ -601,6 +602,13 @@ export class WebhooksService {
           responder_id,
           tx,
         );
+
+        /* add ai-to-ai-chat boolean = true to the match */
+        await this.matchModel.update(
+          { ai_to_ai_conversation: true, ai_remarks_after_chat: ai_remarks },
+          { where: { id: match_id }, transaction: tx },
+        );
+    
 
         return { conversation: conv, savedMessages: created };
       },
