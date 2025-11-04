@@ -1,7 +1,8 @@
 // src/modules/ai-conversations/dto/initiate-ai-chat.dto.ts
 // Purpose: Input shape for starting AI chat (MVP-safe, snake_case)
 
-import { IsUUID, IsOptional, IsString } from 'class-validator';
+import { IsUUID, IsOptional, IsString, IsInt, Min, Max } from 'class-validator';
+import { Transform, Type } from 'class-transformer';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 
 export class InitiateAIChatDto {
@@ -28,4 +29,46 @@ export class InitiateAIChatDto {
   @IsOptional()
   @IsString()
   template?: string;
+}
+
+export class ListAIConversationsQueryDto {
+  @ApiPropertyOptional({ example: 1, description: 'Page number (1-based)' })
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  page?: number = 1;
+
+  @ApiPropertyOptional({ example: 20, description: 'Items per page (max 100)' })
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  @Max(100)
+  limit?: number = 20;
+}
+
+export class GetAIConversationDetailQueryDto {
+  @ApiProperty({
+    format: 'uuid',
+    example: 'c7e1b7d2-9eaa-4d00-90f1-4fd061c3f111',
+    description: 'Conversation id to fetch',
+  })
+  @IsUUID()
+  conversation_id!: string;
+
+  @ApiPropertyOptional({ example: 1, description: 'Page number (1-based)' })
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  page?: number = 1;
+
+  @ApiPropertyOptional({ example: 20, description: 'Items per page (max 100)' })
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  @Max(100)
+  limit?: number = 20;
 }

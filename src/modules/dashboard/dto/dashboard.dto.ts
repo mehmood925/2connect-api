@@ -1,4 +1,4 @@
-import { ApiProperty } from '@nestjs/swagger';
+import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { Type } from 'class-transformer';
 import {
   IsNotEmpty,
@@ -9,6 +9,7 @@ import {
   Min,
   IsEnum,
   IsDate,
+  IsISO8601,
 } from 'class-validator';
 import { StatusEnum, SubStatusEnum } from 'src/common/utils/constants/list-matches.constant';
 
@@ -97,6 +98,26 @@ export class ListMatchesDto {
   @ApiProperty({
     example: '2025-01-01',
     description: 'Filter by match date. Format: YYYY-MM-DD',
+    required: false,
+  })
+  @IsOptional()
+  @Type(() => Date)
+  @IsDate()
+  end_date?: Date;
+}
+
+export class CountMatchesDto {
+  @ApiProperty({
+    example: '2025-01-01',
+    required: false,
+  })
+  @IsOptional()
+  @Type(() => Date)
+  @IsDate()
+  start_date?: Date;
+
+  @ApiProperty({
+    example: '2025-01-01',
     required: false,
   })
   @IsOptional()

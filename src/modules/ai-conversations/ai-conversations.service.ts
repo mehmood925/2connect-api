@@ -1,7 +1,18 @@
 // src/modules/ai-conversations/ai-conversations.service.ts
-import { Injectable, InternalServerErrorException, BadGatewayException } from '@nestjs/common';
+import {
+  Injectable,
+  InternalServerErrorException,
+  ForbiddenException,
+  BadGatewayException,
+  NotFoundException,
+} from '@nestjs/common';
 import axios, { AxiosError } from 'axios';
+import { FindAndCountOptions, Op } from 'sequelize';
+import { InjectModel } from '@nestjs/sequelize';
 import { InitiateAIChatDto } from 'src/modules/ai-conversations/dto/ai-conversation.dto';
+import { AiConversation } from 'src/common/entities/ai-conversation.entity';
+import { User } from 'src/common/entities/user.entity';
+import { Message } from 'src/common/entities/message.entity';
 
 type AiServiceInitiateBody = {
   initiator_id: string; // caller (from JWT)
@@ -12,6 +23,13 @@ type AiServiceInitiateBody = {
 
 @Injectable()
 export class AiConversationsService {
+  constructor(
+    @InjectModel(AiConversation)
+    private readonly aiConversationModel: typeof AiConversation,
+
+    @InjectModel(Message)
+    private readonly messageModel: typeof Message,
+  ) {}
   /**
    * initiateAIChat
    * --------------
@@ -82,5 +100,151 @@ export class AiConversationsService {
         upstream_error: e.response?.data ?? e.message,
       });
     }
+  }
+
+  /**
+   * getAIConversations (compact)
+   * - Only returns: id, other_person_id, other_person_name, last_message
+   * - Paged and ordered by created_at DESC
+   */
+  async getAIConversations(userId: string, page = 1, limit = 20) {
+    const safePage = Math.max(1, Number(page) || 1);
+    const safeLimit = Math.max(1, Math.min(100, Number(limit) || 20));
+    const offset = (safePage - 1) * safeLimit;
+
+    const options: FindAndCountOptions = {
+      where: {
+        [Op.or]: [{ user_a_id: userId }, { user_b_id: userId }],
+      },
+      // we need user_a_id & user_b_id to compute "other"
+      attributes: ['id', 'user_a_id', 'user_b_id', 'created_at'],
+      order: [['created_at', 'DESC']],
+      limit: safeLimit,
+      offset,
+      include: [
+        {
+          model: User,
+          as: 'user_a',
+          attributes: ['id', 'first_name', 'last_name'],
+          required: false,
+        },
+        {
+          model: User,
+          as: 'user_b',
+          attributes: ['id', 'first_name', 'last_name'],
+          required: false,
+        },
+        {
+          model: Message,
+          as: 'messages',
+          attributes: ['id', 'content', 'created_at'],
+          separate: true,
+          limit: 1,
+          order: [['created_at', 'DESC']],
+          required: false,
+        },
+      ],
+    };
+
+    const { rows, count } = await this.aiConversationModel.findAndCountAll(options);
+
+    const data = rows.map((row: any) => {
+      const amUserA = row.user_a_id === userId;
+      const other = amUserA ? row.user_b : row.user_a;
+
+      const other_person_id = other?.id ?? null;
+      const other_person_name = other
+        ? [other.first_name, other.last_name].filter(Boolean).join(' ').trim() || null
+        : null;
+
+      const last_message = row.messages?.[0]?.content ?? null;
+
+      return {
+        id: row.id,
+        other_person_id,
+        other_person_name,
+        last_message,
+      };
+    });
+
+    const total = count;
+    const totalPages = total === 0 ? 0 : Math.ceil(total / safeLimit);
+
+    return {
+      data,
+      total,
+      page: safePage,
+      limit: safeLimit,
+      totalPages,
+    };
+  }
+
+  /**
+   * getAIConversationDetail
+   * ----------------
+   * - Ensures the user is part of the conversation (user_a or user_b).
+   * - Returns other person identity + paginated messages.
+   * - Ordered by created_at DESC (newest first) for messages.
+   */
+  async getAIConversationDetail(userId: string, conversationId: string, page = 1, limit = 20) {
+    const safePage = Math.max(1, Number(page) || 1);
+    const safeLimit = Math.max(1, Math.min(100, Number(limit) || 20));
+    const offset = (safePage - 1) * safeLimit;
+
+    // 1) Fetch conversation with both users (aliases must match model)
+    const conv = await this.aiConversationModel.findOne({
+      where: { id: conversationId },
+      attributes: ['id', 'user_a_id', 'user_b_id', 'compatibility_score'],
+      include: [
+        { model: User, as: 'user_a', attributes: ['id', 'first_name', 'last_name'] },
+        { model: User, as: 'user_b', attributes: ['id', 'first_name', 'last_name'] },
+      ],
+    });
+
+    if (!conv) throw new NotFoundException('Conversation not found');
+
+    // 2) AuthZ: user must be part of this conversation
+    const isParticipant = conv.user_a_id === userId || conv.user_b_id === userId;
+    if (!isParticipant) throw new ForbiddenException('Access denied');
+
+    // 3) Compute “other person”
+    const amUserA = conv.user_a_id === userId;
+    const other = amUserA ? conv.user_b : conv.user_a;
+    const other_person_id = other?.id ?? (amUserA ? conv.user_b_id : conv.user_a_id);
+    const other_person_name = other
+      ? [other.first_name, other.last_name].filter(Boolean).join(' ').trim() || null
+      : null;
+
+    // 4) Count total messages for pagination
+    const total = await this.messageModel.count({
+      where: { conversation_id: conversationId },
+    });
+
+    // 5) Fetch paginated messages (newest first)
+    const messages = await this.messageModel.findAll({
+      where: { conversation_id: conversationId },
+      attributes: ['id', 'sender_id', 'content', 'created_at'],
+      order: [['created_at', 'DESC']],
+      limit: safeLimit,
+      offset,
+    });
+
+    const totalPages = total === 0 ? 0 : Math.ceil(total / safeLimit);
+
+    return {
+      meta: {
+        id: conv.id,
+        ai_agent_decision: Number(conv.compatibility_score) >= 50 ? 'Accepted' : 'Declined',
+        goals_compatibility_score: Number(conv.compatibility_score),
+        other_person_id,
+        other_person_name,
+        conversation_ended_on: messages[0].created_at,
+      },
+      data: messages.map(m => (typeof m.toJSON === 'function' ? m.toJSON() : m)),
+      total,
+      page: safePage,
+      limit: safeLimit,
+      totalPages,
+    };
   }
 }
