@@ -1112,39 +1112,39 @@ export class DashboardService {
     const dateWhere = this.buildDateWhere(dto);
     const countByBranches = async (branches: WhereOptions[]): Promise<number> =>
       branches.length ? this.matchModel.count({ where: { [Op.or]: branches } }) : 0;
-    
+
     // Pending
     const pending = await countByBranches(this.pendingBranches(userId, dateWhere));
-    
+
     // Approved buckets
     const approvedBothBranches = this.approvedBothBranches(userId, dateWhere);
     const approvedAwaitingOtherBranches = this.approvedAwaitingOtherBranches(userId, dateWhere);
-    
+
     const approvedApproved = await countByBranches(approvedBothBranches);
     const approvedAwaitingOther = await countByBranches(approvedAwaitingOtherBranches);
-    
+
     // **Union** (no double-count) by OR-ing both approved branch sets
     const approvedTotal = await countByBranches([
       ...approvedBothBranches,
       ...approvedAwaitingOtherBranches,
     ]);
-    
+
     // Passed buckets
     const passedByMeBranches = this.declinedPassedByMeBranches(userId, dateWhere);
     const passedByOtherBranches = this.declinedPassedByOtherBranches(userId, dateWhere);
     const bothPassedBranches = this.declinedBothBranches(userId, dateWhere);
-    
+
     const passedByMe = await countByBranches(passedByMeBranches);
     const passedByOther = await countByBranches(passedByOtherBranches);
     const bothPassed = await countByBranches(bothPassedBranches);
-    
+
     // **Union** (no double-count) across all three passed conditions
     const passedTotal = await countByBranches([
       ...passedByMeBranches,
       ...passedByOtherBranches,
       ...bothPassedBranches,
     ]);
-    
+
     return {
       pending,
       approved: {
