@@ -30,7 +30,7 @@ export class DashboardService {
     @InjectModel(Match) private readonly matchModel: typeof Match,
     @InjectModel(UserSummaries) private readonly userSummariesModel: typeof UserSummaries,
     @InjectModel(AiConversation) private readonly aiConversationModel: typeof AiConversation,
-  ) {}
+  ) { }
 
   /**
    * Get dashboard counts.
@@ -129,7 +129,6 @@ export class DashboardService {
    * Returns: Array of { status: string, count: number, label: string }
    */
   async getUserOnboardingStatistics() {
-
     const rows = (await this.userModel.count({
       where: {
         '$role.title$': { [Op.ne]: RoleEnum.ADMIN },
@@ -286,77 +285,94 @@ export class DashboardService {
   /**
    * Get AI conversation success metrics.
    * Summary:
-   * - Returns conversation counts grouped by status (total, rejected, completed).
-   * - Rejected: AI-to-AI conversations (user_to_user_conversation = false)
-   * - Completed: User-to-user conversations (user_to_user_conversation = true)
+   * - Returns conversation counts for each week/month with 3 metrics:
+   *   1. Successful AI-to-AI Alignments (total conversations)
+   *   2. Conversations Marked as Rejected (AI-to-AI only)
+   *   3. Human Intervention (user-to-user conversations)
    * - Supports time-based filtering: week (last 6 weeks) or month (last 6 months)
    *
    * Params:
    * - filters: { visibility: 'week' | 'month' }
    *
-   * Returns: Array of { label: string, count: number, status: string }
+   * Returns: Array of { label: string, data: Array<{ label: string, value: number }> }
    */
   async getAiConversationSuccessMetrics(filters: StatsVisibilityDto) {
     const { visibility = StatisticsVisibilityEnum.WEEK } = filters ?? {};
-    const metricsData: { label: string; count: number; status: string }[] = [];
+    const periods = 6;
 
     // Get date ranges based on visibility mode
     const dateRanges =
       visibility === StatisticsVisibilityEnum.WEEK
-        ? DayjsHelper.getLastNWeeks(6)
-        : DayjsHelper.getLastNMonths(6);
+        ? DayjsHelper.getLastNWeeks(periods)
+        : DayjsHelper.getLastNMonths(periods);
 
-    // Build date filter for all periods
-    const allDates: { startDate: Date; endDate: Date }[] = [];
-    dateRanges.forEach(range => {
-      allDates.push(range);
-    });
+    this.logger.debug(`Date ranges (${visibility}):`, JSON.stringify(dateRanges, null, 2));
 
-    const earliestStart = allDates[allDates.length - 1]?.startDate;
-    const latestEnd = allDates[0]?.endDate;
+    // Initialize result arrays for each metric
+    const alignmentsData: { label: string; value: number }[] = [];
+    const rejectedData: { label: string; value: number }[] = [];
+    const interventionData: { label: string; value: number }[] = [];
 
-    // Total conversations in the period
-    const totalCount = await this.aiConversationModel.count({
-      where: {
-        created_at: {
-          [Op.gte]: earliestStart,
-          [Op.lte]: latestEnd,
+    // Fetch counts for each period
+    for (let i = 0; i < dateRanges.length; i++) {
+      const { startDate, endDate } = dateRanges[i];
+      const label = `${visibility === StatisticsVisibilityEnum.WEEK ? 'Week' : 'Month'} ${i + 1}`;
+
+      // Total conversations in this period
+      const totalCount = await this.aiConversationModel.count({
+        where: {
+          created_at: {
+            [Op.gte]: startDate,
+            [Op.lte]: endDate,
+          },
         },
-      },
-    });
+      });
 
-    // Rejected conversations (AI-to-AI only)
-    const rejectedCount = await this.aiConversationModel.count({
-      where: {
-        user_to_user_conversation: false,
-        created_at: {
-          [Op.gte]: earliestStart,
-          [Op.lte]: latestEnd,
+      // Rejected conversations (AI-to-AI only)
+      const rejectedCount = await this.aiConversationModel.count({
+        where: {
+          user_to_user_conversation: false,
+          created_at: {
+            [Op.gte]: startDate,
+            [Op.lte]: endDate,
+          },
         },
-      },
-    });
+      });
 
-    // Completed conversations (user-to-user)
-    const completedCount = await this.aiConversationModel.count({
-      where: {
-        user_to_user_conversation: true,
-        created_at: {
-          [Op.gte]: earliestStart,
-          [Op.lte]: latestEnd,
+      // Completed conversations (user-to-user = Human Intervention)
+      const completedCount = await this.aiConversationModel.count({
+        where: {
+          user_to_user_conversation: true,
+          created_at: {
+            [Op.gte]: startDate,
+            [Op.lte]: endDate,
+          },
         },
-      },
-    });
+      });
 
-    metricsData.push(
-      { label: 'Successful AI-to-AI Alignments', count: totalCount, status: 'total' },
-      { label: 'Conversations Marked as Rejected', count: rejectedCount, status: 'rejected' },
-      { label: 'Human Intervention', count: completedCount, status: 'completed' },
-    );
+      alignmentsData.push({ label, value: totalCount });
+      rejectedData.push({ label, value: rejectedCount });
+      interventionData.push({ label, value: completedCount });
+
+      this.logger.debug(
+        `${label}: total=${totalCount}, rejected=${rejectedCount}, completed=${completedCount} (${DayjsHelper.format(
+          startDate,
+        )} to ${DayjsHelper.format(endDate)})`,
+      );
+    }
+
+    const result = [
+      { label: 'Successful AI-to-AI Alignments', data: alignmentsData },
+      { label: 'Conversations Marked as Rejected', data: rejectedData },
+      { label: 'Human Intervention', data: interventionData },
+    ];
 
     this.logger.debug(
-      `AI conversation success metrics (${visibility}): total=${totalCount}, rejected=${rejectedCount}, completed=${completedCount}`,
+      `AI conversation success metrics (${visibility}): ${result
+        .map(r => `${r.label}=${r.data.map(d => d.value).join(',')}`)
+        .join(' | ')}`,
     );
 
-    return metricsData;
+    return result;
   }
 }

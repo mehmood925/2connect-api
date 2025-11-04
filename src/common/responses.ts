@@ -1038,9 +1038,39 @@ export const RESPONSES = {
     code: 200,
     message: 'AI conversation success metrics retrieved successfully',
     result: [
-      { label: 'Successful AI-to-AI Alignments', count: 450, status: 'total' },
-      { label: 'Conversations Marked as Rejected', count: 280, status: 'rejected' },
-      { label: 'Human Intervention', count: 170, status: 'completed' },
+      {
+        label: 'Successful AI-to-AI Alignments',
+        data: [
+          { label: 'Week 1', value: 120 },
+          { label: 'Week 2', value: 450 },
+          { label: 'Week 3', value: 380 },
+          { label: 'Week 4', value: 490 },
+          { label: 'Week 5', value: 420 },
+          { label: 'Week 6', value: 400 },
+        ],
+      },
+      {
+        label: 'Conversations Marked as Rejected',
+        data: [
+          { label: 'Week 1', value: 80 },
+          { label: 'Week 2', value: 200 },
+          { label: 'Week 3', value: 150 },
+          { label: 'Week 4', value: 100 },
+          { label: 'Week 5', value: 120 },
+          { label: 'Week 6', value: 85 },
+        ],
+      },
+      {
+        label: 'Human Intervention',
+        data: [
+          { label: 'Week 1', value: 50 },
+          { label: 'Week 2', value: 170 },
+          { label: 'Week 3', value: 120 },
+          { label: 'Week 4', value: 100 },
+          { label: 'Week 5', value: 150 },
+          { label: 'Week 6', value: 200 },
+        ],
+      },
     ],
   },
 } as const;

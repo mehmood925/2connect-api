@@ -1,5 +1,6 @@
 import { Test, TestingModule } from '@nestjs/testing';
 import { getModelToken } from '@nestjs/sequelize';
+import { Op } from 'sequelize';
 import { DashboardService } from 'src/modules/super-admin/dashboard/dashboard.service';
 import { User } from 'src/common/entities/user.entity';
 import { Match } from 'src/common/entities/match.entity';
@@ -905,9 +906,13 @@ describe('DashboardService (Unit Tests)', () => {
   describe('getAiConversationSuccessMetrics()', () => {
     describe('happy path', () => {
       it('should return AI conversation success metrics with correct structure', async () => {
-        aiConversationModel.count.mockResolvedValueOnce(450); // total
-        aiConversationModel.count.mockResolvedValueOnce(280); // rejected
-        aiConversationModel.count.mockResolvedValueOnce(170); // completed
+        // Mock 6 weeks x 3 metrics = 18 calls
+        for (let i = 0; i < 6; i++) {
+          aiConversationModel.count
+            .mockResolvedValueOnce(450 - i * 10)
+            .mockResolvedValueOnce(280 - i * 5)
+            .mockResolvedValueOnce(170 - i * 5);
+        }
 
         const result = await service.getAiConversationSuccessMetrics({
           visibility: StatisticsVisibilityEnum.WEEK,
@@ -915,31 +920,39 @@ describe('DashboardService (Unit Tests)', () => {
 
         expect(result).toHaveLength(3);
         expect(result[0]).toHaveProperty('label');
-        expect(result[0]).toHaveProperty('count');
-        expect(result[0]).toHaveProperty('status');
+        expect(result[0]).toHaveProperty('data');
+        expect(Array.isArray(result[0].data)).toBe(true);
+        expect(result[0].data).toHaveLength(6);
       });
 
       it('should return metrics with correct labels for week visibility', async () => {
-        aiConversationModel.count.mockResolvedValueOnce(450); // total
-        aiConversationModel.count.mockResolvedValueOnce(280); // rejected
-        aiConversationModel.count.mockResolvedValueOnce(170); // completed
+        // Mock 6 weeks x 3 metrics = 18 calls
+        for (let i = 0; i < 6; i++) {
+          aiConversationModel.count
+            .mockResolvedValueOnce(450 - i * 10)
+            .mockResolvedValueOnce(280 - i * 5)
+            .mockResolvedValueOnce(170 - i * 5);
+        }
 
         const result = await service.getAiConversationSuccessMetrics({
           visibility: StatisticsVisibilityEnum.WEEK,
         });
 
         expect(result[0].label).toBe('Successful AI-to-AI Alignments');
-        expect(result[0].status).toBe('total');
         expect(result[1].label).toBe('Conversations Marked as Rejected');
-        expect(result[1].status).toBe('rejected');
         expect(result[2].label).toBe('Human Intervention');
-        expect(result[2].status).toBe('completed');
+        expect(result[0].data[0].label).toBe('Week 1');
+        expect(result[0].data[5].label).toBe('Week 6');
       });
 
       it('should return metrics with correct labels for month visibility', async () => {
-        aiConversationModel.count.mockResolvedValueOnce(900); // total
-        aiConversationModel.count.mockResolvedValueOnce(560); // rejected
-        aiConversationModel.count.mockResolvedValueOnce(340); // completed
+        // Mock 6 months x 3 metrics = 18 calls
+        for (let i = 0; i < 6; i++) {
+          aiConversationModel.count
+            .mockResolvedValueOnce(900 - i * 50)
+            .mockResolvedValueOnce(560 - i * 30)
+            .mockResolvedValueOnce(340 - i * 20);
+        }
 
         const result = await service.getAiConversationSuccessMetrics({
           visibility: StatisticsVisibilityEnum.MONTH,
@@ -949,188 +962,253 @@ describe('DashboardService (Unit Tests)', () => {
         expect(result[0].label).toBe('Successful AI-to-AI Alignments');
         expect(result[1].label).toBe('Conversations Marked as Rejected');
         expect(result[2].label).toBe('Human Intervention');
+        expect(result[0].data[0].label).toBe('Month 1');
+        expect(result[0].data[5].label).toBe('Month 6');
       });
 
       it('should return correct counts from database', async () => {
-        aiConversationModel.count.mockResolvedValueOnce(450); // total
-        aiConversationModel.count.mockResolvedValueOnce(280); // rejected
-        aiConversationModel.count.mockResolvedValueOnce(170); // completed
+        const expectedValues = [
+          [450, 280, 170],
+          [440, 275, 165],
+          [430, 270, 160],
+          [420, 265, 155],
+          [410, 260, 150],
+          [400, 255, 145],
+        ];
+
+        expectedValues.forEach(([total, rejected, completed]) => {
+          aiConversationModel.count
+            .mockResolvedValueOnce(total)
+            .mockResolvedValueOnce(rejected)
+            .mockResolvedValueOnce(completed);
+        });
 
         const result = await service.getAiConversationSuccessMetrics({
           visibility: StatisticsVisibilityEnum.WEEK,
         });
 
-        expect(result[0].count).toBe(450); // total
-        expect(result[1].count).toBe(280); // rejected
-        expect(result[2].count).toBe(170); // completed
+        expect(result[0].data[0].value).toBe(450);
+        expect(result[1].data[0].value).toBe(280);
+        expect(result[2].data[0].value).toBe(170);
       });
 
       it('should handle perfectly balanced distribution', async () => {
-        aiConversationModel.count.mockResolvedValueOnce(300); // total
-        aiConversationModel.count.mockResolvedValueOnce(150); // rejected
-        aiConversationModel.count.mockResolvedValueOnce(150); // completed
+        for (let i = 0; i < 6; i++) {
+          aiConversationModel.count
+            .mockResolvedValueOnce(300)
+            .mockResolvedValueOnce(150)
+            .mockResolvedValueOnce(150);
+        }
 
         const result = await service.getAiConversationSuccessMetrics({
           visibility: StatisticsVisibilityEnum.WEEK,
         });
 
-        expect(result[0].count).toBe(300);
-        expect(result[1].count).toBe(150);
-        expect(result[2].count).toBe(150);
+        expect(result[0].data[0].value).toBe(300);
+        expect(result[1].data[0].value).toBe(150);
+        expect(result[2].data[0].value).toBe(150);
       });
 
       it('should handle all rejected (0 completed)', async () => {
-        aiConversationModel.count.mockResolvedValueOnce(500); // total
-        aiConversationModel.count.mockResolvedValueOnce(500); // rejected
-        aiConversationModel.count.mockResolvedValueOnce(0); // completed
+        for (let i = 0; i < 6; i++) {
+          aiConversationModel.count
+            .mockResolvedValueOnce(500)
+            .mockResolvedValueOnce(500)
+            .mockResolvedValueOnce(0);
+        }
 
         const result = await service.getAiConversationSuccessMetrics({
           visibility: StatisticsVisibilityEnum.WEEK,
         });
 
-        expect(result[0].count).toBe(500); // total
-        expect(result[1].count).toBe(500); // rejected
-        expect(result[2].count).toBe(0); // completed
+        expect(result[0].data[0].value).toBe(500);
+        expect(result[1].data[0].value).toBe(500);
+        expect(result[2].data[0].value).toBe(0);
       });
 
       it('should handle all completed (0 rejected)', async () => {
-        aiConversationModel.count.mockResolvedValueOnce(300); // total
-        aiConversationModel.count.mockResolvedValueOnce(0); // rejected
-        aiConversationModel.count.mockResolvedValueOnce(300); // completed
+        for (let i = 0; i < 6; i++) {
+          aiConversationModel.count
+            .mockResolvedValueOnce(300)
+            .mockResolvedValueOnce(0)
+            .mockResolvedValueOnce(300);
+        }
 
         const result = await service.getAiConversationSuccessMetrics({
           visibility: StatisticsVisibilityEnum.WEEK,
         });
 
-        expect(result[0].count).toBe(300); // total
-        expect(result[1].count).toBe(0); // rejected
-        expect(result[2].count).toBe(300); // completed
+        expect(result[0].data[0].value).toBe(300);
+        expect(result[1].data[0].value).toBe(0);
+        expect(result[2].data[0].value).toBe(300);
       });
 
       it('should use default visibility of WEEK when not provided', async () => {
-        aiConversationModel.count.mockResolvedValueOnce(450);
-        aiConversationModel.count.mockResolvedValueOnce(280);
-        aiConversationModel.count.mockResolvedValueOnce(170);
+        for (let i = 0; i < 6; i++) {
+          aiConversationModel.count
+            .mockResolvedValueOnce(100)
+            .mockResolvedValueOnce(60)
+            .mockResolvedValueOnce(40);
+        }
 
-        await service.getAiConversationSuccessMetrics({});
+        const result = await service.getAiConversationSuccessMetrics({});
 
-        // Should call count 3 times with date filters
-        expect(aiConversationModel.count).toHaveBeenCalledTimes(3);
+        expect(result).toHaveLength(3);
+        expect(result[0].data[0].label).toBe('Week 1');
       });
     });
 
     describe('edge cases', () => {
       it('should handle zero conversations', async () => {
-        aiConversationModel.count.mockResolvedValueOnce(0); // total
-        aiConversationModel.count.mockResolvedValueOnce(0); // rejected
-        aiConversationModel.count.mockResolvedValueOnce(0); // completed
+        for (let i = 0; i < 18; i++) {
+          aiConversationModel.count.mockResolvedValueOnce(0);
+        }
 
         const result = await service.getAiConversationSuccessMetrics({
           visibility: StatisticsVisibilityEnum.WEEK,
         });
 
-        expect(result[0].count).toBe(0);
-        expect(result[1].count).toBe(0);
-        expect(result[2].count).toBe(0);
+        expect(result[0].data.every((d: any) => d.value === 0)).toBe(true);
+        expect(result[1].data.every((d: any) => d.value === 0)).toBe(true);
+        expect(result[2].data.every((d: any) => d.value === 0)).toBe(true);
       });
 
       it('should handle single total conversation', async () => {
-        aiConversationModel.count.mockResolvedValueOnce(1); // total
-        aiConversationModel.count.mockResolvedValueOnce(1); // rejected
-        aiConversationModel.count.mockResolvedValueOnce(0); // completed
+        aiConversationModel.count
+          .mockResolvedValueOnce(1)
+          .mockResolvedValueOnce(1)
+          .mockResolvedValueOnce(0);
+
+        for (let i = 1; i < 6; i++) {
+          aiConversationModel.count
+            .mockResolvedValueOnce(0)
+            .mockResolvedValueOnce(0)
+            .mockResolvedValueOnce(0);
+        }
 
         const result = await service.getAiConversationSuccessMetrics({
           visibility: StatisticsVisibilityEnum.WEEK,
         });
 
-        expect(result[0].count).toBe(1);
-        expect(result[1].count).toBe(1);
-        expect(result[2].count).toBe(0);
+        expect(result[0].data[0].value).toBe(1);
+        expect(result[1].data[0].value).toBe(1);
+        expect(result[2].data[0].value).toBe(0);
       });
 
       it('should handle large dataset', async () => {
-        aiConversationModel.count.mockResolvedValueOnce(1000000); // total
-        aiConversationModel.count.mockResolvedValueOnce(650000); // rejected
-        aiConversationModel.count.mockResolvedValueOnce(350000); // completed
+        for (let i = 0; i < 6; i++) {
+          aiConversationModel.count
+            .mockResolvedValueOnce(1000000 - i * 50000)
+            .mockResolvedValueOnce(650000 - i * 30000)
+            .mockResolvedValueOnce(350000 - i * 20000);
+        }
 
         const result = await service.getAiConversationSuccessMetrics({
           visibility: StatisticsVisibilityEnum.MONTH,
         });
 
-        expect(result[0].count).toBe(1000000);
-        expect(result[1].count).toBe(650000);
-        expect(result[2].count).toBe(350000);
+        expect(result[0].data[0].value).toBe(1000000);
+        expect(result[1].data[0].value).toBe(650000);
+        expect(result[2].data[0].value).toBe(350000);
       });
 
       it('should handle unequal distribution', async () => {
-        aiConversationModel.count.mockResolvedValueOnce(333); // total
-        aiConversationModel.count.mockResolvedValueOnce(200); // rejected
-        aiConversationModel.count.mockResolvedValueOnce(133); // completed
+        const distributions = [
+          [333, 200, 133],
+          [200, 120, 80],
+          [450, 270, 180],
+          [100, 60, 40],
+          [250, 150, 100],
+          [167, 100, 67],
+        ];
+
+        distributions.forEach(([total, rejected, completed]) => {
+          aiConversationModel.count
+            .mockResolvedValueOnce(total)
+            .mockResolvedValueOnce(rejected)
+            .mockResolvedValueOnce(completed);
+        });
 
         const result = await service.getAiConversationSuccessMetrics({
           visibility: StatisticsVisibilityEnum.WEEK,
         });
 
-        expect(result[0].count).toBe(333);
-        expect(result[1].count).toBe(200);
-        expect(result[2].count).toBe(133);
+        expect(result[0].data[0].value).toBe(333);
+        expect(result[1].data[0].value).toBe(200);
+        expect(result[2].data[0].value).toBe(133);
       });
     });
 
     describe('database query validation', () => {
-      it('should call aiConversationModel.count() three times', async () => {
-        aiConversationModel.count.mockResolvedValue(100);
+      it('should call aiConversationModel.count() 18 times for 6 periods x 3 metrics', async () => {
+        for (let i = 0; i < 18; i++) {
+          aiConversationModel.count.mockResolvedValueOnce(100);
+        }
 
         await service.getAiConversationSuccessMetrics({
           visibility: StatisticsVisibilityEnum.WEEK,
         });
 
-        expect(aiConversationModel.count).toHaveBeenCalledTimes(3);
+        expect(aiConversationModel.count).toHaveBeenCalledTimes(18);
       });
 
       it('should include date range filters in queries', async () => {
-        aiConversationModel.count.mockResolvedValue(100);
+        for (let i = 0; i < 18; i++) {
+          aiConversationModel.count.mockResolvedValueOnce(100);
+        }
 
         await service.getAiConversationSuccessMetrics({
           visibility: StatisticsVisibilityEnum.WEEK,
         });
 
-        // All three calls should include date filters
-        aiConversationModel.count.mock.calls.forEach((call: unknown[]) => {
-          const options = call[0] as Record<string, unknown>;
-          expect(options).toHaveProperty('where');
-          expect(options.where).toHaveProperty('created_at');
+        const calls = aiConversationModel.count.mock.calls;
+        calls.forEach((call: any) => {
+          const options = call[0];
+          expect(options.where).toBeDefined();
+          expect(options.where.created_at).toBeDefined();
+          expect(options.where.created_at[Op.gte]).toBeDefined();
+          expect(options.where.created_at[Op.lte]).toBeDefined();
         });
       });
 
       it('should filter for rejected conversations (user_to_user_conversation = false)', async () => {
-        aiConversationModel.count.mockResolvedValue(100);
+        for (let i = 0; i < 18; i++) {
+          aiConversationModel.count.mockResolvedValueOnce(100);
+        }
 
         await service.getAiConversationSuccessMetrics({
           visibility: StatisticsVisibilityEnum.WEEK,
         });
 
-        // Second call should have rejected filter
-        const secondCall = aiConversationModel.count.mock.calls[1][0];
-        expect(secondCall).toHaveProperty('where');
-        expect((secondCall as Record<string, unknown>).where).toHaveProperty('user_to_user_conversation', false);
+        const calls = aiConversationModel.count.mock.calls;
+        const rejectedCalls = [1, 4, 7, 10, 13, 16];
+        rejectedCalls.forEach((idx) => {
+          const options = calls[idx][0];
+          expect(options.where.user_to_user_conversation).toBe(false);
+        });
       });
 
       it('should filter for completed conversations (user_to_user_conversation = true)', async () => {
-        aiConversationModel.count.mockResolvedValue(100);
+        for (let i = 0; i < 18; i++) {
+          aiConversationModel.count.mockResolvedValueOnce(100);
+        }
 
         await service.getAiConversationSuccessMetrics({
           visibility: StatisticsVisibilityEnum.WEEK,
         });
 
-        // Third call should have completed filter
-        const thirdCall = aiConversationModel.count.mock.calls[2][0];
-        expect(thirdCall).toHaveProperty('where');
-        expect((thirdCall as Record<string, unknown>).where).toHaveProperty('user_to_user_conversation', true);
+        const calls = aiConversationModel.count.mock.calls;
+        const completedCalls = [2, 5, 8, 11, 14, 17];
+        completedCalls.forEach((idx) => {
+          const options = calls[idx][0];
+          expect(options.where.user_to_user_conversation).toBe(true);
+        });
       });
 
       it('should call with WEEK period when week visibility specified', async () => {
-        aiConversationModel.count.mockResolvedValue(100);
+        for (let i = 0; i < 18; i++) {
+          aiConversationModel.count.mockResolvedValueOnce(100);
+        }
 
         await service.getAiConversationSuccessMetrics({
           visibility: StatisticsVisibilityEnum.WEEK,
@@ -1140,30 +1218,38 @@ describe('DashboardService (Unit Tests)', () => {
       });
 
       it('should call with MONTH period when month visibility specified', async () => {
-        aiConversationModel.count.mockResolvedValue(100);
+        for (let i = 0; i < 18; i++) {
+          aiConversationModel.count.mockResolvedValueOnce(100);
+        }
 
         await service.getAiConversationSuccessMetrics({
           visibility: StatisticsVisibilityEnum.MONTH,
         });
 
-        expect(aiConversationModel.count).toHaveBeenCalled();
+        const calls = aiConversationModel.count.mock.calls;
+        const firstCall = calls[0][0];
+        expect(firstCall.where.created_at).toBeDefined();
       });
     });
 
     describe('response data types and validation', () => {
       it('should return array of objects', async () => {
-        aiConversationModel.count.mockResolvedValue(100);
+        for (let i = 0; i < 18; i++) {
+          aiConversationModel.count.mockResolvedValueOnce(100);
+        }
 
         const result = await service.getAiConversationSuccessMetrics({
           visibility: StatisticsVisibilityEnum.WEEK,
         });
 
         expect(Array.isArray(result)).toBe(true);
-        expect(result.length).toBe(3);
+        expect(result.every((item) => typeof item === 'object')).toBe(true);
       });
 
       it('should have exactly 3 metrics', async () => {
-        aiConversationModel.count.mockResolvedValue(100);
+        for (let i = 0; i < 18; i++) {
+          aiConversationModel.count.mockResolvedValueOnce(100);
+        }
 
         const result = await service.getAiConversationSuccessMetrics({
           visibility: StatisticsVisibilityEnum.WEEK,
@@ -1172,56 +1258,67 @@ describe('DashboardService (Unit Tests)', () => {
         expect(result).toHaveLength(3);
       });
 
-      it('each metric should have string label, numeric count, and string status', async () => {
-        aiConversationModel.count.mockResolvedValueOnce(450);
-        aiConversationModel.count.mockResolvedValueOnce(280);
-        aiConversationModel.count.mockResolvedValueOnce(170);
+      it('each metric should have string label and data array', async () => {
+        for (let i = 0; i < 18; i++) {
+          aiConversationModel.count.mockResolvedValueOnce(100);
+        }
 
         const result = await service.getAiConversationSuccessMetrics({
           visibility: StatisticsVisibilityEnum.WEEK,
         });
 
-        result.forEach(metric => {
+        result.forEach((metric: any) => {
           expect(typeof metric.label).toBe('string');
-          expect(typeof metric.count).toBe('number');
-          expect(typeof metric.status).toBe('string');
+          expect(Array.isArray(metric.data)).toBe(true);
+          expect(metric.data.every((d: any) => typeof d.label === 'string' && typeof d.value === 'number')).toBe(true);
         });
       });
 
-      it('should have correct status values', async () => {
-        aiConversationModel.count.mockResolvedValue(100);
+      it('should have correct metric labels', async () => {
+        for (let i = 0; i < 18; i++) {
+          aiConversationModel.count.mockResolvedValueOnce(100);
+        }
 
         const result = await service.getAiConversationSuccessMetrics({
           visibility: StatisticsVisibilityEnum.WEEK,
         });
 
-        const statuses = result.map(m => m.status);
-        expect(statuses).toEqual(expect.arrayContaining(['total', 'rejected', 'completed']));
+        const labels = result.map((m: any) => m.label);
+        expect(labels).toEqual(
+          expect.arrayContaining([
+            'Successful AI-to-AI Alignments',
+            'Conversations Marked as Rejected',
+            'Human Intervention',
+          ]),
+        );
       });
 
       it('should ensure counts are non-negative', async () => {
-        aiConversationModel.count.mockResolvedValueOnce(100);
-        aiConversationModel.count.mockResolvedValueOnce(60);
-        aiConversationModel.count.mockResolvedValueOnce(40);
+        for (let i = 0; i < 18; i++) {
+          aiConversationModel.count.mockResolvedValueOnce(Math.max(0, 100 - Math.random() * 50));
+        }
 
         const result = await service.getAiConversationSuccessMetrics({
           visibility: StatisticsVisibilityEnum.WEEK,
         });
 
-        result.forEach(metric => {
-          expect(metric.count).toBeGreaterThanOrEqual(0);
+        result.forEach((metric: any) => {
+          metric.data.forEach((d: any) => {
+            expect(d.value).toBeGreaterThanOrEqual(0);
+          });
         });
       });
     });
 
     describe('method availability and metadata', () => {
       it('should have getAiConversationSuccessMetrics method', () => {
-        expect(service.getAiConversationSuccessMetrics).toBeDefined();
         expect(typeof service.getAiConversationSuccessMetrics).toBe('function');
       });
 
       it('should return a Promise', async () => {
-        aiConversationModel.count.mockResolvedValue(0);
+        for (let i = 0; i < 18; i++) {
+          aiConversationModel.count.mockResolvedValueOnce(100);
+        }
 
         const result = service.getAiConversationSuccessMetrics({
           visibility: StatisticsVisibilityEnum.WEEK,
@@ -1232,12 +1329,14 @@ describe('DashboardService (Unit Tests)', () => {
       });
 
       it('should accept StatsVisibilityDto parameter', async () => {
-        aiConversationModel.count.mockResolvedValue(0);
+        for (let i = 0; i < 18; i++) {
+          aiConversationModel.count.mockResolvedValueOnce(100);
+        }
 
-        const dto = { visibility: StatisticsVisibilityEnum.MONTH };
-        await service.getAiConversationSuccessMetrics(dto);
+        const dto: StatsVisibilityDto = { visibility: StatisticsVisibilityEnum.WEEK };
+        const result = await service.getAiConversationSuccessMetrics(dto);
 
-        expect(aiConversationModel.count).toHaveBeenCalled();
+        expect(result).toBeDefined();
       });
     });
   });
