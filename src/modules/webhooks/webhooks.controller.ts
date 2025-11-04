@@ -25,6 +25,7 @@ import {
   UserMatchesReadyWebhookDto,
   MatchesReadyWebhookDto,
   SummaryReadyDto,
+  AiChatReadyDto,
 } from 'src/modules/webhooks/dto/webhooks.dto';
 
 @Controller('webhooks')
@@ -94,6 +95,33 @@ export class WebhooksController {
     }
 
     const response = await this.webhooksService.matchesReadyWebhook(body);
+    return response;
+  }
+
+  /**
+   * POST /webhooks/ai-chat-ready
+   * Summary:
+   * - Accepts AI-to-AI chat payload and forwards to service.
+   * Steps:
+   * - Check x-api-key → verify against env.
+   * - Read body → call service.aiChatReadyWebhook → return result.
+   */
+  @Post('ai-chat-ready')
+  @HttpCode(200)
+  async aiChatReadyWebhook(
+    @Request() _req: any,
+    @Body() body: AiChatReadyDto,
+    @Headers('x-api-key') apiKey?: string,
+  ) {
+    // 0) simple shared-secret check (public endpoint hardening)
+    if (!apiKey || apiKey !== process.env.AI_SERVICE_WEBHOOK_API_KEY) {
+      throw new UnauthorizedException('Invalid API key');
+    }
+
+    // 1) forward to service (service already validates content and runs tx)
+    const response = await this.webhooksService.aiChatReadyWebhook(body);
+
+    // 2) return unified shape
     return response;
   }
 }

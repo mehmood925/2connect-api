@@ -1,9 +1,143 @@
-import { Controller } from '@nestjs/common';
-import { ApiTags } from '@nestjs/swagger';
+// src/modules/ai-conversations/ai-conversations.controller.ts
+import { Controller, Post, Body, UseGuards, Request, HttpCode, Get, Query } from '@nestjs/common';
+import { ApiTags, ApiBearerAuth, ApiBody, ApiResponse } from '@nestjs/swagger';
+import { AuthGuard } from '@nestjs/passport';
 import { AiConversationsService } from 'src/modules/ai-conversations/ai-conversations.service';
+import {
+  InitiateAIChatDto,
+  ListAIConversationsQueryDto,
+  GetAIConversationDetailQueryDto,
+} from 'src/modules/ai-conversations/dto/ai-conversation.dto';
 
 @ApiTags('AI-Conversations')
 @Controller('ai-conversations')
 export class AiConversationsController {
   constructor(private readonly aiConversationsService: AiConversationsService) {}
+
+  /**
+   * initiateAIChat
+   * --------------
+   * Purpose:
+   * - Starts an AI conversation for a given match.
+   *
+   * Request:
+   * - Body: { match_id: UUID, responder_id: UUID, template?: string }
+   *
+   * Flow:
+   * - Get caller from JWT (req.user.id).
+   * - Pass user_id + payload to service.initiateAIChat().
+   * - Service handles checks, creation, and returns the conversation.
+   */
+  @Post('initiate-ai-conversation')
+  @HttpCode(200)
+  @UseGuards(AuthGuard('jwt'))
+  @ApiBearerAuth()
+  @ApiBody({ type: InitiateAIChatDto })
+  @ApiResponse({
+    status: 200,
+    description: 'AI conversation started (or returned if already open).',
+  })
+  async initiateAIChat(@Request() req, @Body() body: InitiateAIChatDto) {
+    const userId = req.user.id; // from JWT
+    return this.aiConversationsService.initiateAIChat(userId, body);
+  }
+
+  /**
+   * getAIConversations (paginated)
+   * ------------------------------
+   * Purpose:
+   * - Returns AI conversations for the logged-in user (as A or B), newest first.
+   *
+   * Request:
+   * - Query: { page?: number = 1, limit?: number = 20 }
+   * - Session/JWT: req.user.id (same as other endpoints)
+   *
+   * Response (shape):
+   * {
+   *   data: [...],
+   *   total: number,
+   *   page: number,
+   *   limit: number,
+   *   totalPages: number
+   * }
+   */
+  @Get('get-all-conversations')
+  @HttpCode(200)
+  @UseGuards(AuthGuard('jwt'))
+  @ApiBearerAuth()
+  @ApiResponse({
+    status: 200,
+    description: 'Paginated AI conversations for the current user.',
+    schema: {
+      example: {
+        data: [],
+        total: 12,
+        page: 1,
+        limit: 20,
+        totalPages: 1,
+      },
+    },
+  })
+  async getAIConversations(@Request() req, @Query() query: ListAIConversationsQueryDto) {
+    const userId = req.user.id; // from session/JWT
+    const { page = 1, limit = 20 } = query;
+    return this.aiConversationsService.getAIConversations(userId, page, limit);
+  }
+
+  /**
+   * getAIConversationDetail (paginated)
+   * -----------------------------------
+   * Purpose:
+   * - Returns a single conversation's messages (paginated) for the logged-in user.
+   * - Adds other person’s id & name for quick UI rendering.
+   *
+   * Request:
+   * - Query: { conversation_id: UUID, page?: number = 1, limit?: number = 20 }
+   * - Session/JWT: req.user.id
+   *
+   * Response:
+   * {
+   *   meta: { id, other_person_id, other_person_name },
+   *   data: [{ id, sender_id, content, created_at }],
+   *   total, page, limit, totalPages
+   * }
+   */
+  @Get('get-conversation-detail')
+  @HttpCode(200)
+  @UseGuards(AuthGuard('jwt'))
+  @ApiBearerAuth()
+  @ApiResponse({
+    status: 200,
+    description: 'Single conversation detail (messages, paginated).',
+    schema: {
+      example: {
+        meta: {
+          id: 'c7e1…',
+          other_person_id: '91d6…',
+          other_person_name: 'Khalil Ur Rehman',
+        },
+        data: [
+          {
+            id: 'm1',
+            sender_id: '8d8b…',
+            content: 'Hi! Great to connect.',
+            created_at: '2025-11-04T10:15:00.000Z',
+          },
+        ],
+        total: 12,
+        page: 1,
+        limit: 20,
+        totalPages: 1,
+      },
+    },
+  })
+  async getAIConversationDetail(@Request() req, @Query() query: GetAIConversationDetailQueryDto) {
+    const userId = req.user.id; // from session/JWT
+    return this.aiConversationsService.getAIConversationDetail(
+      userId,
+      query.conversation_id,
+      query.page ?? 1,
+      query.limit ?? 50,
+    );
+  }
 }

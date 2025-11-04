@@ -502,6 +502,10 @@ export class WebhooksService {
    * webhook → validate → TX(upsert conv + insert messages) → commit → FCM notify → return
    */
   async aiChatReadyWebhook(body: AiChatReadyDto) {
+    console.log('++++++++ AI CHAT READY WEBHOOK ++++++++');
+    console.log({ timestamp: new Date(Date.now()) });
+    console.log({ body });
+
     const {
       initiator_id,
       responder_id,
@@ -510,6 +514,10 @@ export class WebhooksService {
       ai_remarks,
       compatibility_score,
     } = body || ({} as AiChatReadyDto);
+
+    console.log({ compatibility_score });
+    console.log({ ai_remarks });
+    console.log({ conversation_data });
 
     // 1) basic validation
     if (
@@ -547,6 +555,7 @@ export class WebhooksService {
           },
           transaction: tx,
         });
+        console.log({ conv });
 
         if (conv) throw new BadRequestException('Conversation already exists');
 
@@ -564,18 +573,7 @@ export class WebhooksService {
           },
           { transaction: tx },
         );
-
-        // reflect the compatibility scores in match
-        await this.matchModel.update(
-          {
-            user_a_compatibility_score: compatibility_score,
-            user_b_compatibility_score: compatibility_score,
-          },
-          {
-            where: { id: match_id },
-            transaction: tx,
-          },
-        );
+        console.log({ conv });
 
         // Prepare message rows
         const rows = conversation_data.map(m => ({
@@ -587,8 +585,11 @@ export class WebhooksService {
           updated_at: new Date(),
         }));
 
+        console.log({ rows });
+
         // Insert messages in bulk
         const created = await this.messageModel.bulkCreate(rows, { transaction: tx });
+        console.log({ created });
 
         // insert activity log (AI Chat Initiated)
         await this.userActivityLogsService.insertActivityLog(
@@ -601,6 +602,19 @@ export class WebhooksService {
           responder_id,
           tx,
         );
+        console.log({ userActivityLogsService: true });
+
+        /* reflect the compatibility scores & add ai-to-ai-chat boolean = true to the match */
+        await this.matchModel.update(
+          {
+            ai_to_ai_conversation: true,
+            // ai_remarks_after_chat: ai_remarks,
+            user_a_compatibility_score: compatibility_score,
+            user_b_compatibility_score: compatibility_score,
+          },
+          { where: { id: match_id }, transaction: tx },
+        );
+        console.log({ matchModel: true });
 
         return { conversation: conv, savedMessages: created };
       },

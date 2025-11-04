@@ -25,6 +25,7 @@ import {
   decideMatchDto,
   ListMatchesDto,
   submitMatchFeedbackDto,
+  CountMatchesDto,
 } from 'src/modules/dashboard/dto/dashboard.dto';
 import { StatusEnum, SubStatusEnum } from '../../common/utils/constants/list-matches.constant';
 
@@ -346,5 +347,28 @@ export class DashboardController {
     // Delegates all filtering/pagination logic to service
     const response = await this.dashboardService.listMatches(userId, query);
     return response;
+  }
+
+  /**
+   * GET /matches/counts?start_date=&end_date=
+   * Returns counts for: pending, approved.{approved, awaiting_other}, passed.{passed_by_me, passed_by_other, passed}
+   */
+  @Get('matches-count')
+  @UseGuards(AuthGuard('jwt'))
+  @ApiBearerAuth()
+  @ApiResponse({
+    status: 200,
+    description: 'Counts of matches by buckets',
+    schema: {
+      example: {
+        pending: 3,
+        approved: { approved: 2, awaiting_other: 1 },
+        passed: { passed_by_me: 4, passed_by_other: 5, passed: 2 },
+      },
+    },
+  })
+  async countMatches(@Request() req, @Query() query: CountMatchesDto) {
+    const userId = req.user.id as string;
+    return this.dashboardService.countMatchesByStatus(userId, query);
   }
 }

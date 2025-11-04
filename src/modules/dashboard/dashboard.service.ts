@@ -13,7 +13,7 @@ import { UserActivityLog } from 'src/common/entities/user-activity-log.entity';
 import { MailService } from 'src/modules/mail/mail.service';
 import { DailyAnalyticsService } from 'src/modules/daily-analytics/daily-analytics.service';
 import { UserActivityEventsEnum } from 'src/common/enums';
-import { ListMatchesDto } from 'src/modules/dashboard/dto/dashboard.dto';
+import { ListMatchesDto, CountMatchesDto } from 'src/modules/dashboard/dto/dashboard.dto';
 import { StatusEnum, SubStatusEnum } from 'src/common/utils/constants/list-matches.constant';
 
 const DASHBOARD_ACTIVITY_EVENTS = [
@@ -856,8 +856,7 @@ export class DashboardService {
         [
           literal(
             `CASE WHEN "Match"."user_a_id" = ${uid}
-                THEN "Match"."user_b_objective"
-                ELSE "Match"."user_a_objective" END`,
+               THEN "userB"."objective" ELSE "userA"."objective" END`,
           ),
           'other_user_objective',
         ],
@@ -876,7 +875,7 @@ export class DashboardService {
       other_user: {
         id: r.other_user_id,
         name: String(r.other_user_name || '').trim(),
-        designation: r.other_user_designation || null,
+        designation: r.other_user_designation || 'Member',
         objective: r.other_user_objective || null,
       },
     }));
@@ -944,5 +943,221 @@ export class DashboardService {
 
     // 4) unknown status
     throw new BadRequestException('Invalid status value.');
+  }
+
+  /**
+   * Build a date window where-clause identical to listMatches.
+   */
+  private buildDateWhere(dto: CountMatchesDto): WhereOptions {
+    const dateWhere: WhereOptions = {};
+    if (dto.start_date || dto.end_date) {
+      dateWhere['created_at'] = {
+        ...(dto.start_date ? { [Op.gte]: dto.start_date } : {}),
+        ...(dto.end_date ? { [Op.lte]: dto.end_date } : {}),
+      };
+    }
+    return dateWhere;
+  }
+
+  /**
+   * Helpers reused from listMatches semantics.
+   * We build "branches" and then do count({ where: { [Op.or]: branches } })
+   */
+  private pendingBranches(userId: string, dateWhere: WhereOptions): WhereOptions[] {
+    const isPendingOrNull = { [Op.or]: [{ [Op.eq]: 'pending' }, { [Op.is]: null }] };
+    const isPendingApprovedOrNull = {
+      [Op.or]: [{ [Op.in]: ['pending', 'approved'] }, { [Op.is]: null }],
+    };
+
+    return [
+      {
+        [Op.and]: [
+          { status: StatusEnum.PENDING },
+          dateWhere,
+          { user_a_id: userId },
+          { user_a_decision: isPendingOrNull },
+          { user_b_decision: isPendingApprovedOrNull },
+        ],
+      },
+      {
+        [Op.and]: [
+          { status: StatusEnum.PENDING },
+          dateWhere,
+          { user_b_id: userId },
+          { user_b_decision: isPendingOrNull },
+          { user_a_decision: isPendingApprovedOrNull },
+        ],
+      },
+    ];
+  }
+
+  private approvedBothBranches(userId: string, dateWhere: WhereOptions): WhereOptions[] {
+    return [
+      {
+        [Op.and]: [
+          { status: StatusEnum.APPROVED },
+          dateWhere,
+          { user_a_id: userId },
+          { user_a_decision: StatusEnum.APPROVED },
+          { user_b_decision: StatusEnum.APPROVED },
+        ],
+      },
+      {
+        [Op.and]: [
+          { status: StatusEnum.APPROVED },
+          dateWhere,
+          { user_b_id: userId },
+          { user_a_decision: StatusEnum.APPROVED },
+          { user_b_decision: StatusEnum.APPROVED },
+        ],
+      },
+    ];
+  }
+
+  private approvedAwaitingOtherBranches(userId: string, dateWhere: WhereOptions): WhereOptions[] {
+    return [
+      {
+        [Op.and]: [
+          { status: StatusEnum.PENDING }, // overall still pending
+          dateWhere,
+          { user_a_id: userId },
+          { user_a_decision: StatusEnum.APPROVED },
+          { user_b_decision: { [Op.or]: [StatusEnum.PENDING, { [Op.is]: null }] } },
+        ],
+      },
+      {
+        [Op.and]: [
+          { status: StatusEnum.PENDING },
+          dateWhere,
+          { user_b_id: userId },
+          { user_b_decision: StatusEnum.APPROVED },
+          { user_a_decision: { [Op.or]: [StatusEnum.PENDING, { [Op.is]: null }] } },
+        ],
+      },
+    ];
+  }
+
+  private declinedPassedByMeBranches(userId: string, dateWhere: WhereOptions): WhereOptions[] {
+    return [
+      {
+        [Op.and]: [
+          { status: StatusEnum.DECLINED },
+          dateWhere,
+          { user_a_id: userId },
+          { user_a_decision: StatusEnum.DECLINED },
+        ],
+      },
+      {
+        [Op.and]: [
+          { status: StatusEnum.DECLINED },
+          dateWhere,
+          { user_b_id: userId },
+          { user_b_decision: StatusEnum.DECLINED },
+        ],
+      },
+    ];
+  }
+
+  private declinedPassedByOtherBranches(userId: string, dateWhere: WhereOptions): WhereOptions[] {
+    return [
+      {
+        [Op.and]: [
+          { status: StatusEnum.DECLINED },
+          dateWhere,
+          { user_a_id: userId },
+          { user_b_decision: StatusEnum.DECLINED },
+        ],
+      },
+      {
+        [Op.and]: [
+          { status: StatusEnum.DECLINED },
+          dateWhere,
+          { user_b_id: userId },
+          { user_a_decision: StatusEnum.DECLINED },
+        ],
+      },
+    ];
+  }
+
+  private declinedBothBranches(userId: string, dateWhere: WhereOptions): WhereOptions[] {
+    return [
+      {
+        [Op.and]: [
+          { status: StatusEnum.DECLINED },
+          dateWhere,
+          { user_a_id: userId },
+          { user_a_decision: StatusEnum.DECLINED },
+          { user_b_decision: StatusEnum.DECLINED },
+        ],
+      },
+      {
+        [Op.and]: [
+          { status: StatusEnum.DECLINED },
+          dateWhere,
+          { user_b_id: userId },
+          { user_a_decision: StatusEnum.DECLINED },
+          { user_b_decision: StatusEnum.DECLINED },
+        ],
+      },
+    ];
+  }
+
+  /**
+   * countMatchesByStatus
+   * --------------------
+   * Returns counts in the exact shape you requested, using the same rules as listMatches.
+   * Only date filters are accepted (no status/sub_status filter in input).
+   */
+  async countMatchesByStatus(userId: string, dto: CountMatchesDto) {
+    const dateWhere = this.buildDateWhere(dto);
+    const countByBranches = async (branches: WhereOptions[]): Promise<number> =>
+      branches.length ? this.matchModel.count({ where: { [Op.or]: branches } }) : 0;
+
+    // Pending
+    const pending = await countByBranches(this.pendingBranches(userId, dateWhere));
+
+    // Approved buckets
+    const approvedBothBranches = this.approvedBothBranches(userId, dateWhere);
+    const approvedAwaitingOtherBranches = this.approvedAwaitingOtherBranches(userId, dateWhere);
+
+    const approvedApproved = await countByBranches(approvedBothBranches);
+    const approvedAwaitingOther = await countByBranches(approvedAwaitingOtherBranches);
+
+    // **Union** (no double-count) by OR-ing both approved branch sets
+    const approvedTotal = await countByBranches([
+      ...approvedBothBranches,
+      ...approvedAwaitingOtherBranches,
+    ]);
+
+    // Passed buckets
+    const passedByMeBranches = this.declinedPassedByMeBranches(userId, dateWhere);
+    const passedByOtherBranches = this.declinedPassedByOtherBranches(userId, dateWhere);
+    const bothPassedBranches = this.declinedBothBranches(userId, dateWhere);
+
+    const passedByMe = await countByBranches(passedByMeBranches);
+    const passedByOther = await countByBranches(passedByOtherBranches);
+    const bothPassed = await countByBranches(bothPassedBranches);
+
+    // **Union** (no double-count) across all three passed conditions
+    const passedTotal = await countByBranches([
+      ...passedByMeBranches,
+      ...passedByOtherBranches,
+      ...bothPassedBranches,
+    ]);
+
+    return {
+      pending,
+      approved: {
+        approved: approvedApproved,
+        awaiting_other: approvedAwaitingOther,
+        total: approvedTotal, // union of approved buckets
+      },
+      passed: {
+        passed_by_me: passedByMe,
+        passed_by_other: passedByOther,
+        passed: bothPassed,
+        total: passedTotal, // union of passed buckets (no double count)
+      },
+    };
   }
 }
