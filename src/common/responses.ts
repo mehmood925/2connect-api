@@ -886,6 +886,16 @@ export const RESPONSES = {
         created_at: '2025-10-21T09:41:27.245Z',
         updated_at: '2025-10-21T09:41:27.245Z',
       },
+      match_analytics: [
+        {
+          label: 'User Match Success Rate',
+          value: 71.4,
+        },
+        {
+          label: 'User Match Reject Rate',
+          value: 28.6,
+        },
+      ],
     },
   },
   listUserActivityLogsSuccess: {

@@ -1,13 +1,4 @@
-import {
-  Controller,
-  Get,
-  Param,
-  Query,
-  UseGuards,
-  Patch,
-  Body,
-  BadRequestException,
-} from '@nestjs/common';
+import { Controller, Get, Param, Query, UseGuards, Patch, Body } from '@nestjs/common';
 import { ApiBearerAuth, ApiResponse, ApiTags } from '@nestjs/swagger';
 import { Roles } from 'src/common/decorators/roles.decorator';
 import { RoleEnum } from 'src/common/enums';
@@ -219,6 +210,7 @@ export class UserManagementController {
    * - Returns complete user profile
    * - Includes ALL user documents
    * - Includes LATEST user summary (1 record max)
+   * - Includes user match analytics (success/reject rates)
    * - Comprehensive user overview in single request
    * - Security: Requires ADMIN role and valid JWT
    *
@@ -227,7 +219,7 @@ export class UserManagementController {
   @Get(':id')
   @ApiResponse({
     status: 200,
-    description: `${USER_MANAGEMENT_CONSTANTS.MESSAGES.DETAIL_SUCCESS}. Returns user + all documents + latest summary`,
+    description: `${USER_MANAGEMENT_CONSTANTS.MESSAGES.DETAIL_SUCCESS}. Returns user + all documents + latest summary + match analytics`,
     example: RESPONSES.userDetailSuccess,
   })
   @ApiResponse({
