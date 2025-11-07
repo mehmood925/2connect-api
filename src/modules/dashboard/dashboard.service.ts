@@ -191,7 +191,7 @@ export class DashboardService {
 
       // For onboarding matches, status is always 'pending'
       // Compute status_label based on decisions
-      let statusLabel = 'Pending With Me';
+      let statusLabel = 'Pending';
       
       if (myDecision === 'approved') {
         statusLabel = 'Awaiting Other';
@@ -927,7 +927,7 @@ export class DashboardService {
 
       if (r.status === 'pending') {
         if (myDecision === 'approved') {
-          statusLabel = 'Awaiting Other';
+          statusLabel = 'awaiting_other';
         } else if (myDecision === 'pending' || myDecision === null) {
           statusLabel = 'Pending With Me';
         }
@@ -937,9 +937,9 @@ export class DashboardService {
         if (myDecision === 'declined' && otherDecision === 'declined') {
           statusLabel = 'Passed';
         } else if (myDecision === 'declined') {
-          statusLabel = 'Passed By Me';
+          statusLabel = 'passed_by_me';
         } else if (otherDecision === 'declined') {
-          statusLabel = 'Passed By Other';
+          statusLabel = 'passed_by_other';
         }
       }
 
