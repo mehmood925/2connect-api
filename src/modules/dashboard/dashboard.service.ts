@@ -926,6 +926,8 @@ export class DashboardService {
       if (r.status === 'pending') {
         if (myDecision === 'approved') {
           statusLabel = 'awaiting_other';
+        } else if (myDecision === 'pending' || myDecision === null) {
+          statusLabel = 'Pending';
         }
       } else if (r.status === 'approved') {
         statusLabel = 'Approved';
