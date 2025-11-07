@@ -195,8 +195,6 @@ export class DashboardService {
       
       if (myDecision === 'approved') {
         statusLabel = 'Awaiting Other';
-      } else if (otherDecision === 'approved') {
-        statusLabel = 'Pending With Me';
       }
 
       // Compute feedback message based on conditions
@@ -928,8 +926,6 @@ export class DashboardService {
       if (r.status === 'pending') {
         if (myDecision === 'approved') {
           statusLabel = 'awaiting_other';
-        } else if (myDecision === 'pending' || myDecision === null) {
-          statusLabel = 'Pending With Me';
         }
       } else if (r.status === 'approved') {
         statusLabel = 'Approved';
