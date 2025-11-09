@@ -16,6 +16,8 @@ import { DailyAnalyticsService } from 'src/modules/daily-analytics/daily-analyti
 import { UserActivityEventsEnum } from 'src/common/enums';
 import { ListMatchesDto, CountMatchesDto } from 'src/modules/dashboard/dto/dashboard.dto';
 import { StatusEnum, SubStatusEnum } from 'src/common/utils/constants/list-matches.constant';
+import { AIServiceFacade } from 'src/integration/ai-service/ai-service.facade';
+import { UserFeedbackRequest } from 'src/integration/ai-service/types/requests.type';
 
 const DASHBOARD_ACTIVITY_EVENTS = [
   // Only these types are shown on the dashboard agent activity
@@ -55,15 +57,14 @@ export class DashboardService {
 
     @InjectModel(User)
     private readonly userModel: typeof User,
-  @InjectModel(AiConversation)
-  private readonly aiConversationModel: typeof AiConversation,
+    @InjectModel(AiConversation)
+    private readonly aiConversationModel: typeof AiConversation,
     private readonly mailService: MailService,
     private readonly dailyAnalyticsService: DailyAnalyticsService,
+    private readonly aiService: AIServiceFacade,
     // Transaction manager
     private readonly sequelize: Sequelize,
-  ) {}
-
-  /**
+  ) {}  /**
    * Get matches where:
    *  - status = 'pending'
    *  - If user is user_a  -> user_a_decision = 'pending' AND user_b_decision IN ('pending','approved')
@@ -524,6 +525,7 @@ export class DashboardService {
    * - Looks up the match by match_id
    * - Detects if the user is user_a or user_b
    * - Updates the correct feedback column (user_a_feedback or user_b_feedback)
+   * - Sends feedback to AI service for learning and persona refinement
    *
    * @param userId   UUID of the user giving feedback
    * @param matchId  UUID of the match
@@ -562,7 +564,15 @@ export class DashboardService {
       // 4) Update record
       await this.matchModel.update(patch, { where: { id: matchId }, transaction: tx });
 
-      // 5) Return a fresh copy (plain)
+      // 5) Send feedback to AI service for learning
+      // This happens outside the transaction to avoid blocking DB commit
+      // Fire-and-forget approach (don't wait for AI response)
+      this.sendFeedbackToAI(userId, matchId, feedback).catch((error) => {
+        // Log error but don't fail the entire operation
+        console.error('Failed to send feedback to AI service:', error);
+      });
+
+      // 6) Return a fresh copy (plain)
       const updated = await this.matchModel.findOne({
         where: { id: matchId },
         attributes: ['id', 'user_a_id', 'user_b_id', 'user_a_feedback', 'user_b_feedback'],
@@ -573,6 +583,32 @@ export class DashboardService {
       // `updated` is guaranteed to exist since we just updated by id
       return updated!.get({ plain: true });
     });
+  }
+
+  /**
+   * Send feedback to AI service
+   * ---------------------------
+   * Private helper method that sends match feedback to AI service
+   * for persona refinement and learning
+   *
+   * @param userId User ID
+   * @param matchId Match ID
+   * @param feedback Feedback text
+   */
+  private async sendFeedbackToAI(userId: string, matchId: string, feedback: string) {
+    try {
+      const request: UserFeedbackRequest = {
+        user_id: userId,
+        type: 'match',
+        id: matchId,
+        feedback: feedback.trim(),
+      };
+
+      await this.aiService.submitFeedback(request);
+    } catch (error) {
+      // Re-throw to be caught by caller
+      throw error;
+    }
   }
 
   /**
