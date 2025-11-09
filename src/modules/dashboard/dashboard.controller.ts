@@ -329,6 +329,7 @@ export class DashboardController {
             status: 'pending',
             status_label: 'Passed By Me',
             feedback: 'Feedback has been collected',
+            is_ai_chat_initiated: false,
             other_user: {
               id: 'c1d2e3f4-5678-90ab-cdef-1234567890ab',
               name: 'Jane Doe',

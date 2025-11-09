@@ -10,6 +10,7 @@ import { Sequelize } from 'sequelize-typescript';
 import { User } from 'src/common/entities/user.entity';
 import { Match } from 'src/common/entities/match.entity';
 import { UserActivityLog } from 'src/common/entities/user-activity-log.entity';
+import { AiConversation } from 'src/common/entities/ai-conversation.entity';
 import { MailService } from 'src/modules/mail/mail.service';
 import { DailyAnalyticsService } from 'src/modules/daily-analytics/daily-analytics.service';
 import { UserActivityEventsEnum } from 'src/common/enums';
@@ -54,6 +55,8 @@ export class DashboardService {
 
     @InjectModel(User)
     private readonly userModel: typeof User,
+  @InjectModel(AiConversation)
+  private readonly aiConversationModel: typeof AiConversation,
     private readonly mailService: MailService,
     private readonly dailyAnalyticsService: DailyAnalyticsService,
     // Transaction manager
@@ -859,11 +862,13 @@ export class DashboardService {
     }
 
     // 5) Query using a single OR across A/B branches
-    const { rows, count } = await this.matchModel.findAndCountAll({
+  const { rows, count } = await this.matchModel.findAndCountAll({
       where: { [Op.or]: branches },
+      // include users and ai_conversations so we can COUNT(ai_conversations.id) via JOIN
       include: [
         { model: this.userModel, as: 'userA', attributes: [] },
         { model: this.userModel, as: 'userB', attributes: [] },
+        { model: this.aiConversationModel, as: 'ai_conversations', attributes: [], required: false },
       ],
       attributes: [
         'id',
@@ -906,13 +911,21 @@ export class DashboardService {
           ),
           'other_user_objective',
         ],
+        // count of linked ai_conversations (0 => no AI chat exists)
+        [this.sequelize.fn('COUNT', this.sequelize.col('ai_conversations.id')), 'ai_conversation_count'],
       ],
+      // GROUP required because of COUNT; disable subQuery so joins appear in the same SELECT
+      group: ['Match.id', 'userA.id', 'userB.id'],
+      subQuery: false,
       order: [['created_at', 'DESC']],
       offset,
       limit,
       raw: true,
       nest: false,
     });
+
+  // Normalize count to a number (Sequelize can return weird types when grouping)
+  const total = Number(count as any);
 
     const items = rows.map((r: any) => {
       // Determine if current user is userA or userB
@@ -967,6 +980,9 @@ export class DashboardService {
         status: r.status,
         status_label: statusLabel,
         feedback: feedbackMessage,
+        is_ai_chat_initiated:
+          // eslint-disable-next-line @typescript-eslint/no-unsafe-member-access
+          r.status === StatusEnum.APPROVED && Number(r.ai_conversation_count) === 0,
         other_user: {
           // eslint-disable-next-line @typescript-eslint/no-unsafe-assignment, @typescript-eslint/no-unsafe-member-access
           id: r.other_user_id,
@@ -984,8 +1000,8 @@ export class DashboardService {
       meta: {
         page,
         limit,
-        total: count,
-        pages: Math.ceil(count / limit),
+        total,
+        pages: Math.ceil(total / limit),
       },
       items,
     };
