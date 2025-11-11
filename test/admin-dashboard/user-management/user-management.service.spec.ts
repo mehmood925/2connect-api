@@ -6,6 +6,7 @@ import { User } from 'src/common/entities/user.entity';
 import { UserDocument } from 'src/common/entities/user-document.entity';
 import { UserSummaries } from 'src/common/entities/user-summaries.entity';
 import { UserActivityLog } from 'src/common/entities/user-activity-log.entity';
+import { Match } from 'src/common/entities/match.entity';
 import { ListUsersDto } from 'src/modules/super-admin/user-management/dto/list-users.dto';
 import { SearchUsersDto } from 'src/modules/super-admin/user-management/dto/search-users.dto';
 import { ListUserActivityLogsDto } from 'src/modules/super-admin/user-management/dto/list-user-activity-logs.dto';
@@ -44,6 +45,7 @@ describe('UserManagementService', () => {
   let userDocumentModel: Record<string, jest.Mock>;
   let userSummariesModel: Record<string, jest.Mock>;
   let userActivityLogModel: Record<string, jest.Mock>;
+  let matchModel: Record<string, jest.Mock>;
 
   beforeEach(async () => {
     userModel = {
@@ -65,6 +67,10 @@ describe('UserManagementService', () => {
       findAll: jest.fn(),
     };
 
+    matchModel = {
+      count: jest.fn(),
+    };
+
     const module: TestingModule = await Test.createTestingModule({
       providers: [
         UserManagementService,
@@ -83,6 +89,10 @@ describe('UserManagementService', () => {
         {
           provide: getModelToken(UserActivityLog),
           useValue: userActivityLogModel,
+        },
+        {
+          provide: getModelToken(Match),
+          useValue: matchModel,
         },
       ],
     }).compile();
@@ -453,12 +463,18 @@ describe('UserManagementService', () => {
       jest.spyOn(userModel, 'findByPk').mockResolvedValue(mockUser);
       jest.spyOn(userDocumentModel, 'findAll').mockResolvedValue([]);
       jest.spyOn(userSummariesModel, 'findOne').mockResolvedValue(null);
+      jest.spyOn(matchModel, 'count').mockResolvedValueOnce(5).mockResolvedValueOnce(2); // 5 approved, 2 declined
 
       const result = await service.getUserDetail('user-1');
 
       expect(result).toHaveProperty('user');
       expect(result).toHaveProperty('documents');
       expect(result).toHaveProperty('summary');
+      expect(result).toHaveProperty('match_analytics');
+      expect(result.match_analytics).toEqual([
+        { label: 'User Match Success Rate', value: 71.4 }, // (5/7)*100 = 71.4
+        { label: 'User Match Reject Rate', value: 28.6 }, // (2/7)*100 = 28.6
+      ]);
     });
 
     it('should throw NotFoundException for non-existent user', async () => {
