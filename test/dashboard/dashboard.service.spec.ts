@@ -1111,7 +1111,7 @@ describe('DashboardService (User Dashboard)', () => {
     };
 
     beforeEach(() => {
-      sequelize.transaction.mockImplementation(async (callback) => {
+      sequelize.transaction.mockImplementation(async callback => {
         return callback(mockTransaction);
       });
     });

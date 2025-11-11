@@ -54,7 +54,7 @@ export class DashboardController {
    * Dependencies:
    * - dashboardService: business logic layer for dashboard data and actions.
    */
-  constructor(private readonly dashboardService: DashboardService) { }
+  constructor(private readonly dashboardService: DashboardService) {}
 
   /**
    * GET /dashboard/onboarding-matches

@@ -608,9 +608,8 @@ export class WebhooksService {
         await this.matchModel.update(
           {
             ai_to_ai_conversation: true,
-            // ai_remarks_after_chat: ai_remarks,
-            user_a_compatibility_score: compatibility_score,
-            user_b_compatibility_score: compatibility_score,
+            user_a_persona_compatibility_score: Number(compatibility_score),
+            user_b_persona_compatibility_score: Number(compatibility_score),
           },
           { where: { id: match_id }, transaction: tx },
         );

@@ -1243,7 +1243,7 @@ describe('DashboardService (Unit Tests)', () => {
         });
 
         expect(Array.isArray(result)).toBe(true);
-        expect(result.every((item) => typeof item === 'object')).toBe(true);
+        expect(result.every(item => typeof item === 'object')).toBe(true);
       });
 
       it('should have exactly 3 metrics', async () => {
@@ -1270,7 +1270,11 @@ describe('DashboardService (Unit Tests)', () => {
         result.forEach((metric: any) => {
           expect(typeof metric.label).toBe('string');
           expect(Array.isArray(metric.data)).toBe(true);
-          expect(metric.data.every((d: any) => typeof d.label === 'string' && typeof d.value === 'number')).toBe(true);
+          expect(
+            metric.data.every(
+              (d: any) => typeof d.label === 'string' && typeof d.value === 'number',
+            ),
+          ).toBe(true);
         });
       });
 

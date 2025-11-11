@@ -30,7 +30,7 @@ export class DashboardService {
     @InjectModel(Match) private readonly matchModel: typeof Match,
     @InjectModel(UserSummaries) private readonly userSummariesModel: typeof UserSummaries,
     @InjectModel(AiConversation) private readonly aiConversationModel: typeof AiConversation,
-  ) { }
+  ) {}
 
   /**
    * Get dashboard counts.

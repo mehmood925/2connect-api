@@ -545,8 +545,10 @@ export class UserManagementService {
     const totalDecisions = approvedCount + declinedCount;
 
     // Calculate percentages (keep decimal precision)
-    const successRate = totalDecisions > 0 ? Number(((approvedCount / totalDecisions) * 100).toFixed(1)) : 0;
-    const rejectRate = totalDecisions > 0 ? Number(((declinedCount / totalDecisions) * 100).toFixed(1)) : 0;
+    const successRate =
+      totalDecisions > 0 ? Number(((approvedCount / totalDecisions) * 100).toFixed(1)) : 0;
+    const rejectRate =
+      totalDecisions > 0 ? Number(((declinedCount / totalDecisions) * 100).toFixed(1)) : 0;
 
     return [
       {

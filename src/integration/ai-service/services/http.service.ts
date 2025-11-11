@@ -39,7 +39,7 @@ export class AIServiceHttpClient {
   private setupInterceptors(): void {
     // Request interceptor
     this.httpClient.interceptors.request.use(
-      (config) => {
+      config => {
         const method = config.method?.toUpperCase();
         const url = config.url;
         this.logger.log(`[REQUEST] ${method} ${url}`);
@@ -58,7 +58,7 @@ export class AIServiceHttpClient {
 
     // Response interceptor
     this.httpClient.interceptors.response.use(
-      (response) => {
+      response => {
         const method = response.config.method?.toUpperCase();
         const url = response.config.url;
         const status = response.status;
