@@ -5,7 +5,8 @@ import { UserActivityLog } from 'src/common/entities/user-activity-log.entity';
 import { UserDocument } from 'src/common/entities/user-document.entity';
 import { UserSummaries } from 'src/common/entities/user-summaries.entity';
 import { User } from 'src/common/entities/user.entity';
-import { RoleEnum } from 'src/common/enums';
+import { Match } from 'src/common/entities/match.entity';
+import { RoleEnum, MatchStatusEnum } from 'src/common/enums';
 import {
   AccountStatusEnum,
   GenderFilterEnum,
@@ -50,6 +51,7 @@ export class UserManagementService {
     @InjectModel(UserDocument) private readonly userDocumentModel: typeof UserDocument,
     @InjectModel(UserSummaries) private readonly userSummariesModel: typeof UserSummaries,
     @InjectModel(UserActivityLog) private readonly userActivityLogModel: typeof UserActivityLog,
+    @InjectModel(Match) private readonly matchModel: typeof Match,
   ) {}
 
   /**
@@ -250,10 +252,10 @@ export class UserManagementService {
    * Summary:
    * - Returns full user info with related data.
    * - EXCLUDES admin users - cannot view admin user details.
-   * - Includes: User profile, all documents, latest summary (1 record).
+   * - Includes: User profile, all documents, latest summary (1 record), match analytics.
    *
    * Inputs: userId (UUID).
-   * Returns: User with documents and summary.
+   * Returns: User with documents, summary, and match analytics.
    * Throws: NotFoundException if user not found or is an admin.
    */
   async getUserDetail(userId: string) {
@@ -285,6 +287,9 @@ export class UserManagementService {
       where: { user_id: userId },
       order: [['created_at', 'DESC']],
     });
+
+    // Calculate match analytics
+    const matchAnalytics = await this.calculateMatchAnalytics(userId);
 
     this.logger.debug(`Fetched user detail: ${userId}`);
 
@@ -342,6 +347,7 @@ export class UserManagementService {
       user: formattedUser,
       documents: formattedDocuments,
       summary: formattedSummary,
+      match_analytics: matchAnalytics,
     };
   }
 
@@ -509,5 +515,50 @@ export class UserManagementService {
     this.logger.debug(`Set user active status: ${userId} -> ${isActive}`);
 
     return { user: formattedUser };
+  }
+
+  /**
+   * Calculate match analytics for a user.
+   * Returns success rate and reject rate as percentages.
+   */
+  private async calculateMatchAnalytics(userId: string) {
+    // Count approved decisions by this user
+    const approvedCount = await this.matchModel.count({
+      where: {
+        [Op.or]: [
+          { user_a_id: userId, user_a_decision: MatchStatusEnum.APPROVED },
+          { user_b_id: userId, user_b_decision: MatchStatusEnum.APPROVED },
+        ],
+      },
+    });
+
+    // Count declined decisions by this user
+    const declinedCount = await this.matchModel.count({
+      where: {
+        [Op.or]: [
+          { user_a_id: userId, user_a_decision: MatchStatusEnum.DECLINED },
+          { user_b_id: userId, user_b_decision: MatchStatusEnum.DECLINED },
+        ],
+      },
+    });
+
+    const totalDecisions = approvedCount + declinedCount;
+
+    // Calculate percentages (keep decimal precision)
+    const successRate =
+      totalDecisions > 0 ? Number(((approvedCount / totalDecisions) * 100).toFixed(1)) : 0;
+    const rejectRate =
+      totalDecisions > 0 ? Number(((declinedCount / totalDecisions) * 100).toFixed(1)) : 0;
+
+    return [
+      {
+        label: 'User Match Success Rate',
+        value: successRate,
+      },
+      {
+        label: 'User Match Reject Rate',
+        value: rejectRate,
+      },
+    ];
   }
 }

@@ -141,6 +141,12 @@ export class Match extends Model {
   })
   declare perfect_match: boolean;
 
+  @Column({
+    type: DataType.BOOLEAN,
+    defaultValue: false,
+  })
+  declare ai_to_ai_conversation: boolean;
+
   @HasMany(() => AiConversation, {
     foreignKey: 'match_id',
     as: 'ai_conversations',

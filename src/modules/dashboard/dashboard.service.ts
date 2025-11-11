@@ -10,11 +10,14 @@ import { Sequelize } from 'sequelize-typescript';
 import { User } from 'src/common/entities/user.entity';
 import { Match } from 'src/common/entities/match.entity';
 import { UserActivityLog } from 'src/common/entities/user-activity-log.entity';
+import { AiConversation } from 'src/common/entities/ai-conversation.entity';
 import { MailService } from 'src/modules/mail/mail.service';
 import { DailyAnalyticsService } from 'src/modules/daily-analytics/daily-analytics.service';
 import { UserActivityEventsEnum } from 'src/common/enums';
 import { ListMatchesDto, CountMatchesDto } from 'src/modules/dashboard/dto/dashboard.dto';
 import { StatusEnum, SubStatusEnum } from 'src/common/utils/constants/list-matches.constant';
+import { AIServiceFacade } from 'src/integration/ai-service/ai-service.facade';
+import { UserFeedbackRequest } from 'src/integration/ai-service/types/requests.type';
 
 const DASHBOARD_ACTIVITY_EVENTS = [
   // Only these types are shown on the dashboard agent activity
@@ -54,12 +57,14 @@ export class DashboardService {
 
     @InjectModel(User)
     private readonly userModel: typeof User,
+    @InjectModel(AiConversation)
+    private readonly aiConversationModel: typeof AiConversation,
     private readonly mailService: MailService,
     private readonly dailyAnalyticsService: DailyAnalyticsService,
+    private readonly aiService: AIServiceFacade,
     // Transaction manager
     private readonly sequelize: Sequelize,
   ) {}
-
   /**
    * Get matches where:
    *  - status = 'pending'
@@ -134,6 +139,12 @@ export class DashboardService {
         'id',
         ['created_at', 'match_date'],
         'status',
+        'user_a_id',
+        'user_b_id',
+        'user_a_decision',
+        'user_b_decision',
+        'user_a_feedback',
+        'user_b_feedback',
         [
           this.sequelize.literal(
             `CASE 
@@ -177,17 +188,52 @@ export class DashboardService {
       nest: false,
     });
 
-    return rows.map((r: any) => ({
-      id: r.id,
-      match_date: r.match_date,
-      status: r.status,
-      other_user: {
-        id: r.other_user_id,
-        name: String(r.other_user_name || '').trim(),
-        designation: r.other_user_designation || null,
-        objective: r.other_user_objective || null,
-      },
-    }));
+    return rows.map((r: any) => {
+      // Determine if current user is userA or userB
+      const isUserA = r.user_a_id === userId;
+      const myDecision = isUserA ? r.user_a_decision : r.user_b_decision;
+      const otherDecision = isUserA ? r.user_b_decision : r.user_a_decision;
+
+      // For onboarding matches, status is always 'pending'
+      // Compute status_label based on decisions
+      let statusLabel = 'Pending';
+
+      if (myDecision === 'approved') {
+        statusLabel = 'Awaiting Other';
+      }
+
+      // Compute feedback message based on conditions
+      let feedbackMessage = '';
+      const userAFeedback = r.user_a_feedback;
+      const userBFeedback = r.user_b_feedback;
+      const hasFeedback =
+        (userAFeedback && userAFeedback.trim()) || (userBFeedback && userBFeedback.trim());
+
+      if (statusLabel === 'Passed') {
+        // Both parties declined
+        feedbackMessage = 'The match has been Passed by both parties';
+      } else if (hasFeedback) {
+        // At least one party gave feedback
+        feedbackMessage = 'Feedback has been collected';
+      } else {
+        // No feedback from either side
+        feedbackMessage = 'No Feedback was given';
+      }
+
+      return {
+        id: r.id,
+        match_date: r.match_date,
+        status: r.status,
+        status_label: statusLabel,
+        feedback: feedbackMessage,
+        other_user: {
+          id: r.other_user_id,
+          name: String(r.other_user_name || '').trim(),
+          designation: r.other_user_designation || null,
+          objective: r.other_user_objective || null,
+        },
+      };
+    });
   }
 
   /**
@@ -332,9 +378,6 @@ export class DashboardService {
    *  - Booleans checked with "IS TRUE" to avoid NULL truthiness issues.
    */
   async quickStats(userId: string) {
-    // optional: mark as pulled (idempotent)
-    await this.userModel.update({ onboarding_matches: true }, { where: { id: userId } });
-
     const uid = this.sequelize.escape(userId);
 
     const row: any = await this.matchModel.findAll({
@@ -481,6 +524,7 @@ export class DashboardService {
    * - Looks up the match by match_id
    * - Detects if the user is user_a or user_b
    * - Updates the correct feedback column (user_a_feedback or user_b_feedback)
+   * - Sends feedback to AI service for learning and persona refinement
    *
    * @param userId   UUID of the user giving feedback
    * @param matchId  UUID of the match
@@ -519,7 +563,15 @@ export class DashboardService {
       // 4) Update record
       await this.matchModel.update(patch, { where: { id: matchId }, transaction: tx });
 
-      // 5) Return a fresh copy (plain)
+      // 5) Send feedback to AI service for learning
+      // This happens outside the transaction to avoid blocking DB commit
+      // Fire-and-forget approach (don't wait for AI response)
+      this.sendFeedbackToAI(userId, matchId, feedback).catch(error => {
+        // Log error but don't fail the entire operation
+        console.error('Failed to send feedback to AI service:', error);
+      });
+
+      // 6) Return a fresh copy (plain)
       const updated = await this.matchModel.findOne({
         where: { id: matchId },
         attributes: ['id', 'user_a_id', 'user_b_id', 'user_a_feedback', 'user_b_feedback'],
@@ -530,6 +582,32 @@ export class DashboardService {
       // `updated` is guaranteed to exist since we just updated by id
       return updated!.get({ plain: true });
     });
+  }
+
+  /**
+   * Send feedback to AI service
+   * ---------------------------
+   * Private helper method that sends match feedback to AI service
+   * for persona refinement and learning
+   *
+   * @param userId User ID
+   * @param matchId Match ID
+   * @param feedback Feedback text
+   */
+  private async sendFeedbackToAI(userId: string, matchId: string, feedback: string) {
+    try {
+      const request: UserFeedbackRequest = {
+        user_id: userId,
+        type: 'match',
+        id: matchId,
+        feedback: feedback.trim(),
+      };
+
+      await this.aiService.submitFeedback(request);
+    } catch (error) {
+      // Re-throw to be caught by caller
+      throw error;
+    }
   }
 
   /**
@@ -822,6 +900,7 @@ export class DashboardService {
     const { rows, count } = await this.matchModel.findAndCountAll({
       where: { [Op.or]: branches },
       include: [
+        // Keep minimal joins to extract names/objectives for "other_user"
         { model: this.userModel, as: 'userA', attributes: [] },
         { model: this.userModel, as: 'userB', attributes: [] },
       ],
@@ -829,38 +908,49 @@ export class DashboardService {
         'id',
         ['created_at', 'match_date'],
         'status',
+        'user_a_id',
+        'user_b_id',
+        'user_a_decision',
+        'user_b_decision',
+        'user_a_feedback',
+        'user_b_feedback',
+        'ai_to_ai_conversation',
+
         // other_user_id
         [
-          literal(`CASE WHEN "Match"."user_a_id" = ${uid} THEN "userB"."id" ELSE "userA"."id" END`),
+          this.sequelize.literal(
+            `CASE WHEN "Match"."user_a_id" = ${uid} THEN "userB"."id" ELSE "userA"."id" END`,
+          ),
           'other_user_id',
         ],
         // other_user_name
         [
-          literal(
+          this.sequelize.literal(
             `CASE WHEN "Match"."user_a_id" = ${uid}
-                THEN COALESCE("userB"."first_name",'') || ' ' || COALESCE("userB"."last_name",'')
-                ELSE COALESCE("userA"."first_name",'') || ' ' || COALESCE("userA"."last_name",'') END`,
+           THEN COALESCE("userB"."first_name",'') || ' ' || COALESCE("userB"."last_name",'')
+           ELSE COALESCE("userA"."first_name",'') || ' ' || COALESCE("userA"."last_name",'') END`,
           ),
           'other_user_name',
         ],
-        // other_user_designation
+        // other_user_designation (already stored on match)
         [
-          literal(
+          this.sequelize.literal(
             `CASE WHEN "Match"."user_a_id" = ${uid}
-                THEN "Match"."user_b_designation"
-                ELSE "Match"."user_a_designation" END`,
+           THEN "Match"."user_b_designation"
+           ELSE "Match"."user_a_designation" END`,
           ),
           'other_user_designation',
         ],
-        // other_user_objective
+        // other_user_objective (from users)
         [
-          literal(
+          this.sequelize.literal(
             `CASE WHEN "Match"."user_a_id" = ${uid}
-               THEN "userB"."objective" ELSE "userA"."objective" END`,
+           THEN "userB"."objective" ELSE "userA"."objective" END`,
           ),
           'other_user_objective',
         ],
       ],
+      subQuery: false,
       order: [['created_at', 'DESC']],
       offset,
       limit,
@@ -868,24 +958,65 @@ export class DashboardService {
       nest: false,
     });
 
-    const items = rows.map((r: any) => ({
-      id: r.id,
-      match_date: r.match_date,
-      status: r.status,
-      other_user: {
-        id: r.other_user_id,
-        name: String(r.other_user_name || '').trim(),
-        designation: r.other_user_designation || 'Member',
-        objective: r.other_user_objective || null,
-      },
-    }));
+    // With no GROUP BY, Sequelize returns a plain numeric count reliably
+    const total = Number(count as any);
+
+    // Map rows
+    const items = rows.map((r: any) => {
+      const isUserA = r.user_a_id === userId;
+      const myDecision = isUserA ? r.user_a_decision : r.user_b_decision;
+      const otherDecision = isUserA ? r.user_b_decision : r.user_a_decision;
+
+      // status label
+      let statusLabel = '';
+      if (r.status === 'pending') {
+        if (myDecision === 'approved') statusLabel = 'awaiting_other';
+        else if (myDecision === 'pending' || myDecision === null) statusLabel = 'Pending';
+      } else if (r.status === 'approved') {
+        statusLabel = 'Approved';
+      } else if (r.status === 'declined') {
+        if (myDecision === 'declined' && otherDecision === 'declined') statusLabel = 'Passed';
+        else if (myDecision === 'declined') statusLabel = 'passed_by_me';
+        else if (otherDecision === 'declined') statusLabel = 'passed_by_other';
+      }
+
+      // feedback message
+      const userAFeedback = r.user_a_feedback;
+      const userBFeedback = r.user_b_feedback;
+      const hasFeedback =
+        (userAFeedback && userAFeedback.trim()) || (userBFeedback && userBFeedback.trim());
+      const feedbackMessage =
+        statusLabel === 'Passed'
+          ? 'The match has been Passed by both parties'
+          : hasFeedback
+          ? 'Feedback has been collected'
+          : 'No Feedback was given';
+
+      return {
+        id: r.id,
+        match_date: r.match_date,
+        status: r.status,
+        status_label: statusLabel,
+        feedback: feedbackMessage,
+
+        // ✅ now reads from boolean column
+        is_ai_chat_initiated: Boolean(r.ai_to_ai_conversation),
+
+        other_user: {
+          id: r.other_user_id,
+          name: String(r.other_user_name || '').trim(),
+          designation: r.other_user_designation || 'Member',
+          objective: r.other_user_objective || null,
+        },
+      };
+    });
 
     return {
       meta: {
         page,
         limit,
-        total: count,
-        pages: Math.ceil(count / limit),
+        total,
+        pages: Math.ceil(total / limit),
       },
       items,
     };

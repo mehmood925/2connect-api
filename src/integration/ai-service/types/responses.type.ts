@@ -1,0 +1,64 @@
+/**
+ * AI Service Response Types
+ * --------------------------
+ * Type definitions for all AI service responses
+ */
+
+/**
+ * Standard AI Service Response Wrapper
+ */
+export interface AIServiceResponse<T = any> {
+  Code: number;
+  Message: string;
+  Result: T;
+}
+
+/**
+ * User Registration Response
+ * POST /user/register
+ */
+export interface UserRegisterResponse extends AIServiceResponse<boolean> {
+  Result: boolean;
+}
+
+/**
+ * Approve Summary Response
+ * POST /user/approve-summary
+ */
+export interface ApproveSummaryResponse extends AIServiceResponse<boolean> {
+  Result: boolean;
+}
+
+/**
+ * Initiate AI Chat Response
+ * POST /user/initiate-ai-chat
+ */
+export interface InitiateAIChatResponse extends AIServiceResponse<boolean> {
+  Result: boolean;
+}
+
+/**
+ * User Feedback Response
+ * POST /user/feedback
+ */
+export interface UserFeedbackResponse extends AIServiceResponse<boolean> {
+  Result: boolean;
+}
+
+/**
+ * Generic Success Response
+ */
+export interface SuccessResponse extends AIServiceResponse<boolean> {
+  Code: 200;
+  Message: 'success';
+  Result: true;
+}
+
+/**
+ * Error Response
+ */
+export interface ErrorResponse extends AIServiceResponse<null> {
+  Code: number;
+  Message: string;
+  Result: null;
+}

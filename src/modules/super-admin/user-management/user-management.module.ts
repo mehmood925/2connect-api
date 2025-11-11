@@ -1,5 +1,6 @@
 import { Module } from '@nestjs/common';
 import { SequelizeModule } from '@nestjs/sequelize';
+import { Match } from 'src/common/entities/match.entity';
 import { UserActivityLog } from 'src/common/entities/user-activity-log.entity';
 import { UserDocument } from 'src/common/entities/user-document.entity';
 import { UserSummaries } from 'src/common/entities/user-summaries.entity';
@@ -20,10 +21,12 @@ import { UserManagementService } from './user-management.service';
  * - All endpoints enforce ADMIN role via guards.
  * - List API: pagination + filtering.
  * - Search API: basic info only, no pagination.
- * - Detail API: user + documents + summary + activity logs.
+ * - Detail API: user + documents + summary + activity logs + match analytics.
  */
 @Module({
-  imports: [SequelizeModule.forFeature([User, UserDocument, UserSummaries, UserActivityLog])],
+  imports: [
+    SequelizeModule.forFeature([User, UserDocument, UserSummaries, UserActivityLog, Match]),
+  ],
   controllers: [UserManagementController],
   providers: [UserManagementService],
   exports: [UserManagementService],
