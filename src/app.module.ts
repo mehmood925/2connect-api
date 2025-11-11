@@ -19,6 +19,7 @@ import { DailyAnalyticsModule } from 'src/modules/daily-analytics/daily-analytic
 import { UserActivityLogsModule } from './modules/user-activity-logs/user-activity-logs.module';
 import { MailModule } from './modules/mail/mail.module';
 import { SuperAdminModule } from './modules/super-admin/super-admin.module';
+import { AIServiceModule } from './integration/ai-service/ai-service.module';
 
 @Module({
   imports: [
@@ -31,6 +32,7 @@ import { SuperAdminModule } from './modules/super-admin/super-admin.module';
     ThrottlerModule,
     TerminusModule,
     LoggerModule,
+    AIServiceModule,
     UserModule,
     AuthModule,
     MatchesModule,

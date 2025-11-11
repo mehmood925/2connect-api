@@ -1,0 +1,154 @@
+/**
+ * AI Service - User Operations
+ * -----------------------------
+ * Handles all user-related AI service operations
+ */
+
+import { Injectable, InternalServerErrorException, Logger } from '@nestjs/common';
+import { AIServiceHttpClient } from './http.service';
+import { AI_SERVICE_ENDPOINTS } from '../constants/endpoints.constant';
+import {
+  UserRegisterRequest,
+  ApproveSummaryRequest,
+  InitiateAIChatRequest,
+  UserFeedbackRequest,
+} from '../types/requests.type';
+import {
+  UserRegisterResponse,
+  ApproveSummaryResponse,
+  InitiateAIChatResponse,
+  UserFeedbackResponse,
+} from '../types/responses.type';
+
+@Injectable()
+export class AIUserService {
+  private readonly logger = new Logger(AIUserService.name);
+
+  constructor(private readonly httpClient: AIServiceHttpClient) {}
+
+  /**
+   * Register User
+   * -------------
+   * Registers a new user with the AI service and initiates summary creation
+   *
+   * @param request - User registration payload
+   * @returns Promise<UserRegisterResponse>
+   * @throws InternalServerErrorException if registration fails
+   */
+  async registerUser(request: UserRegisterRequest): Promise<UserRegisterResponse> {
+    try {
+      this.logger.log(`Registering user: ${request.user_id}`);
+
+      const response = await this.httpClient.post<UserRegisterResponse>(
+        AI_SERVICE_ENDPOINTS.USER.REGISTER,
+        request,
+      );
+
+      if (response.Code === 200 && response.Result) {
+        this.logger.log(`User registered successfully: ${request.user_id}`);
+      }
+
+      return response;
+    } catch (error: any) {
+      this.logger.error(`Failed to register user: ${error.message}`, error.stack);
+      throw new InternalServerErrorException(
+        `Failed to register user with AI service: ${error.message}`,
+      );
+    }
+  }
+
+  /**
+   * Approve Summary
+   * ---------------
+   * Approves a user's AI-generated summary and triggers matching
+   *
+   * @param request - Approve summary payload
+   * @returns Promise<ApproveSummaryResponse>
+   * @throws InternalServerErrorException if approval fails
+   */
+  async approveSummary(request: ApproveSummaryRequest): Promise<ApproveSummaryResponse> {
+    try {
+      this.logger.log(`Approving summary for user: ${request.user_id}`);
+
+      const response = await this.httpClient.post<ApproveSummaryResponse>(
+        AI_SERVICE_ENDPOINTS.USER.APPROVE_SUMMARY,
+        request,
+      );
+
+      if (response.Code === 200 && response.Result) {
+        this.logger.log(`Summary approved successfully: ${request.user_id}`);
+      }
+
+      return response;
+    } catch (error: any) {
+      this.logger.error(`Failed to approve summary: ${error.message}`, error.stack);
+      throw new InternalServerErrorException(
+        `Failed to approve summary with AI service: ${error.message}`,
+      );
+    }
+  }
+
+  /**
+   * Initiate AI Chat
+   * ----------------
+   * Starts an AI-to-AI conversation between two matched users
+   *
+   * @param request - Chat initiation payload
+   * @returns Promise<InitiateAIChatResponse>
+   * @throws InternalServerErrorException if chat initiation fails
+   */
+  async initiateAIChat(request: InitiateAIChatRequest): Promise<InitiateAIChatResponse> {
+    try {
+      this.logger.log(
+        `Initiating AI chat between ${request.initiator_id} and ${request.responder_id}`,
+      );
+
+      const response = await this.httpClient.post<InitiateAIChatResponse>(
+        AI_SERVICE_ENDPOINTS.USER.INITIATE_AI_CHAT,
+        request,
+      );
+
+      if (response.Code === 200 && response.Result) {
+        this.logger.log(`AI chat initiated successfully for match: ${request.match_id}`);
+      }
+
+      return response;
+    } catch (error: any) {
+      this.logger.error(`Failed to initiate AI chat: ${error.message}`, error.stack);
+      throw new InternalServerErrorException(`Failed to initiate AI chat: ${error.message}`);
+    }
+  }
+
+  /**
+   * Submit User Feedback
+   * --------------------
+   * Submits user feedback for matches or chats to improve AI learning
+   *
+   * @param request - Feedback payload
+   * @returns Promise<UserFeedbackResponse>
+   * @throws InternalServerErrorException if feedback submission fails
+   */
+  async submitFeedback(request: UserFeedbackRequest): Promise<UserFeedbackResponse> {
+    try {
+      this.logger.log(`Submitting ${request.type} feedback for user: ${request.user_id}`);
+
+      const response = await this.httpClient.post<UserFeedbackResponse>(
+        AI_SERVICE_ENDPOINTS.USER.FEEDBACK,
+        request,
+      );
+
+      if (response.Code === 200 && response.Result) {
+        this.logger.log(
+          `Feedback submitted successfully: ${request.type} ${request.id} by ${request.user_id}`,
+        );
+      }
+
+      return response;
+    } catch (error: any) {
+      this.logger.error(`Failed to submit feedback: ${error.message}`, error.stack);
+      throw new InternalServerErrorException(
+        `Failed to submit feedback to AI service: ${error.message}`,
+      );
+    }
+  }
+}
