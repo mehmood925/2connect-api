@@ -54,7 +54,7 @@ export class DashboardController {
    * Dependencies:
    * - dashboardService: business logic layer for dashboard data and actions.
    */
-  constructor(private readonly dashboardService: DashboardService) {}
+  constructor(private readonly dashboardService: DashboardService) { }
 
   /**
    * GET /dashboard/onboarding-matches
@@ -327,6 +327,9 @@ export class DashboardController {
             id: 'a52b9f2e-2bf7-4b9a-8a9f-9f9d2a9f2b7c',
             match_date: '2025-01-05T10:20:30.000Z',
             status: 'pending',
+            status_label: 'Passed By Me',
+            feedback: 'Feedback has been collected',
+            is_ai_chat_initiated: false,
             other_user: {
               id: 'c1d2e3f4-5678-90ab-cdef-1234567890ab',
               name: 'Jane Doe',

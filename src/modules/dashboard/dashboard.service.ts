@@ -10,6 +10,7 @@ import { Sequelize } from 'sequelize-typescript';
 import { User } from 'src/common/entities/user.entity';
 import { Match } from 'src/common/entities/match.entity';
 import { UserActivityLog } from 'src/common/entities/user-activity-log.entity';
+import { AiConversation } from 'src/common/entities/ai-conversation.entity';
 import { MailService } from 'src/modules/mail/mail.service';
 import { DailyAnalyticsService } from 'src/modules/daily-analytics/daily-analytics.service';
 import { UserActivityEventsEnum } from 'src/common/enums';
@@ -54,6 +55,8 @@ export class DashboardService {
 
     @InjectModel(User)
     private readonly userModel: typeof User,
+  @InjectModel(AiConversation)
+  private readonly aiConversationModel: typeof AiConversation,
     private readonly mailService: MailService,
     private readonly dailyAnalyticsService: DailyAnalyticsService,
     // Transaction manager
@@ -134,6 +137,12 @@ export class DashboardService {
         'id',
         ['created_at', 'match_date'],
         'status',
+        'user_a_id',
+        'user_b_id',
+        'user_a_decision',
+        'user_b_decision',
+        'user_a_feedback',
+        'user_b_feedback',
         [
           this.sequelize.literal(
             `CASE 
@@ -177,17 +186,51 @@ export class DashboardService {
       nest: false,
     });
 
-    return rows.map((r: any) => ({
-      id: r.id,
-      match_date: r.match_date,
-      status: r.status,
-      other_user: {
-        id: r.other_user_id,
-        name: String(r.other_user_name || '').trim(),
-        designation: r.other_user_designation || null,
-        objective: r.other_user_objective || null,
-      },
-    }));
+    return rows.map((r: any) => {
+      // Determine if current user is userA or userB
+      const isUserA = r.user_a_id === userId;
+      const myDecision = isUserA ? r.user_a_decision : r.user_b_decision;
+      const otherDecision = isUserA ? r.user_b_decision : r.user_a_decision;
+
+      // For onboarding matches, status is always 'pending'
+      // Compute status_label based on decisions
+      let statusLabel = 'Pending';
+      
+      if (myDecision === 'approved') {
+        statusLabel = 'Awaiting Other';
+      }
+
+      // Compute feedback message based on conditions
+      let feedbackMessage = '';
+      const userAFeedback = r.user_a_feedback;
+      const userBFeedback = r.user_b_feedback;
+      const hasFeedback = (userAFeedback && userAFeedback.trim()) || (userBFeedback && userBFeedback.trim());
+
+      if (statusLabel === 'Passed') {
+        // Both parties declined
+        feedbackMessage = 'The match has been Passed by both parties';
+      } else if (hasFeedback) {
+        // At least one party gave feedback
+        feedbackMessage = 'Feedback has been collected';
+      } else {
+        // No feedback from either side
+        feedbackMessage = 'No Feedback was given';
+      }
+
+      return {
+        id: r.id,
+        match_date: r.match_date,
+        status: r.status,
+        status_label: statusLabel,
+        feedback: feedbackMessage,
+        other_user: {
+          id: r.other_user_id,
+          name: String(r.other_user_name || '').trim(),
+          designation: r.other_user_designation || null,
+          objective: r.other_user_objective || null,
+        },
+      };
+    });
   }
 
   /**
@@ -819,16 +862,24 @@ export class DashboardService {
     }
 
     // 5) Query using a single OR across A/B branches
-    const { rows, count } = await this.matchModel.findAndCountAll({
+  const { rows, count } = await this.matchModel.findAndCountAll({
       where: { [Op.or]: branches },
+      // include users and ai_conversations so we can COUNT(ai_conversations.id) via JOIN
       include: [
         { model: this.userModel, as: 'userA', attributes: [] },
         { model: this.userModel, as: 'userB', attributes: [] },
+        { model: this.aiConversationModel, as: 'ai_conversations', attributes: [], required: false },
       ],
       attributes: [
         'id',
         ['created_at', 'match_date'],
         'status',
+        'user_a_id',
+        'user_b_id',
+        'user_a_decision',
+        'user_b_decision',
+        'user_a_feedback',
+        'user_b_feedback',
         // other_user_id
         [
           literal(`CASE WHEN "Match"."user_a_id" = ${uid} THEN "userB"."id" ELSE "userA"."id" END`),
@@ -860,7 +911,12 @@ export class DashboardService {
           ),
           'other_user_objective',
         ],
+        // count of linked ai_conversations (0 => no AI chat exists)
+        [this.sequelize.fn('COUNT', this.sequelize.col('ai_conversations.id')), 'ai_conversation_count'],
       ],
+      // GROUP required because of COUNT; disable subQuery so joins appear in the same SELECT
+      group: ['Match.id', 'userA.id', 'userB.id'],
+      subQuery: false,
       order: [['created_at', 'DESC']],
       offset,
       limit,
@@ -868,24 +924,84 @@ export class DashboardService {
       nest: false,
     });
 
-    const items = rows.map((r: any) => ({
-      id: r.id,
-      match_date: r.match_date,
-      status: r.status,
-      other_user: {
-        id: r.other_user_id,
-        name: String(r.other_user_name || '').trim(),
-        designation: r.other_user_designation || 'Member',
-        objective: r.other_user_objective || null,
-      },
-    }));
+  // Normalize count to a number (Sequelize can return weird types when grouping)
+  const total = Number(count as any);
+
+    const items = rows.map((r: any) => {
+      // Determine if current user is userA or userB
+      const isUserA = r.user_a_id === userId;
+      const myDecision = isUserA ? r.user_a_decision : r.user_b_decision;
+      const otherDecision = isUserA ? r.user_b_decision : r.user_a_decision;
+
+      // Compute status_label based on decisions and overall status
+      let statusLabel = '';
+
+      if (r.status === 'pending') {
+        if (myDecision === 'approved') {
+          statusLabel = 'awaiting_other';
+        } else if (myDecision === 'pending' || myDecision === null) {
+          statusLabel = 'Pending';
+        }
+      } else if (r.status === 'approved') {
+        statusLabel = 'Approved';
+      } else if (r.status === 'declined') {
+        if (myDecision === 'declined' && otherDecision === 'declined') {
+          statusLabel = 'Passed';
+        } else if (myDecision === 'declined') {
+          statusLabel = 'passed_by_me';
+        } else if (otherDecision === 'declined') {
+          statusLabel = 'passed_by_other';
+        }
+      }
+
+      // Compute feedback message based on conditions
+      let feedbackMessage = '';
+      const userAFeedback = r.user_a_feedback;
+      const userBFeedback = r.user_b_feedback;
+      const hasFeedback = (userAFeedback && userAFeedback.trim()) || (userBFeedback && userBFeedback.trim());
+
+      if (statusLabel === 'Passed') {
+        // Both parties declined
+        feedbackMessage = 'The match has been Passed by both parties';
+      } else if (hasFeedback) {
+        // At least one party gave feedback
+        feedbackMessage = 'Feedback has been collected';
+      } else {
+        // No feedback from either side
+        feedbackMessage = 'No Feedback was given';
+      }
+
+      return {
+        // eslint-disable-next-line @typescript-eslint/no-unsafe-assignment, @typescript-eslint/no-unsafe-member-access
+        id: r.id,
+        // eslint-disable-next-line @typescript-eslint/no-unsafe-assignment, @typescript-eslint/no-unsafe-member-access
+        match_date: r.match_date,
+        // eslint-disable-next-line @typescript-eslint/no-unsafe-assignment, @typescript-eslint/no-unsafe-member-access
+        status: r.status,
+        status_label: statusLabel,
+        feedback: feedbackMessage,
+        is_ai_chat_initiated:
+          // eslint-disable-next-line @typescript-eslint/no-unsafe-member-access
+          r.status === StatusEnum.APPROVED && Number(r.ai_conversation_count) === 0,
+        other_user: {
+          // eslint-disable-next-line @typescript-eslint/no-unsafe-assignment, @typescript-eslint/no-unsafe-member-access
+          id: r.other_user_id,
+          // eslint-disable-next-line @typescript-eslint/no-unsafe-member-access
+          name: String(r.other_user_name || '').trim(),
+          // eslint-disable-next-line @typescript-eslint/no-unsafe-assignment, @typescript-eslint/no-unsafe-member-access
+          designation: r.other_user_designation || 'Member',
+          // eslint-disable-next-line @typescript-eslint/no-unsafe-assignment, @typescript-eslint/no-unsafe-member-access
+          objective: r.other_user_objective || null,
+        },
+      };
+    });
 
     return {
       meta: {
         page,
         limit,
-        total: count,
-        pages: Math.ceil(count / limit),
+        total,
+        pages: Math.ceil(total / limit),
       },
       items,
     };
