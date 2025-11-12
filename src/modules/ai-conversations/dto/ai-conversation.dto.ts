@@ -1,7 +1,7 @@
 // src/modules/ai-conversations/dto/initiate-ai-chat.dto.ts
 // Purpose: Input shape for starting AI chat (MVP-safe, snake_case)
 
-import { IsUUID, IsOptional, IsString, IsInt, Min, Max } from 'class-validator';
+import { IsUUID, IsOptional, IsString, IsInt, Min, Max, IsNotEmpty } from 'class-validator';
 import { Transform, Type } from 'class-transformer';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 
@@ -71,4 +71,16 @@ export class GetAIConversationDetailQueryDto {
   @Min(1)
   @Max(100)
   limit?: number = 20;
+}
+
+export class SubmitAiChatFeedbackDto {
+  @ApiProperty({ example: 'feedback' })
+  @IsNotEmpty()
+  @IsString()
+  feedback: string;
+
+  @ApiProperty({ example: 'uuid' })
+  @IsNotEmpty()
+  @IsString()
+  ai_chat_id: string;
 }

@@ -7,12 +7,15 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import axios, { AxiosError } from 'axios';
-import { FindAndCountOptions, Op } from 'sequelize';
+import { Op, FindAndCountOptions, Transaction, WhereOptions, literal, fn, col } from 'sequelize';
+import { Sequelize } from 'sequelize-typescript';
 import { InjectModel } from '@nestjs/sequelize';
 import { InitiateAIChatDto } from 'src/modules/ai-conversations/dto/ai-conversation.dto';
 import { AiConversation } from 'src/common/entities/ai-conversation.entity';
 import { User } from 'src/common/entities/user.entity';
 import { Message } from 'src/common/entities/message.entity';
+import { AIServiceFacade } from 'src/integration/ai-service/ai-service.facade';
+import { UserFeedbackRequest } from 'src/integration/ai-service/types/requests.type';
 
 type AiServiceInitiateBody = {
   initiator_id: string; // caller (from JWT)
@@ -29,6 +32,8 @@ export class AiConversationsService {
 
     @InjectModel(Message)
     private readonly messageModel: typeof Message,
+    private readonly sequelize: Sequelize,
+    private readonly aiService: AIServiceFacade,
   ) {}
   /**
    * initiateAIChat
@@ -246,5 +251,91 @@ export class AiConversationsService {
       limit: safeLimit,
       totalPages,
     };
+  }
+
+  /**
+   * Save feedback for an AI chat from the calling user.
+   * - Looks up the AI chat by id.
+   * - Detects if the user is user_a or user_b.
+   * - Updates the correct feedback column (user_a_feedback or user_b_feedback).
+   * - Sends feedback to AI service for learning.
+   *
+   * @param userId    UUID of the user giving feedback
+   * @param aiChatId  UUID of the AI chat
+   * @param feedback  Free-text feedback (non-empty)
+   * @returns the updated AI conversation (plain object)
+   */
+  async submitAiChatFeedback(userId: string, aiChatId: string, feedback: string) {
+    // Use a short transaction for atomic read+update
+    return this.sequelize.transaction(async (tx: Transaction) => {
+      // 1) Find the AI chat (only needed columns)
+      const conversation = await this.aiConversationModel.findOne({
+        where: { id: aiChatId },
+        attributes: ['id', 'user_a_id', 'user_b_id', 'user_a_feedback', 'user_b_feedback'],
+        transaction: tx,
+        rejectOnEmpty: false,
+      });
+
+      if (!conversation) {
+        throw new NotFoundException('AI conversation not found');
+      }
+
+      // 2) Decide which feedback column to update
+      const isUserA = conversation.user_a_id === userId;
+      const isUserB = conversation.user_b_id === userId;
+
+      if (!isUserA && !isUserB) {
+        throw new ForbiddenException('You are not part of this conversation');
+      }
+
+      // 3) Prepare partial update
+      const patch: Partial<AiConversation> = isUserA
+        ? { user_a_feedback: feedback.trim() }
+        : { user_b_feedback: feedback.trim() };
+
+      // 4) Update record
+      await this.aiConversationModel.update(patch, {
+        where: { id: aiChatId },
+        transaction: tx,
+      });
+
+      // 5) Send feedback to AI service (fire-and-forget)
+      this.sendAiChatFeedbackToAI(userId, aiChatId, feedback).catch(error => {
+        console.error('Failed to send AI chat feedback:', error);
+      });
+
+      // 6) Return updated record (plain)
+      const updated = await this.aiConversationModel.findOne({
+        where: { id: aiChatId },
+        attributes: ['id', 'user_a_id', 'user_b_id', 'user_a_feedback', 'user_b_feedback'],
+        transaction: tx,
+      });
+
+      return updated!.get({ plain: true });
+    });
+  }
+
+  /**
+   * Send AI chat feedback to AI service
+   * -----------------------------------
+   * Private helper that sends the feedback to AI service for learning.
+   *
+   * @param userId User ID
+   * @param aiChatId Conversation ID
+   * @param feedback Feedback text
+   */
+  private async sendAiChatFeedbackToAI(userId: string, aiChatId: string, feedback: string) {
+    try {
+      const request: UserFeedbackRequest = {
+        user_id: userId,
+        type: 'chat',
+        id: aiChatId,
+        feedback: feedback.trim(),
+      };
+
+      await this.aiService.submitFeedback(request);
+    } catch (error) {
+      throw error;
+    }
   }
 }

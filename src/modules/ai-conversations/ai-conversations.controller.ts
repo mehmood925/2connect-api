@@ -7,7 +7,9 @@ import {
   InitiateAIChatDto,
   ListAIConversationsQueryDto,
   GetAIConversationDetailQueryDto,
+  SubmitAiChatFeedbackDto,
 } from 'src/modules/ai-conversations/dto/ai-conversation.dto';
+import { RESPONSES } from 'src/common/responses';
 
 @ApiTags('AI-Conversations')
 @Controller('ai-conversations')
@@ -139,5 +141,40 @@ export class AiConversationsController {
       query.page ?? 1,
       query.limit ?? 50,
     );
+  }
+
+  /**
+   * submitAiChatFeedback endpoint
+   * -----------------------------
+   * Purpose:
+   * - Accepts feedback for a specific AI chat from the logged-in user.
+   * - Verifies the user via JWT guard.
+   * - Extracts `ai_chat_id` and `feedback` from the request body (DTO validated).
+   * - Calls the service to decide whether the user is A or B and update the correct column.
+   * Response:
+   * - Returns the updated ai_conversation record (or shaped object).
+   * Notes:
+   * - Uses `@Res({ passthrough: true })` so we return JSON normally.
+   */
+  @Post('submit-ai-chat-feedback')
+  @HttpCode(200)
+  @UseGuards(AuthGuard('jwt'))
+  @ApiBearerAuth()
+  @ApiResponse({
+    status: RESPONSES.onboardingMatchesSuccess.code,
+    description: RESPONSES.onboardingMatchesSuccess.message,
+    example: RESPONSES.onboardingMatchesSuccess,
+  })
+  async submitAiChatFeedback(@Request() req, @Body() body: SubmitAiChatFeedbackDto) {
+    const userId = req.user.id;
+    const ai_chat_id = body.ai_chat_id;
+    const feedback = body.feedback;
+
+    const response = await this.aiConversationsService.submitAiChatFeedback(
+      userId,
+      ai_chat_id,
+      feedback,
+    );
+    return response;
   }
 }
