@@ -16,10 +16,15 @@ import {
   Request,
   HttpCode,
   Post,
+  Get,
   Body,
+  Query,
   Headers,
+  Res,
   UnauthorizedException,
+  BadRequestException,
 } from '@nestjs/common';
+import type { Response } from 'express';
 import { WebhooksService } from 'src/modules/webhooks/webhooks.service';
 import {
   UserMatchesReadyWebhookDto,
@@ -27,10 +32,11 @@ import {
   SummaryReadyDto,
   AiChatReadyDto,
 } from 'src/modules/webhooks/dto/webhooks.dto';
+import { S3Service } from 'src/common/utils/s3.service';
 
 @Controller('webhooks')
 export class WebhooksController {
-  constructor(private readonly webhooksService: WebhooksService) {}
+  constructor(private readonly webhooksService: WebhooksService, private readonly s3: S3Service) {}
 
   /**
    * POST /webhooks/summary-ready
@@ -123,5 +129,34 @@ export class WebhooksController {
 
     // 2) return unified shape
     return response;
+  }
+
+  /**
+   * GET /webhooks/fetch-data
+   * Summary:
+   * - Accepts a URL in query params and forwards it to the service for processing.
+   * Steps:
+   * - Check x-api-key → verify against env (shared secret check).
+   * - Read `url` query param → validate presence.
+   * - Call s3 function to stream the file based on url
+   */
+  @Get('stream-file')
+  @HttpCode(200)
+  async fetchDataWebhook(
+    @Query('url') url: string,
+    @Res() res: Response,
+    @Headers('x-api-key') apiKey?: string,
+  ) {
+    // 0) simple shared-secret check (public endpoint hardening)
+    if (!apiKey || apiKey !== process.env.AI_SERVICE_WEBHOOK_API_KEY) {
+      throw new UnauthorizedException('Invalid API key');
+    }
+
+    // 1) validate input
+    if (!url) {
+      throw new BadRequestException('Missing required query param: url');
+    }
+
+    await this.s3.streamToResponseByUrl(res, url, { inline: true });
   }
 }

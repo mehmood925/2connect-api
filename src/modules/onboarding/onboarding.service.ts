@@ -584,7 +584,7 @@ export class OnBoardingService {
       throw new InternalServerErrorException('AI service URL not configured');
     }
 
-    let resumeLink = '';
+    let resumeLink: any = '';
     const questions: any[] = [];
 
     // build payload from enriched answers
@@ -606,7 +606,7 @@ export class OnBoardingService {
       const params = {
         user_id: userId,
         update: latest ? true : false,
-        resume_link: resumeLink,
+        resume_link: resumeLink?.url ?? resumeLink,
         questions,
       };
       console.log({ params });
