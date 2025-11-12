@@ -13,6 +13,7 @@ import { UserFcmToken } from 'src/common/entities/user-fcm-token.entity';
 import { UserActivityLog } from 'src/common/entities/user-activity-log.entity';
 import { DailyAnalyticsService } from 'src/modules/daily-analytics/daily-analytics.service';
 import { DailyAnalytics } from 'src/common/entities/daily-analytics.entity';
+import { S3Service } from 'src/common/utils/s3.service';
 
 @Module({
   imports: [
@@ -28,6 +29,12 @@ import { DailyAnalytics } from 'src/common/entities/daily-analytics.entity';
     ]),
   ],
   controllers: [WebhooksController],
-  providers: [WebhooksService, NotificationService, UserActivityLogsService, DailyAnalyticsService],
+  providers: [
+    WebhooksService,
+    NotificationService,
+    UserActivityLogsService,
+    DailyAnalyticsService,
+    S3Service,
+  ],
 })
 export class WebhooksModule {}
