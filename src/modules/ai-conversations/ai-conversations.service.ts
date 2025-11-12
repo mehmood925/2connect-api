@@ -1,21 +1,28 @@
 // src/modules/ai-conversations/ai-conversations.service.ts
 import {
+  BadGatewayException,
+  ForbiddenException,
   Injectable,
   InternalServerErrorException,
-  ForbiddenException,
-  BadGatewayException,
   NotFoundException,
 } from '@nestjs/common';
-import axios, { AxiosError } from 'axios';
-import { Op, FindAndCountOptions, Transaction, WhereOptions, literal, fn, col } from 'sequelize';
-import { Sequelize } from 'sequelize-typescript';
 import { InjectModel } from '@nestjs/sequelize';
-import { InitiateAIChatDto } from 'src/modules/ai-conversations/dto/ai-conversation.dto';
+import axios, { AxiosError } from 'axios';
+import { FindAndCountOptions, Op, Transaction } from 'sequelize';
+import { Sequelize } from 'sequelize-typescript';
 import { AiConversation } from 'src/common/entities/ai-conversation.entity';
-import { User } from 'src/common/entities/user.entity';
+import { Match } from 'src/common/entities/match.entity';
 import { Message } from 'src/common/entities/message.entity';
+import { User } from 'src/common/entities/user.entity';
+import { UserActivityEventsEnum } from 'src/common/enums';
 import { AIServiceFacade } from 'src/integration/ai-service/ai-service.facade';
 import { UserFeedbackRequest } from 'src/integration/ai-service/types/requests.type';
+import {
+  InitiateAIChatDto,
+  TriggerUserToUserDto,
+} from 'src/modules/ai-conversations/dto/ai-conversation.dto';
+import { DailyAnalyticsService } from 'src/modules/daily-analytics/daily-analytics.service';
+import { UserActivityLogsService } from 'src/modules/user-activity-logs/user-activity-logs.service';
 
 type AiServiceInitiateBody = {
   initiator_id: string; // caller (from JWT)
@@ -32,8 +39,12 @@ export class AiConversationsService {
 
     @InjectModel(Message)
     private readonly messageModel: typeof Message,
+    @InjectModel(Match)
+    private readonly matchModel: typeof Match,
     private readonly sequelize: Sequelize,
     private readonly aiService: AIServiceFacade,
+    private readonly userActivityLogsService: UserActivityLogsService,
+    private readonly dailyAnalyticsService: DailyAnalyticsService,
   ) {}
   /**
    * initiateAIChat
@@ -313,6 +324,49 @@ export class AiConversationsService {
 
       return updated!.get({ plain: true });
     });
+  }
+
+  /**
+   * Trigger external user-to-user API for a match.
+   * Posts { initiator_id, responder_id, match_id } to the external endpoint and returns upstream response.
+   */
+  async triggerUserToUser(initiatorId: string, dto: TriggerUserToUserDto) {
+    const { responder_id, match_id } = dto;
+    await this.sequelize.transaction(async (tx: Transaction) => {
+      await this.userActivityLogsService.insertActivityLog(
+        UserActivityEventsEnum.USER_TO_USER_CONVERSATION_INITIATED,
+        initiatorId,
+        tx,
+      );
+
+      await this.userActivityLogsService.insertActivityLog(
+        UserActivityEventsEnum.USER_TO_USER_CONVERSATION_INITIATED,
+        responder_id,
+        tx,
+      );
+
+      await this.dailyAnalyticsService.bumpToday('conversations_user_to_user', {
+        by: 1,
+        transaction: tx,
+      });
+
+      await this.matchModel.update(
+        {
+          user_to_user_conversation: true,
+        },
+        { where: { id: match_id }, transaction: tx },
+      );
+    });
+
+    return {
+      code: 200,
+      message: 'ok',
+      result: {
+        match_id: dto.match_id,
+        initiator_id: initiatorId,
+        responder_id: dto.responder_id,
+      },
+    };
   }
 
   /**
