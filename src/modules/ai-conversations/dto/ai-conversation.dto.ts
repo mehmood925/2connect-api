@@ -84,3 +84,15 @@ export class SubmitAiChatFeedbackDto {
   @IsString()
   ai_chat_id: string;
 }
+
+export class TriggerUserToUserDto {
+  @ApiProperty({ format: 'uuid', example: 'f0437514-3e82-4f95-8609-67b12f19b528' })
+  @IsUUID()
+  @IsNotEmpty()
+  match_id: string;
+
+  @ApiProperty({ format: 'uuid', example: 'd4153cda-da08-46bb-bcab-cec206d29ea3' })
+  @IsUUID()
+  @IsNotEmpty()
+  responder_id: string;
+}

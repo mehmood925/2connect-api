@@ -5,6 +5,7 @@ import { AuthGuard } from '@nestjs/passport';
 import { AiConversationsService } from 'src/modules/ai-conversations/ai-conversations.service';
 import {
   InitiateAIChatDto,
+  TriggerUserToUserDto,
   ListAIConversationsQueryDto,
   GetAIConversationDetailQueryDto,
   SubmitAiChatFeedbackDto,
@@ -176,5 +177,25 @@ export class AiConversationsController {
       feedback,
     );
     return response;
+  }
+
+  /**
+   * triggerUserToUserConversation
+   * ------------------------------
+   * Minimal endpoint to request the external user-to-user API for a given match.
+   * Body: { match_id: string , responder_id: string }
+   */
+  @Post('initiate-user-to-user-conversation')
+  @HttpCode(200)
+  @UseGuards(AuthGuard('jwt'))
+  @ApiBearerAuth()
+  @ApiBody({ type: TriggerUserToUserDto })
+  @ApiResponse({ status: 200, description: 'Triggered user-to-user conversation request.' })
+  async triggerUserToUser(@Request() req, @Body() body: TriggerUserToUserDto) {
+    // eslint-disable-next-line @typescript-eslint/no-unsafe-assignment, @typescript-eslint/no-unsafe-member-access
+    const initiatorId = req.user.id; // caller from JWT
+    // eslint-disable-next-line @typescript-eslint/no-unsafe-argument
+    const result = await this.aiConversationsService.triggerUserToUser(initiatorId, body);
+    return result;
   }
 }
