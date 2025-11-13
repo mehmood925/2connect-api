@@ -607,7 +607,7 @@ export class WebhooksService {
         /* reflect the compatibility scores & add ai-to-ai-chat boolean = true to the match */
         await this.matchModel.update(
           {
-            ai_to_ai_conversation: true,
+            // ai_to_ai_conversation: true,
             user_a_persona_compatibility_score: Number(compatibility_score),
             user_b_persona_compatibility_score: Number(compatibility_score),
           },
