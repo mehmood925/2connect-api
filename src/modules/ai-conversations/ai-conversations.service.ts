@@ -1,6 +1,7 @@
 // src/modules/ai-conversations/ai-conversations.service.ts
 import {
   BadGatewayException,
+  BadRequestException,
   ForbiddenException,
   Injectable,
   InternalServerErrorException,
@@ -63,6 +64,22 @@ export class AiConversationsService {
    */
   async initiateAIChat(userId: string, dto: InitiateAIChatDto) {
     // 0) Env + URL setup (normalize trailing slashes)
+
+    await this.sequelize.transaction(async (tx: Transaction) => {
+      const _match = await this.matchModel.findOne({
+        where: { id: dto.match_id, ai_to_ai_conversation: true },
+        transaction: tx,
+      });
+
+      if (_match) throw new BadRequestException('AI Chat already initiated.');
+
+      await this.matchModel.update(
+        {
+          ai_to_ai_conversation: true,
+        },
+        { where: { id: dto.match_id }, transaction: tx },
+      );
+    });
     const aiServiceUrl = process.env.AI_SERVICE_URL || 'http';
     if (!aiServiceUrl) {
       throw new InternalServerErrorException('AI service URL not configured');
