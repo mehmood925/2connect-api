@@ -2,6 +2,7 @@ import { ExtractJwt, Strategy } from 'passport-jwt';
 import { PassportStrategy } from '@nestjs/passport';
 import { Injectable, UnauthorizedException } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
+import { AccountNotActiveException } from 'src/modules/auth/exceptions/auth.exceptions';
 import { User } from 'src/common/entities/user.entity';
 import { Role } from 'src/common/entities/role.entity';
 
@@ -96,7 +97,7 @@ export class JwtStrategy extends PassportStrategy(Strategy) {
 
     // 3) Block disabled/deactivated users
     if (!user.is_active) {
-      throw new UnauthorizedException('Account is not active');
+      throw new AccountNotActiveException();
     }
 
     // 4) (Optional) Block soft-deleted users
