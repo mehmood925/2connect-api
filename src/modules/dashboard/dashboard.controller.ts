@@ -26,8 +26,15 @@ import {
   ListMatchesDto,
   submitMatchFeedbackDto,
   CountMatchesDto,
+  ListAgentReviewMatchesDto,
+  CountAgentReviewMatchesDto,
 } from 'src/modules/dashboard/dto/dashboard.dto';
-import { StatusEnum, SubStatusEnum } from '../../common/utils/constants/list-matches.constant';
+import {
+  StatusEnum,
+  SubStatusEnum,
+  AgentReviewStatusEnum,
+  AgnetReviewSubStatusEnum,
+} from '../../common/utils/constants/list-matches.constant';
 
 /**
  * DashboardController
@@ -371,6 +378,126 @@ export class DashboardController {
     },
   })
   async countMatches(@Request() req, @Query() query: CountMatchesDto) {
+    const userId = req.user.id as string;
+    return this.dashboardService.countMatchesByStatus(userId, query);
+  }
+
+  /**
+   * GET /dashboard/agent-review-matches
+   * ----------------------
+   * Summary:
+   * - Returns paginated matches for the logged-in user's agent.
+   *
+   * Flow:
+   * 1) Read user id from JWT.
+   * 2) Validate and parse filters from query (page, limit, status, sub_status, dates).
+   * 3) Ask service for paginated results.
+   * 4) Return meta + items.
+   */
+  @Get('agent-review-matches')
+  @HttpCode(200)
+  @UseGuards(AuthGuard('jwt'))
+  @ApiBearerAuth()
+  @ApiOperation({ summary: 'List agent review matches (paginated + filterable)' })
+  @ApiQuery({
+    name: 'page',
+    required: false,
+    type: Number,
+    example: 1,
+    description: 'Page number (>=1)',
+  })
+  @ApiQuery({
+    name: 'limit',
+    required: false,
+    type: Number,
+    example: 20,
+    description: 'Page size (1..100)',
+  })
+  @ApiQuery({
+    name: 'status',
+    required: false,
+    enum: AgentReviewStatusEnum,
+    example: AgentReviewStatusEnum.APPROVED,
+    description: 'Match status filter',
+  })
+  @ApiQuery({
+    name: 'sub_status',
+    required: false,
+    enum: AgnetReviewSubStatusEnum,
+    example: AgnetReviewSubStatusEnum.ALL,
+    description: 'Sub status filter. all.',
+  })
+  @ApiQuery({
+    name: 'start_date',
+    required: false,
+    type: String,
+    example: '2025-01-01',
+    description: 'Filter from this date (YYYY-MM-DD) inclusive',
+  })
+  @ApiQuery({
+    name: 'end_date',
+    required: false,
+    type: String,
+    example: '2025-12-31',
+    description: 'Filter up to this date (YYYY-MM-DD) inclusive',
+  })
+  @ApiResponse({
+    status: 200,
+    description: 'Paginated matches list',
+    schema: {
+      example: {
+        meta: { page: 1, limit: 20, total: 2, pages: 1 },
+        items: [
+          {
+            id: 'a52b9f2e-2bf7-4b9a-8a9f-9f9d2a9f2b7c',
+            match_date: '2025-01-05T10:20:30.000Z',
+            status: 'approved',
+            status_label: 'Awaiting other',
+            feedback: 'Feedback has been collected',
+            is_ai_chat_initiated: false,
+            other_user: {
+              id: 'c1d2e3f4-5678-90ab-cdef-1234567890ab',
+              name: 'Jane Doe',
+              designation: 'Senior PM',
+              objective: 'Find mentors in product leadership',
+            },
+          },
+        ],
+      },
+    },
+  })
+  async agentReviewMatches(
+    @Request() req,
+    @Query() query: ListAgentReviewMatchesDto,
+    @Res({ passthrough: true }) _res: Response,
+  ) {
+    const userId = req.user.id;
+    // Delegates all filtering/pagination logic to service
+    const response = await this.dashboardService.listMatches(userId, query);
+    return response;
+  }
+
+  /**
+   * GET /matches/counts?start_date=&end_date=
+   * Returns counts for: pending, approved.{approved, awaiting_other}, passed.{passed_by_me, passed_by_other, passed}
+   */
+  @Get('agent-review-matches-count')
+  @UseGuards(AuthGuard('jwt'))
+  @ApiBearerAuth()
+  @ApiResponse({
+    status: 200,
+    description: 'Counts of matches by buckets',
+    schema: {
+      example: {
+        approved: 1,
+        passed: 5,
+      },
+    },
+  })
+  async countAgentReviewMatches(
+    @Request() req,
+    @Query() query: CountMatchesDto | CountAgentReviewMatchesDto,
+  ) {
     const userId = req.user.id as string;
     return this.dashboardService.countMatchesByStatus(userId, query);
   }

@@ -14,7 +14,12 @@ import { AiConversation } from 'src/common/entities/ai-conversation.entity';
 import { MailService } from 'src/modules/mail/mail.service';
 import { DailyAnalyticsService } from 'src/modules/daily-analytics/daily-analytics.service';
 import { UserActivityEventsEnum } from 'src/common/enums';
-import { ListMatchesDto, CountMatchesDto } from 'src/modules/dashboard/dto/dashboard.dto';
+import {
+  ListMatchesDto,
+  CountMatchesDto,
+  ListAgentReviewMatchesDto,
+  CountAgentReviewMatchesDto,
+} from 'src/modules/dashboard/dto/dashboard.dto';
 import { StatusEnum, SubStatusEnum } from 'src/common/utils/constants/list-matches.constant';
 import { AIServiceFacade } from 'src/integration/ai-service/ai-service.facade';
 import { UserFeedbackRequest } from 'src/integration/ai-service/types/requests.type';
@@ -675,7 +680,9 @@ export class DashboardService {
    * - start_date, end_date filter by created_at (match_date)
    * - returns paginated items with "other_user" fields (id, name, designation, objective)
    */
-  async listMatches(userId: string, dto: ListMatchesDto) {
+  async listMatches(userId: string, dto: ListMatchesDto | ListAgentReviewMatchesDto) {
+    const agent = dto.agent ?? 0;
+
     // 1) Safety + pagination
     // validate status and sub_status
     await this.assertStatusSubStatusRules(dto);
@@ -877,14 +884,18 @@ export class DashboardService {
         branches.push(bothDeclinedA, bothDeclinedB);
       } else {
         // ALL = union of the three groups
-        branches.push(
-          passedByMeA,
-          passedByMeB,
-          passedByOtherA,
-          passedByOtherB,
-          bothDeclinedA,
-          bothDeclinedB,
-        );
+        if (agent != '1') {
+          branches.push(
+            passedByMeA,
+            passedByMeB,
+            passedByOtherA,
+            passedByOtherB,
+            bothDeclinedA,
+            bothDeclinedB,
+          );
+        } else {
+          branches.push(passedByMeA, passedByMeB, bothDeclinedA, bothDeclinedB);
+        }
       }
     }
 
@@ -1029,9 +1040,9 @@ export class DashboardService {
    * - status=approved -> sub_status (if provided) ∈ { all, awaiting_other, approved }
    * - status=declined -> sub_status (if provided) ∈ { all, passed, passed_by_me, passed_by_other }
    */
-  async assertStatusSubStatusRules(dto: ListMatchesDto) {
+  async assertStatusSubStatusRules(dto: ListMatchesDto | ListAgentReviewMatchesDto) {
     const status = dto.status ?? StatusEnum.PENDING; // your DTO default
-    const sub = dto.sub_status;
+    const sub: any = dto.sub_status;
 
     // 1) pending: sub_status must NOT be present
     if (status === StatusEnum.PENDING) {
@@ -1239,7 +1250,9 @@ export class DashboardService {
    * Returns counts in the exact shape you requested, using the same rules as listMatches.
    * Only date filters are accepted (no status/sub_status filter in input).
    */
-  async countMatchesByStatus(userId: string, dto: CountMatchesDto) {
+  async countMatchesByStatus(userId: string, dto: CountMatchesDto | CountAgentReviewMatchesDto) {
+    const agent = dto.agent ?? 0;
+
     const dateWhere = this.buildDateWhere(dto);
     const countByBranches = async (branches: WhereOptions[]): Promise<number> =>
       branches.length ? this.matchModel.count({ where: { [Op.or]: branches } }) : 0;
@@ -1276,19 +1289,27 @@ export class DashboardService {
       ...bothPassedBranches,
     ]);
 
+    // **Union** (no double-count) across all three passed conditions
+    const passedTotalAV = await countByBranches([...passedByMeBranches, ...bothPassedBranches]);
+    if (agent != '1') {
+      return {
+        pending,
+        approved: {
+          approved: approvedApproved,
+          awaiting_other: approvedAwaitingOther,
+          total: approvedTotal, // union of approved buckets
+        },
+        passed: {
+          passed_by_me: passedByMe,
+          passed_by_other: passedByOther,
+          passed: bothPassed,
+          total: passedTotal, // union of passed buckets (no double count)
+        },
+      };
+    }
     return {
-      pending,
-      approved: {
-        approved: approvedApproved,
-        awaiting_other: approvedAwaitingOther,
-        total: approvedTotal, // union of approved buckets
-      },
-      passed: {
-        passed_by_me: passedByMe,
-        passed_by_other: passedByOther,
-        passed: bothPassed,
-        total: passedTotal, // union of passed buckets (no double count)
-      },
+      approved: approvedTotal,
+      passed: passedTotalAV,
     };
   }
 }

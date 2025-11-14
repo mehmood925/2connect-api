@@ -25,6 +25,15 @@ export enum SubStatusEnum {
   PASSED = 'passed',
 }
 
+export enum AgentReviewStatusEnum {
+  APPROVED = 'approved',
+  DECLINED = 'declined',
+}
+
+export enum AgnetReviewSubStatusEnum {
+  ALL = 'all',
+}
+
 /**
  * List Matches Constants
  * ========================
