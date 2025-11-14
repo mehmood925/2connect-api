@@ -604,6 +604,19 @@ export class WebhooksService {
         );
         console.log({ userActivityLogsService: true });
 
+        // matches ai accepted/rejected, insert record for daily analytics
+        if (Number(compatibility_score) >= 50) {
+          await this.dailyAnalyticsService.bumpToday('matches_ai_accepted', {
+            by: 1,
+            transaction: tx,
+          });
+        } else {
+          await this.dailyAnalyticsService.bumpToday('matches_ai_rejected', {
+            by: 1,
+            transaction: tx,
+          });
+        }
+
         /* reflect the compatibility scores & add ai-to-ai-chat boolean = true to the match */
         await this.matchModel.update(
           {

@@ -79,6 +79,12 @@ export class AiConversationsService {
         },
         { where: { id: dto.match_id }, transaction: tx },
       );
+
+      // insert record for daily analytics
+      await this.dailyAnalyticsService.bumpToday('conversations_ai_to_ai', {
+        by: 1,
+        transaction: tx,
+      });
     });
     const aiServiceUrl = process.env.AI_SERVICE_URL || 'http';
     if (!aiServiceUrl) {

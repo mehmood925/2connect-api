@@ -326,8 +326,20 @@ export class DashboardService {
 
       if (a === 'declined' || b === 'declined') {
         finalStatus = 'declined';
+
+        // insert record for daily analytics
+        await this.dailyAnalyticsService.bumpToday('matches_declined', {
+          by: 1,
+          transaction: tx,
+        });
       } else if (a === 'approved' && b === 'approved') {
         finalStatus = 'approved';
+
+        // insert record for daily analytics
+        await this.dailyAnalyticsService.bumpToday('matches_approved', {
+          by: 1,
+          transaction: tx,
+        });
       } else {
         finalStatus = 'pending';
       }
