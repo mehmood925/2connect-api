@@ -233,7 +233,7 @@ export class AiConversationsService {
     // 1) Fetch conversation with both users (aliases must match model)
     const conv = await this.aiConversationModel.findOne({
       where: { id: conversationId },
-      attributes: ['id', 'user_a_id', 'user_b_id', 'compatibility_score'],
+      attributes: ['id', 'user_a_id', 'user_b_id', 'compatibility_score', 'match_id'],
       include: [
         { model: User, as: 'user_a', attributes: ['id', 'first_name', 'last_name'] },
         { model: User, as: 'user_b', attributes: ['id', 'first_name', 'last_name'] },
@@ -273,6 +273,7 @@ export class AiConversationsService {
     return {
       meta: {
         id: conv.id,
+        match_id: conv.match_id,
         ai_agent_decision: Number(conv.compatibility_score) >= 50 ? 'Accepted' : 'Declined',
         goals_compatibility_score: Number(conv.compatibility_score),
         other_person_id,

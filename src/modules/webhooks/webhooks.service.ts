@@ -623,6 +623,7 @@ export class WebhooksService {
             // ai_to_ai_conversation: true,
             user_a_persona_compatibility_score: Number(compatibility_score),
             user_b_persona_compatibility_score: Number(compatibility_score),
+            ai_remarks_after_chat: Number(compatibility_score) >= 50 ? MatchStatusEnum.APPROVED : MatchStatusEnum.DECLINED,
           },
           { where: { id: match_id }, transaction: tx },
         );
