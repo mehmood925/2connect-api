@@ -13,7 +13,7 @@ import { UserActivityLog } from 'src/common/entities/user-activity-log.entity';
 import { AiConversation } from 'src/common/entities/ai-conversation.entity';
 import { MailService } from 'src/modules/mail/mail.service';
 import { DailyAnalyticsService } from 'src/modules/daily-analytics/daily-analytics.service';
-import { UserActivityEventsEnum } from 'src/common/enums';
+import { MatchStatusEnum, UserActivityEventsEnum } from 'src/common/enums';
 import {
   ListMatchesDto,
   CountMatchesDto,
@@ -70,13 +70,23 @@ export class DashboardService {
     // Transaction manager
     private readonly sequelize: Sequelize,
   ) {}
+
   /**
-   * Get matches where:
-   *  - status = 'pending'
-   *  - If user is user_a  -> user_a_decision = 'pending' AND user_b_decision IN ('pending','approved')
-   *  - If user is user_b  -> user_b_decision = 'pending' AND user_a_decision IN ('pending','approved')
+   * getOnboardingMatches
+   * --------------------
+   * Return pending matches for a user.
+   * Rules (NULL-safe):
+   * - Overall status must be 'pending'
+   * - If user is A: user_a_decision ∈ {pending, NULL} AND user_b_decision ∈ {pending, approved, NULL}
+   * - If user is B: user_b_decision ∈ {pending, NULL} AND user_a_decision ∈ {pending, approved, NULL}
+   * Response includes other_user fields from joined users.
    */
   async getOnboardingMatches(userId: string) {
+    // status_label:
+    // - 'Pending' (my decision not set / pending)
+    // - 'Awaiting Other' (I approved, waiting on other)
+    // (Final 'Passed' label does not occur here since overall status is 'pending')
+    //
     // mark that user pulled matches (idempotent)
     await this.userModel.update({ onboarding_matches: true }, { where: { id: userId } });
 
@@ -85,7 +95,7 @@ export class DashboardService {
     const rows = await this.matchModel.findAll({
       where: {
         [Op.and]: [
-          { status: 'pending' },
+          { status: MatchStatusEnum.PENDING },
           {
             [Op.or]: [
               // user is A
@@ -95,7 +105,7 @@ export class DashboardService {
                   {
                     user_a_decision: {
                       [Op.or]: [
-                        { [Op.eq]: 'pending' },
+                        { [Op.eq]: MatchStatusEnum.PENDING },
                         { [Op.is]: null }, // <-- NULL support
                       ],
                     },
@@ -103,7 +113,7 @@ export class DashboardService {
                   {
                     user_b_decision: {
                       [Op.or]: [
-                        { [Op.in]: ['pending', 'approved'] },
+                        { [Op.in]: [MatchStatusEnum.PENDING, MatchStatusEnum.APPROVED] },
                         { [Op.is]: null }, // <-- NULL support
                       ],
                     },
@@ -117,7 +127,7 @@ export class DashboardService {
                   {
                     user_b_decision: {
                       [Op.or]: [
-                        { [Op.eq]: 'pending' },
+                        { [Op.eq]: MatchStatusEnum.PENDING },
                         { [Op.is]: null }, // <-- NULL support
                       ],
                     },
@@ -125,7 +135,7 @@ export class DashboardService {
                   {
                     user_a_decision: {
                       [Op.or]: [
-                        { [Op.in]: ['pending', 'approved'] },
+                        { [Op.in]: [MatchStatusEnum.PENDING, MatchStatusEnum.APPROVED] },
                         { [Op.is]: null }, // <-- NULL support
                       ],
                     },
@@ -203,7 +213,7 @@ export class DashboardService {
       // Compute status_label based on decisions
       let statusLabel = 'Pending';
 
-      if (myDecision === 'approved') {
+      if (myDecision === MatchStatusEnum.APPROVED) {
         statusLabel = 'Awaiting Other';
       }
 
@@ -242,18 +252,23 @@ export class DashboardService {
   }
 
   /**
-   * Approve/Reject a match by current user.
-   * - Detects whether caller is user_a or user_b.
-   * - Updates ONLY their decision field.
-   * - Also updates overall match.status when decisions resolve.
-   * - Transaction-safe with conditional WHERE to prevent overwrites.
+   * decideMatch
+   * -----------
+   * Update caller's decision ('approved' | 'declined') in a transaction.
+   * - Validates caller belongs to the match.
+   * - Only updates if my decision is NULL/pending.
+   * - Recomputes final status:
+   *   - if any side declined -> 'declined'
+   *   - else if both approved -> 'approved'
+   *   - else -> 'pending'
+   * - Sends "awaiting response" email when caller approves.
    */
   async decideMatch(
     matchId: string,
     userId: string,
-    decision: string, // 'approved' | 'declined'
+    decision: MatchStatusEnum, // 'approved' | 'declined'
   ) {
-    if (!['approved', 'declined'].includes(decision)) {
+    if (![MatchStatusEnum.APPROVED, MatchStatusEnum.DECLINED].includes(decision)) {
       throw new BadRequestException('decision must be approved or declined');
     }
 
@@ -291,7 +306,7 @@ export class DashboardService {
             id: matchId,
             [myField]: {
               [Op.or]: [
-                { [Op.in]: ['pending'] },
+                { [Op.in]: [MatchStatusEnum.PENDING] },
                 { [Op.is]: null }, // <-- NULL support
               ],
             },
@@ -302,9 +317,9 @@ export class DashboardService {
       if (affected !== 1) throw new BadRequestException('Failed to update decision');
 
       // daily analytics entry
-      if (decision === 'declined') {
+      if (decision === MatchStatusEnum.DECLINED) {
         await this.dailyAnalyticsService.bumpToday('matches_declined', { by: 1, transaction: tx });
-      } else if (decision === 'approved') {
+      } else if (decision === MatchStatusEnum.APPROVED) {
         await this.dailyAnalyticsService.bumpToday('matches_approved', { by: 1, transaction: tx });
       }
 
@@ -351,7 +366,7 @@ export class DashboardService {
         );
       }
 
-      if (decision === 'approved') {
+      if (decision === MatchStatusEnum.APPROVED) {
         const otherUaer: any = await this.userModel.findOne({
           where: { id: otherUserId },
           attributes: ['email'],
@@ -628,37 +643,28 @@ export class DashboardService {
   }
 
   /**
-   * Fetch recent agent activity for a user for the last 7 days (to the minute),
-   * filtered to dashboard-relevant events only, and paginated.
-   *
-   * - Time window: [now - 7 days, now]
-   * - Events included:
-   *    • 'Updated The Persona'
-   *    • 'New Match Found'
-   *    • 'Initiated AI-to-AI Conversaion'
-   * - Order: newest first (event_time DESC)
-   *
-   * @param user_id UUID of the user
-   * @param page    1-based page number
-   * @param limit   page size (max 100)
-   * @returns {RecentActivityResult} paginated list + window info
+   * recentAgentActivity
+   * -------------------
+   * Returns last 7 days of dashboard-relevant activity for a user, paginated.
+   * - Window: [now - 7 days, now]
+   * - Events: AI_SUMMARY_APPROVED, NEW_MATCH_FOUND, AI_TO_AI_CONVERSATION_INITIATED
+   * - Order: newest first
    */
   async recentAgentActivity(
     user_id: string,
     page: number,
     limit: number,
   ): Promise<RecentActivityResult> {
-    // 0) Normalize pagination inputs (simple guards)
+    // 0) Pagination guards
     const currentPage = Math.max(1, Number.isFinite(page as any) ? Number(page) : 1);
     const pageSize = Math.max(1, Math.min(100, Number.isFinite(limit as any) ? Number(limit) : 10));
     const offset = (currentPage - 1) * pageSize;
 
-    // 1) Compute rolling 7-day window, ending at "now"
-    const end = new Date(); // current time
-    const start = new Date(end.getTime() - 100 * 24 * 60 * 60 * 1000); // exactly 7 days back
+    // 1) Rolling 7-day window (fixed from 100 days)
+    const end = new Date();
+    const start = new Date(end.getTime() - 7 * 24 * 60 * 60 * 1000);
 
-    // 2) Query: filter by user, event_type whitelist, and time window
-    //    Use findAndCountAll for easy total-count pagination
+    // 2) Filter by user, allowed events, and time window
     const { rows, count } = await this.userActivityLogModel.findAndCountAll({
       where: {
         user_id,
@@ -669,11 +675,11 @@ export class DashboardService {
       order: [['event_time', 'DESC']],
       limit: pageSize,
       offset,
-      raw: true, // return plain objects
-      nest: true, // keep nested props (if any) as objects
+      raw: true,
+      nest: true,
     });
 
-    // 3) Shape and return a compact payload with pagination meta
+    // 3) Shape + pagination meta
     const totalPages = Math.max(1, Math.ceil(count / pageSize));
     return {
       items: rows as RecentActivityItem[],
@@ -686,15 +692,26 @@ export class DashboardService {
   }
 
   /**
-   * List matches for the logged-in user with filters & pagination.
+   * listMatches
+   * -----------
+   * Paginated matches for a user with (status, sub_status) filters.
    * - status: pending | approved | declined
-   * - sub_status depends on status (see JSDoc switch below)
-   * - start_date, end_date filter by created_at (match_date)
-   * - returns paginated items with "other_user" fields (id, name, designation, objective)
+   * - sub_status:
+   *   - approved: all | awaiting_other | approved
+   *   - declined: all | passed | passed_by_me | passed_by_other
+   * - Date filter: created_at ∈ [start_date, end_date] (inclusive)
+   * Returns other_user* fields via user joins.
    */
-  async listMatches(userId: string, dto: ListMatchesDto | ListAgentReviewMatchesDto) {
-    const agent = dto.agent ?? 0;
-
+  async listMatches(userId: string, dto: ListMatchesDto) {
+    // status_label:
+    // - pending: 'Pending' or 'awaiting_other' (if I approved)
+    // - approved: 'Approved'
+    // - declined: 'Passed' (both declined) | 'passed_by_me' | 'passed_by_other'
+    //
+    // feedback message:
+    // - 'The match has been Passed by both parties' if both declined
+    // - 'Feedback has been collected' if any feedback exists
+    // - else 'No Feedback was given'
     // 1) Safety + pagination
     // validate status and sub_status
     await this.assertStatusSubStatusRules(dto);
@@ -742,9 +759,12 @@ export class DashboardService {
      */
 
     // helpers for NULL-safe "pending"
-    const isPendingOrNull = { [Op.or]: [{ [Op.eq]: 'pending' }, { [Op.is]: null }] };
+    const isPendingOrNull = { [Op.or]: [{ [Op.eq]: MatchStatusEnum.PENDING }, { [Op.is]: null }] };
     const isPendingApprovedOrNull = {
-      [Op.or]: [{ [Op.in]: ['pending', 'approved'] }, { [Op.is]: null }],
+      [Op.or]: [
+        { [Op.in]: [MatchStatusEnum.PENDING, MatchStatusEnum.APPROVED] },
+        { [Op.is]: null },
+      ],
     };
 
     // Build OR branches for "user is A" and "user is B"
@@ -896,18 +916,14 @@ export class DashboardService {
         branches.push(bothDeclinedA, bothDeclinedB);
       } else {
         // ALL = union of the three groups
-        if (agent != '1') {
-          branches.push(
-            passedByMeA,
-            passedByMeB,
-            passedByOtherA,
-            passedByOtherB,
-            bothDeclinedA,
-            bothDeclinedB,
-          );
-        } else {
-          branches.push(passedByMeA, passedByMeB, bothDeclinedA, bothDeclinedB);
-        }
+        branches.push(
+          passedByMeA,
+          passedByMeB,
+          passedByOtherA,
+          passedByOtherB,
+          bothDeclinedA,
+          bothDeclinedB,
+        );
       }
     }
 
@@ -1046,13 +1062,167 @@ export class DashboardService {
   }
 
   /**
-   * Validates the (status, sub_status) pair.
-   * Rules:
-   * - status=pending  -> sub_status MUST be omitted/undefined.
-   * - status=approved -> sub_status (if provided) ∈ { all, awaiting_other, approved }
-   * - status=declined -> sub_status (if provided) ∈ { all, passed, passed_by_me, passed_by_other }
+   * listAgentReviewMatches
+   * ----------------------
+   * Paginated matches for agent review:
+   * - ai_to_ai_conversation = TRUE
+   * - ai_remarks_after_chat = dto.status  (APPROVED | DECLINED)  // controller should ensure valid enum
+   * - user participates as user_a or user_b
+   * - Optional date range on created_at (inclusive)
+   * Emits other_user fields and AI decision label for UI.
    */
-  async assertStatusSubStatusRules(dto: ListMatchesDto | ListAgentReviewMatchesDto) {
+  async listAgentReviewMatches(userId: string, dto: ListAgentReviewMatchesDto) {
+    // status_label is static 'Approved' here because UI represents "AI-reviewed bucket"
+    // ai_decision is taken from ai_remarks_after_chat if ai_to_ai_conversation is TRUE; else 'pending'
+    // 1) Safety + pagination
+    const page = Math.max(1, Number(dto.page ?? 1));
+    const limit = Math.min(100, Math.max(1, Number(dto.limit ?? 20)));
+    const offset = (page - 1) * limit;
+
+    // 2) Precompute common bits
+    const uid = this.sequelize.escape(userId); // safe for CASE literals
+
+    // 3) Date window (inclusive)
+    const dateWhere: WhereOptions = {};
+    if (dto.start_date || dto.end_date) {
+      dateWhere['created_at'] = {
+        ...(dto.start_date ? { [Op.gte]: dto.start_date } : {}),
+        ...(dto.end_date ? { [Op.lte]: dto.end_date } : {}),
+      };
+    }
+    // 5) Query using a single OR across A/B branches
+    const { rows, count } = await this.matchModel.findAndCountAll({
+      where: {
+        [Op.and]: [
+          dateWhere,
+          { ai_remarks_after_chat: dto.status, ai_to_ai_conversation: true },
+          {
+            [Op.or]: [
+              // user is A
+              { user_a_id: userId },
+              // user is B
+              { user_b_id: userId },
+            ],
+          },
+        ],
+      },
+      include: [
+        // Keep minimal joins to extract names/objectives for "other_user"
+        { model: this.userModel, as: 'userA', attributes: [] },
+        { model: this.userModel, as: 'userB', attributes: [] },
+      ],
+      attributes: [
+        'id',
+        ['created_at', 'match_date'],
+        'status',
+        'user_a_id',
+        'user_b_id',
+        'user_a_decision',
+        'user_b_decision',
+        'user_a_feedback',
+        'user_b_feedback',
+        'ai_remarks_after_chat',
+        'ai_to_ai_conversation',
+
+        // other_user_id
+        [
+          this.sequelize.literal(
+            `CASE WHEN "Match"."user_a_id" = ${uid} THEN "userB"."id" ELSE "userA"."id" END`,
+          ),
+          'other_user_id',
+        ],
+        // other_user_name
+        [
+          this.sequelize.literal(
+            `CASE WHEN "Match"."user_a_id" = ${uid}
+           THEN COALESCE("userB"."first_name",'') || ' ' || COALESCE("userB"."last_name",'')
+           ELSE COALESCE("userA"."first_name",'') || ' ' || COALESCE("userA"."last_name",'') END`,
+          ),
+          'other_user_name',
+        ],
+        // other_user_designation (already stored on match)
+        [
+          this.sequelize.literal(
+            `CASE WHEN "Match"."user_a_id" = ${uid}
+           THEN "Match"."user_b_designation"
+           ELSE "Match"."user_a_designation" END`,
+          ),
+          'other_user_designation',
+        ],
+        // other_user_objective (from users)
+        [
+          this.sequelize.literal(
+            `CASE WHEN "Match"."user_a_id" = ${uid}
+           THEN "userB"."objective" ELSE "userA"."objective" END`,
+          ),
+          'other_user_objective',
+        ],
+      ],
+      subQuery: false,
+      order: [['created_at', 'DESC']],
+      offset,
+      limit,
+      raw: true,
+      nest: false,
+    });
+
+    // With no GROUP BY, Sequelize returns a plain numeric count reliably
+    const total = Number(count as any);
+
+    // Map rows
+    const items = rows.map((r: any) => {
+      // status label
+      let statusLabel = 'Approved';
+
+      // feedback message
+      const userAFeedback = r.user_a_feedback;
+      const userBFeedback = r.user_b_feedback;
+      const hasFeedback =
+        (userAFeedback && userAFeedback.trim()) || (userBFeedback && userBFeedback.trim());
+      const feedbackMessage = hasFeedback ? 'Feedback has been collected' : 'No Feedback was given';
+
+      return {
+        id: r.id,
+        match_date: r.match_date,
+        status: r.status,
+        status_label: statusLabel,
+        ai_decision: Boolean(r.ai_to_ai_conversation)
+          ? r.ai_remarks_after_chat ?? MatchStatusEnum.PENDING
+          : MatchStatusEnum.PENDING,
+        feedback: feedbackMessage,
+
+        // ✅ now reads from boolean column
+        is_ai_chat_initiated: Boolean(r.ai_to_ai_conversation),
+
+        other_user: {
+          id: r.other_user_id,
+          name: String(r.other_user_name || '').trim(),
+          designation: r.other_user_designation || 'Member',
+          objective: r.other_user_objective || null,
+        },
+      };
+    });
+
+    return {
+      meta: {
+        page,
+        limit,
+        total,
+        pages: Math.ceil(total / limit),
+      },
+      items,
+    };
+  }
+
+  /**
+   * assertStatusSubStatusRules
+   * --------------------------
+   * Validates (status, sub_status):
+   * - pending: sub_status must be omitted
+   * - approved: sub_status ∈ {all, awaiting_other, approved} if provided
+   * - declined: sub_status ∈ {all, passed, passed_by_me, passed_by_other} if provided
+   */
+  async assertStatusSubStatusRules(dto: ListMatchesDto) {
     const status = dto.status ?? StatusEnum.PENDING; // your DTO default
     const sub: any = dto.sub_status;
 
@@ -1259,12 +1429,10 @@ export class DashboardService {
   /**
    * countMatchesByStatus
    * --------------------
-   * Returns counts in the exact shape you requested, using the same rules as listMatches.
-   * Only date filters are accepted (no status/sub_status filter in input).
+   * Returns union-safe counts aligned with listMatches semantics.
+   * Filters: date only (no status/sub_status in input).
    */
   async countMatchesByStatus(userId: string, dto: CountMatchesDto | CountAgentReviewMatchesDto) {
-    const agent = dto.agent ?? 0;
-
     const dateWhere = this.buildDateWhere(dto);
     const countByBranches = async (branches: WhereOptions[]): Promise<number> =>
       branches.length ? this.matchModel.count({ where: { [Op.or]: branches } }) : 0;
@@ -1302,26 +1470,62 @@ export class DashboardService {
     ]);
 
     // **Union** (no double-count) across all three passed conditions
-    const passedTotalAV = await countByBranches([...passedByMeBranches, ...bothPassedBranches]);
-    if (agent != '1') {
-      return {
-        pending,
-        approved: {
-          approved: approvedApproved,
-          awaiting_other: approvedAwaitingOther,
-          total: approvedTotal, // union of approved buckets
-        },
-        passed: {
-          passed_by_me: passedByMe,
-          passed_by_other: passedByOther,
-          passed: bothPassed,
-          total: passedTotal, // union of passed buckets (no double count)
-        },
+    return {
+      pending,
+      approved: {
+        approved: approvedApproved,
+        awaiting_other: approvedAwaitingOther,
+        total: approvedTotal, // union of approved buckets
+      },
+      passed: {
+        passed_by_me: passedByMe,
+        passed_by_other: passedByOther,
+        passed: bothPassed,
+        total: passedTotal, // union of passed buckets (no double count)
+      },
+    };
+  }
+
+  /**
+   * countAgentReviewMatchesByStatus
+   * -------------------------------
+   * Counts agent-review buckets for a user within an optional date window:
+   * - approved: ai_to_ai_conversation = TRUE AND ai_remarks_after_chat = APPROVED
+   * - declined: ai_to_ai_conversation = TRUE AND ai_remarks_after_chat = DECLINED
+   * (User must be in user_a_id OR user_b_id.)
+   */
+  async countAgentReviewMatchesByStatus(userId: string, dto: CountAgentReviewMatchesDto) {
+    // 1) Date window (inclusive)
+    const dateWhere: WhereOptions = {};
+    if (dto.start_date || dto.end_date) {
+      dateWhere['created_at'] = {
+        ...(dto.start_date ? { [Op.gte]: dto.start_date } : {}),
+        ...(dto.end_date ? { [Op.lte]: dto.end_date } : {}),
       };
     }
+
+    // 2) Common base where (user in A/B + date + ai_to_ai_conversation = true)
+    const baseWhere: WhereOptions = {
+      [Op.and]: [
+        dateWhere,
+        { ai_to_ai_conversation: true },
+        { [Op.or]: [{ user_a_id: userId }, { user_b_id: userId }] },
+      ],
+    };
+
+    // 4) Count subsets by ai_remarks_after_chat
+    const approved = await this.matchModel.count({
+      where: { ...baseWhere, ai_remarks_after_chat: MatchStatusEnum.APPROVED },
+    });
+
+    const declined = await this.matchModel.count({
+      where: { ...baseWhere, ai_remarks_after_chat: MatchStatusEnum.DECLINED },
+    });
+
+    // 5) Return simple shape (also include union total of status buckets)
     return {
-      approved: approvedTotal,
-      passed: passedTotalAV,
+      approved,
+      passed: declined,
     };
   }
 }
