@@ -233,7 +233,7 @@ export class AiConversationsService {
     // 1) Fetch conversation with both users (aliases must match model)
     const conv = await this.aiConversationModel.findOne({
       where: { id: conversationId },
-      attributes: ['id', 'user_a_id', 'user_b_id', 'compatibility_score', 'match_id'],
+      attributes: ['id', 'user_a_id', 'user_b_id', 'user_a_feedback', 'user_b_feedback', 'compatibility_score', 'match_id'],
       include: [
         { model: User, as: 'user_a', attributes: ['id', 'first_name', 'last_name'] },
         { model: User, as: 'user_b', attributes: ['id', 'first_name', 'last_name'] },
@@ -247,7 +247,13 @@ export class AiConversationsService {
     if (!isParticipant) throw new ForbiddenException('Access denied');
 
     // 3) Compute “other person”
+    let feedback_flag = false;
     const amUserA = conv.user_a_id === userId;
+    if (amUserA) {
+      if (conv.user_a_feedback) feedback_flag = true;
+    } else {
+      if (conv.user_b_feedback) feedback_flag = true;
+    }
     const other = amUserA ? conv.user_b : conv.user_a;
     const other_person_id = other?.id ?? (amUserA ? conv.user_b_id : conv.user_a_id);
     const other_person_name = other
@@ -274,6 +280,7 @@ export class AiConversationsService {
       meta: {
         id: conv.id,
         match_id: conv.match_id,
+        is_ai_chat_feedback_submitted: feedback_flag,
         ai_agent_decision: Number(conv.compatibility_score) >= 50 ? 'Accepted' : 'Declined',
         goals_compatibility_score: Number(conv.compatibility_score),
         other_person_id,
