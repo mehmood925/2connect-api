@@ -604,12 +604,29 @@ export class WebhooksService {
         );
         console.log({ userActivityLogsService: true });
 
+        // matches ai accepted/rejected, insert record for daily analytics
+        if (Number(compatibility_score) >= 50) {
+          await this.dailyAnalyticsService.bumpToday('matches_ai_accepted', {
+            by: 1,
+            transaction: tx,
+          });
+        } else {
+          await this.dailyAnalyticsService.bumpToday('matches_ai_rejected', {
+            by: 1,
+            transaction: tx,
+          });
+        }
+
         /* reflect the compatibility scores & add ai-to-ai-chat boolean = true to the match */
         await this.matchModel.update(
           {
             // ai_to_ai_conversation: true,
             user_a_persona_compatibility_score: Number(compatibility_score),
             user_b_persona_compatibility_score: Number(compatibility_score),
+            ai_remarks_after_chat:
+              Number(compatibility_score) >= 50
+                ? MatchStatusEnum.APPROVED
+                : MatchStatusEnum.DECLINED,
           },
           { where: { id: match_id }, transaction: tx },
         );

@@ -14,6 +14,7 @@ import {
   Equals,
   IsNumberString,
 } from 'class-validator';
+import { MatchStatusEnum } from 'src/common/enums';
 import {
   StatusEnum,
   SubStatusEnum,
@@ -25,7 +26,7 @@ export class decideMatchDto {
   @ApiProperty({ example: 'approved' })
   @IsNotEmpty()
   @IsString()
-  status: string;
+  status: MatchStatusEnum;
 
   @ApiProperty({ example: 'uuid' })
   @IsNotEmpty()
@@ -179,17 +180,6 @@ export class ListAgentReviewMatchesDto {
   @IsOptional()
   @IsEnum(AgentReviewStatusEnum)
   status?: AgentReviewStatusEnum;
-
-  @ApiProperty({
-    enum: AgnetReviewSubStatusEnum,
-    description: 'Filter by sub status. Options: all',
-    required: false,
-    default: AgnetReviewSubStatusEnum.ALL,
-    example: AgnetReviewSubStatusEnum.ALL,
-  })
-  @IsOptional()
-  @IsEnum(AgnetReviewSubStatusEnum)
-  sub_status?: AgnetReviewSubStatusEnum;
 
   @ApiProperty({
     example: '2025-01-01',

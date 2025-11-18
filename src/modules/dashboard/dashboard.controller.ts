@@ -473,7 +473,7 @@ export class DashboardController {
   ) {
     const userId = req.user.id;
     // Delegates all filtering/pagination logic to service
-    const response = await this.dashboardService.listMatches(userId, query);
+    const response = await this.dashboardService.listAgentReviewMatches(userId, query);
     return response;
   }
 
@@ -499,6 +499,6 @@ export class DashboardController {
     @Query() query: CountMatchesDto | CountAgentReviewMatchesDto,
   ) {
     const userId = req.user.id as string;
-    return this.dashboardService.countMatchesByStatus(userId, query);
+    return this.dashboardService.countAgentReviewMatchesByStatus(userId, query);
   }
 }

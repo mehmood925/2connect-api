@@ -20,6 +20,9 @@ export class GoogleAuthException extends HttpException {
 
 export class AccountNotActiveException extends HttpException {
   constructor() {
-    super('Account is not active', HttpStatus.FORBIDDEN);
+    super(
+      'Your account has been deactivated by the Admin. Please contact support@2connect.ai for further details.',
+      HttpStatus.FORBIDDEN,
+    );
   }
 }

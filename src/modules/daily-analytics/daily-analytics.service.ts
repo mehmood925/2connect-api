@@ -26,18 +26,18 @@ import { DailyAnalytics } from 'src/common/entities/daily-analytics.entity';
  * Keep this in sync with DailyAnalytics numeric columns.
  */
 const COUNTER_COLUMNS = [
-  'signups',
-  'logins',
-  'onboarding_completed',
-  'summaries_created',
-  'personas_created',
-  'matches_total',
-  'matches_approved',
-  'matches_declined',
-  'matches_ai_rejected',
-  'matches_ai_accepted',
-  'conversations_ai_to_ai',
-  'conversations_user_to_user',
+  'signups', // done
+  'logins', // done
+  'onboarding_completed', // done
+  'summaries_created', // done
+  'personas_created', // done
+  'matches_total', // done
+  'matches_approved', // done
+  'matches_declined', // done
+  'matches_ai_rejected', // done
+  'matches_ai_accepted', // done
+  'conversations_ai_to_ai', // done
+  'conversations_user_to_user', // done
   'perfect_matches',
 ] as const;
 type CounterColumn = (typeof COUNTER_COLUMNS)[number];

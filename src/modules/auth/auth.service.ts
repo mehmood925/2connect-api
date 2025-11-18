@@ -409,7 +409,7 @@ export class AuthService {
     return this.sequelize.transaction(async (t: Transaction) => {
       // 1) Find active user by email
       const user = await this.userModel.findOne({
-        where: { email: signinDto.email, is_active: true, deleted_at: null },
+        where: { email: signinDto.email, deleted_at: null },
         attributes: [
           'id',
           'email',
@@ -428,6 +428,8 @@ export class AuthService {
       if (!user) throw new BadRequestException('Incorrect email or password!');
       if (user.role?.title !== 'user')
         throw new BadRequestException('Incorrect email or password!');
+
+      if (!user.is_active) throw new AccountNotActiveException();
 
       // 2) Check password (or reject if Google-only account)
       if (user.password) {
