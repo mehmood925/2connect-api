@@ -1171,9 +1171,7 @@ export class DashboardService {
 
     // Map rows
     const items = rows.map((r: any) => {
-      // status label
-      let statusLabel = 'Approved';
-
+    
       // feedback message
       const userAFeedback = r.user_a_feedback;
       const userBFeedback = r.user_b_feedback;
@@ -1185,10 +1183,8 @@ export class DashboardService {
         id: r.id,
         match_date: r.match_date,
         status: r.status,
-        status_label: statusLabel,
-        ai_decision: Boolean(r.ai_to_ai_conversation)
-          ? r.ai_remarks_after_chat ?? MatchStatusEnum.PENDING
-          : MatchStatusEnum.PENDING,
+        status_label: r.ai_remarks_after_chat === MatchStatusEnum.APPROVED ? 'pursued' : 'not_pursued',
+        ai_decision: r.ai_remarks_after_chat,
         feedback: feedbackMessage,
 
         // ✅ now reads from boolean column

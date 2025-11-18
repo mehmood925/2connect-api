@@ -12,8 +12,14 @@ import { UserActivityLogsService } from 'src/modules/user-activity-logs/user-act
 import { UserFcmToken } from 'src/common/entities/user-fcm-token.entity';
 import { UserActivityLog } from 'src/common/entities/user-activity-log.entity';
 import { DailyAnalyticsService } from 'src/modules/daily-analytics/daily-analytics.service';
+import { OnBoardingService } from 'src/modules/onboarding/onboarding.service';
 import { DailyAnalytics } from 'src/common/entities/daily-analytics.entity';
 import { S3Service } from 'src/common/utils/s3.service';
+import { User } from 'src/common/entities/user.entity';
+import { UserDocument } from 'src/common/entities/user-document.entity';
+import { OnboardingSection } from 'src/common/entities/onboarding-section.entity';
+import { OnboardingQuestion } from 'src/common/entities/onboarding-question.entity';
+import { UserOnboardingAnswer } from 'src/common/entities/user-onboarding-answer.entity';
 
 @Module({
   imports: [
@@ -26,6 +32,11 @@ import { S3Service } from 'src/common/utils/s3.service';
       Message,
       UserActivityLog,
       DailyAnalytics,
+      User,
+      UserDocument,
+      OnboardingSection,
+      OnboardingQuestion,
+      UserOnboardingAnswer,
     ]),
   ],
   controllers: [WebhooksController],
@@ -35,6 +46,7 @@ import { S3Service } from 'src/common/utils/s3.service';
     UserActivityLogsService,
     DailyAnalyticsService,
     S3Service,
+    OnBoardingService,
   ],
 })
 export class WebhooksModule {}
