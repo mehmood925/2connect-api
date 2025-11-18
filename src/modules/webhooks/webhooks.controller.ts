@@ -159,4 +159,42 @@ export class WebhooksController {
 
     await this.s3.streamToResponseByUrl(res, url, { inline: true });
   }
+
+  @Get('list-users')
+  @HttpCode(200)
+  async listUsersWebhook(
+    @Request() _req: any,
+    @Headers('x-api-key') apiKey?: string,
+  ) {
+    // 0) simple shared-secret check (public endpoint hardening)
+    if (!apiKey || apiKey !== process.env.AI_SERVICE_WEBHOOK_API_KEY) {
+      throw new UnauthorizedException('Invalid API key');
+    }
+
+    // 1) forward to service (service already validates content and runs tx)
+    const response = await this.webhooksService.listUsersWebhook();
+
+    // 2) return unified shape
+    return response;
+  }
+
+  @Get('get-user-data')
+  @HttpCode(200)
+  async getUserDataWebhook(
+    @Request() _req: any,
+    @Query('user_id') user_id: string,
+    @Headers('x-api-key') apiKey?: string,
+  ) {
+    // 0) simple shared-secret check (public endpoint hardening)
+    if (!apiKey || apiKey !== process.env.AI_SERVICE_WEBHOOK_API_KEY) {
+      throw new UnauthorizedException('Invalid API key');
+    }
+    // 1) forward to service (service already validates content and runs tx)
+    const response = await this.webhooksService.getUserDataWebhook(user_id);
+
+    // 2) return unified shape
+    return response;
+  }
+
+
 }

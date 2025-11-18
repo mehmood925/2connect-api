@@ -21,8 +21,10 @@ import { MatchBatch } from 'src/common/entities/match-batch.entity';
 import { AiConversation } from 'src/common/entities/ai-conversation.entity';
 import { Message } from 'src/common/entities/message.entity';
 import { Match } from 'src/common/entities/match.entity';
+import { User } from 'src/common/entities/user.entity';
 import { NotificationService } from 'src/modules/notifications/notification.service';
 import { DailyAnalyticsService } from 'src/modules/daily-analytics/daily-analytics.service';
+import { OnBoardingService } from 'src/modules/onboarding/onboarding.service';
 import {
   UserMatchesReadyWebhookDto,
   MatchesReadyWebhookDto,
@@ -57,9 +59,14 @@ export class WebhooksService {
     @InjectModel(Match)
     private matchModel: typeof Match,
 
+    @InjectModel(User)
+    private userModel: typeof User,
+
     private readonly notificationService: NotificationService,
     private readonly dailyAnalyticsService: DailyAnalyticsService,
     private readonly userActivityLogsService: UserActivityLogsService,
+    private readonly onboardingService: OnBoardingService,
+    
   ) {}
 
   /**
@@ -204,7 +211,7 @@ export class WebhooksService {
         // 3b) load existing pairs for this batch in either orientation
         const existingPairs = await this.matchModel.findAll({
           where: {
-            batch_id,
+            //batch_id,
             [Op.or]: [
               { user_a_id: user_id, user_b_id: { [Op.in]: targetIds } },
               { user_b_id: user_id, user_a_id: { [Op.in]: targetIds } },
@@ -692,6 +699,54 @@ export class WebhooksService {
         response1,
         response2,
       },
+    };
+  }
+
+  async listUsersWebhook() {
+    console.log('++++++ LIST USERS WEBHOOK ++++++++++');
+    console.log({ timestamp: new Date(Date.now()) });
+    
+    const { count, rows } = await this.userModel.findAndCountAll({
+      attributes: [
+        'id',
+        'first_name',
+        'last_name',
+        'email',
+      ],
+      include: [
+        {
+          association: 'role',
+          required: true,
+          where: { title: 'user' },   // <-- filter by role.title
+          attributes: [],
+        },
+      ],
+    });
+
+    return {count, rows};
+  }
+
+  async getUserDataWebhook(userId: string) {
+    console.log('++++++ GET USER DATA WEBHOOK ++++++++++');
+    console.log({ timestamp: new Date(Date.now()) });
+    
+    const answerData = await this.onboardingService.getOnboardingAnswersData(userId);
+    if (!answerData) throw new BadRequestException('data not found');
+
+    let resumeLink: any = '';
+    const questions: any[] = [];
+
+    // build payload from enriched answers
+    for (const sec of answerData as any[]) {
+      for (const q of sec.questions as any[]) {
+        if (q.answer?.resume) resumeLink = q.answer?.resume;
+        questions.push({ prompt: q.prompt, answer: q.answer }); // fixed "amnswer" -> "answer"
+      }
+    }
+    return {
+      user_id: userId,
+      resume_link: resumeLink?.url ?? resumeLink,
+      questions,
     };
   }
 }
