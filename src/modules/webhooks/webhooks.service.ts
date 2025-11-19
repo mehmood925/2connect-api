@@ -66,7 +66,6 @@ export class WebhooksService {
     private readonly dailyAnalyticsService: DailyAnalyticsService,
     private readonly userActivityLogsService: UserActivityLogsService,
     private readonly onboardingService: OnBoardingService,
-    
   ) {}
 
   /**
@@ -552,7 +551,6 @@ export class WebhooksService {
     const { conversation, savedMessages } = await this.sequelize.transaction(
       async (tx: Transaction) => {
         // Idempotent-ish: reuse OPEN conversation for same pair + match_id if exists.
-        // (If you want strict idempotency, add a unique index on (match_id, user_a_id, user_b_id))
         let conv = await this.aiConversationModel.findOne({
           where: {
             user_a_id: initiator_id,
@@ -582,14 +580,22 @@ export class WebhooksService {
         );
         console.log({ conv });
 
-        // Prepare message rows
-        const rows = conversation_data.map(m => ({
+        /**
+         * Prepare message rows
+         * --------------------
+         * - Assign sort_order sequentially based on array index.
+         * - Index 0 → sort_order = 1, index n → sort_order = n + 1.
+         * - This makes ordering deterministic even if timestamps are same.
+         */
+        const now = new Date();
+        const rows = conversation_data.map((m, index) => ({
           conversation_id: conv.id,
           sender_id: m.sender_id,
           content: m.content,
           metadata: m.metadata ?? null,
-          created_at: new Date(),
-          updated_at: new Date(),
+          sort_order: index + 1, // <--- NEW COLUMN FOR ORDERING
+          created_at: now,
+          updated_at: now,
         }));
 
         console.log({ rows });
@@ -643,6 +649,14 @@ export class WebhooksService {
       },
     );
 
+    /**
+     * Ensure messages are sorted in payload as well, just in case
+     * the DB or dialect returns them in a different order.
+     */
+    const sortedMessages = [...savedMessages].sort(
+      (a, b) => (a.sort_order ?? 0) - (b.sort_order ?? 0),
+    );
+
     // 3) notify both users AFTER COMMIT
     // Build API-like data payload for frontend consumers
     const payload = {
@@ -655,12 +669,13 @@ export class WebhooksService {
         ai_remarks: conversation.ai_remarks, // e.g., { tag: "Strong fit" }
         compatibility_score: conversation.compatibility_score ?? null,
         user_to_user_conversation: conversation.user_to_user_conversation,
-        messages: savedMessages.map(m => ({
+        messages: sortedMessages.map(m => ({
           id: m.id,
           sender_id: m.sender_id,
           content: m.content,
           metadata: m.metadata ?? null,
-          created_at: m.created_at, // depending on your naming
+          sort_order: m.sort_order, // <--- expose to FE if helpful
+          created_at: m.created_at,
         })),
       },
     };
@@ -705,31 +720,26 @@ export class WebhooksService {
   async listUsersWebhook() {
     console.log('++++++ LIST USERS WEBHOOK ++++++++++');
     console.log({ timestamp: new Date(Date.now()) });
-    
+
     const { count, rows } = await this.userModel.findAndCountAll({
-      attributes: [
-        'id',
-        'first_name',
-        'last_name',
-        'email',
-      ],
+      attributes: ['id', 'first_name', 'last_name', 'email'],
       include: [
         {
           association: 'role',
           required: true,
-          where: { title: 'user' },   // <-- filter by role.title
+          where: { title: 'user' }, // <-- filter by role.title
           attributes: [],
         },
       ],
     });
 
-    return {count, rows};
+    return { count, rows };
   }
 
   async getUserDataWebhook(userId: string) {
     console.log('++++++ GET USER DATA WEBHOOK ++++++++++');
     console.log({ timestamp: new Date(Date.now()) });
-    
+
     const answerData = await this.onboardingService.getOnboardingAnswersData(userId);
     if (!answerData) throw new BadRequestException('data not found');
 
