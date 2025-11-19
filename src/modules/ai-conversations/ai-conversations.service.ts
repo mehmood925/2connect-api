@@ -145,6 +145,7 @@ export class AiConversationsService {
    * getAIConversations (compact)
    * - Only returns: id, other_person_id, other_person_name, last_message
    * - Paged and ordered by created_at DESC
+   * - Last message is picked based on messages.sort_order DESC
    */
   async getAIConversations(userId: string, page = 1, limit = 20) {
     const safePage = Math.max(1, Number(page) || 1);
@@ -176,10 +177,16 @@ export class AiConversationsService {
         {
           model: Message,
           as: 'messages',
-          attributes: ['id', 'content', 'created_at'],
+          /**
+           * We only need the latest message (by sort_order).
+           * separate: true → runs a separate query per parent with its own order/limit.
+           */
+          attributes: ['id', 'content', 'created_at', 'sort_order'],
           separate: true,
           limit: 1,
-          order: [['created_at', 'DESC']],
+          order: [
+            ['sort_order', 'DESC'], // latest logical position in conversation
+          ],
           required: false,
         },
       ],
@@ -196,6 +203,7 @@ export class AiConversationsService {
         ? [other.first_name, other.last_name].filter(Boolean).join(' ').trim() || null
         : null;
 
+      // last message picked according to sort_order DESC
       const last_message = row.messages?.[0]?.content ?? null;
 
       return {
@@ -223,7 +231,7 @@ export class AiConversationsService {
    * ----------------
    * - Ensures the user is part of the conversation (user_a or user_b).
    * - Returns other person identity + paginated messages.
-   * - Ordered by created_at DESC (newest first) for messages.
+   * - Ordered by sort_order ASC (oldest → newest) for chat display.
    */
   async getAIConversationDetail(userId: string, conversationId: string, page = 1, limit = 20) {
     const safePage = Math.max(1, Number(page) || 1);
@@ -262,6 +270,7 @@ export class AiConversationsService {
     } else {
       if (conv.user_b_feedback) feedback_flag = true;
     }
+
     const other = amUserA ? conv.user_b : conv.user_a;
     const other_person_id = other?.id ?? (amUserA ? conv.user_b_id : conv.user_a_id);
     const other_person_name = other
@@ -273,16 +282,21 @@ export class AiConversationsService {
       where: { conversation_id: conversationId },
     });
 
-    // 5) Fetch paginated messages (newest first)
+    // 5) Fetch paginated messages (oldest → newest based on sort_order)
     const messages = await this.messageModel.findAll({
       where: { conversation_id: conversationId },
-      attributes: ['id', 'sender_id', 'content', 'created_at'],
-      order: [['created_at', 'DESC']],
+      attributes: ['id', 'sender_id', 'content', 'created_at', 'sort_order'],
+      order: [
+        ['sort_order', 'ASC'], // main ordering for chat
+      ],
       limit: safeLimit,
       offset,
     });
 
     const totalPages = total === 0 ? 0 : Math.ceil(total / safeLimit);
+
+    // pick last message in this page (newest in this page)
+    const lastMessageInPage = messages.length > 0 ? messages[messages.length - 1] : null;
 
     return {
       meta: {
@@ -293,7 +307,7 @@ export class AiConversationsService {
         goals_compatibility_score: Number(conv.compatibility_score),
         other_person_id,
         other_person_name,
-        conversation_ended_on: messages[0].created_at,
+        conversation_ended_on: lastMessageInPage ? lastMessageInPage.created_at : null,
       },
       data: messages.map(m => (typeof m.toJSON === 'function' ? m.toJSON() : m)),
       total,
