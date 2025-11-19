@@ -573,6 +573,9 @@ export class OnBoardingService {
   // TX: no DB writes here; external call only.
   // ------------------------------------------------------------
   async requestAiSummary(userId: string) {
+    // 0) Enforce weekly per-user limit before any heavy work
+    await this.assertWeeklySummaryLimit(userId);
+
     console.log('------- REQUEST AI SUMMARY ----------');
     console.log({ timestamp: new Date(Date.now()) });
 
@@ -636,6 +639,46 @@ export class OnBoardingService {
       return resp.data;
     } catch (error: any) {
       throw new InternalServerErrorException(`Failed to fetch AI summary: ${error.message}`);
+    }
+  }
+
+  /**
+   * assertWeeklySummaryLimit
+   * ------------------------
+   * Purpose:
+   * - Enforce max number of AI summary/persona requests per user per week.
+   *
+   * Rules:
+   * - PERSONAS_PER_WEEK env defines max allowed per rolling 7 days.
+   * - We count records in user_summaries for this user within last 7 days.
+   * - If count >= limit => throw BadRequest (or 429 if you prefer).
+   */
+  private async assertWeeklySummaryLimit(userId: string): Promise<void> {
+    // 1) Read limit from env, fallback to 5 if not set or invalid
+    const limitFromEnv = Number(process.env.PERSONAS_PER_WEEK);
+    const weeklyLimit = Number.isFinite(limitFromEnv) && limitFromEnv > 0 ? limitFromEnv : 5;
+
+    // 2) Define "week window" as last 7 days from now
+    const now = new Date();
+    const weekAgo = new Date();
+    weekAgo.setDate(now.getDate() - 7);
+
+    // 3) Count how many summaries this user has created in that window
+    const usedThisWeek = await this.userSummaryModel.count({
+      where: {
+        user_id: userId,
+        created_at: {
+          [Op.gte]: weekAgo, // created_at >= weekAgo
+        },
+      },
+    });
+    console.log({ usedThisWeek });
+    console.log({ userId });
+    // 4) If quota reached, block the request
+    if (usedThisWeek >= weeklyLimit) {
+      throw new BadRequestException(
+        `You have reached your weekly limit of ${weeklyLimit} AI summaries. Please try again later.`,
+      );
     }
   }
 
