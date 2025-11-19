@@ -67,7 +67,6 @@ export class DashboardService {
     @InjectModel(User)
     private readonly userModel: typeof User,
     @InjectModel(AiConversation)
-    // private readonly aiConversationModel: typeof AiConversation,
     private readonly mailService: MailService,
     private readonly dailyAnalyticsService: DailyAnalyticsService,
     private readonly aiService: AIServiceFacade,
@@ -86,6 +85,9 @@ export class DashboardService {
    * Response includes other_user fields from joined users.
    */
   async getOnboardingMatches(userId: string) {
+    console.log('======= GET ONBOARDING MATCHES =======');
+    console.log({ userId });
+    console.log({ timestamp: new Date(Date.now()) });
     // status_label:
     // - 'Pending' (my decision not set / pending)
     // - 'Awaiting Other' (I approved, waiting on other)
@@ -207,6 +209,8 @@ export class DashboardService {
       nest: false,
     });
 
+    console.log({ number_of_matches: rows.length });
+
     return rows.map((r: any) => {
       // Determine if current user is userA or userB
       const isUserA = r.user_a_id === userId;
@@ -298,7 +302,11 @@ export class DashboardService {
         thisUserId = match.user_b_id;
       }
       // 2) Only allow decision if still pending
-      if (match[myField] !== MatchStatusEnum.PENDING && match[myField] !== null && match[myField] !== undefined) {
+      if (
+        match[myField] !== MatchStatusEnum.PENDING &&
+        match[myField] !== null &&
+        match[myField] !== undefined
+      ) {
         throw new BadRequestException('You have already submitted your decision for this match');
       }
 
@@ -469,29 +477,26 @@ export class DashboardService {
   /**
    * aiMatchAnalytics
    * ----------------
-   * Scope: only matches where the user participates (user_a_id OR user_b_id).
-   * Returns:
-   *  - match_success_rate_after_ai_chat = (user_to_user_conversation TRUE / total) * 100
-   *  - avg_persona_compatibility_score = AVG(side-specific score; nulls treated as 0)
-   *  - ai_chat_completion_rate = (ai_to_ai_conversation TRUE / total) * 100
+   * Scope:
+   *  - Per-user metrics based on matches where the user participates.
+   *  - Global metric for ai_chat_completion_rate:
+   *      total number of matches / total number of active users (is_active = true).
    *
-   * Notes:
-   *  - Single SELECT with SUM(CASE...) for speed.
-   *  - Persona score chosen per-side:
-   *      CASE WHEN user_a_id = :user THEN user_a_persona_compatibility_score
-   *           ELSE user_b_persona_compatibility_score
-   *      END
-   *    (COALESCE to 0 so AVG is sum/total as you requested.)
+   * Returns:
+   *  - match_success_rate_after_ai_chat = (user_to_user_conversation TRUE / total_user_matches) * 100
+   *  - avg_persona_compatibility_score = AVG(side-specific score; nulls treated as 0)
+   *  - ai_chat_completion_rate = total_matches_global / total_active_users
    */
   async aiMatchAnalytics(userId: string) {
     const uid = this.sequelize.escape(userId);
 
+    // 1) Per-user aggregates (same as before)
     const rows: any[] = await this.matchModel.findAll({
       where: {
         [Op.or]: [{ user_a_id: userId }, { user_b_id: userId }],
       },
       attributes: [
-        // total matches
+        // total matches for THIS user
         [this.sequelize.fn('COUNT', this.sequelize.literal('*')), 'total'],
 
         // user_to_user_conversation = TRUE
@@ -505,7 +510,7 @@ export class DashboardService {
           'u2u_true',
         ],
 
-        // ai_to_ai_conversation = TRUE
+        // ai_to_ai_conversation = TRUE (kept in case you still want it later)
         [
           this.sequelize.fn(
             'SUM',
@@ -517,41 +522,47 @@ export class DashboardService {
         ],
 
         // Sum of side-specific persona compatibility scores (NULL -> 0)
-        [
-          this.sequelize.fn(
-            'SUM',
-            this.sequelize.literal(
-              `COALESCE(
-               CASE 
-                 WHEN "Match"."user_a_id" = ${uid} 
-                   THEN "Match"."user_a_persona_compatibility_score"
-                 ELSE "Match"."user_b_persona_compatibility_score"
-               END
-             , 0)`,
-            ),
-          ),
-          'persona_compat_sum',
-        ],
+        // [
+        //   this.sequelize.fn(
+        //     'SUM',
+        //     this.sequelize.literal(
+        //       `COALESCE(
+        //        CASE
+        //          WHEN "Match"."user_a_id" = ${uid}
+        //            THEN "Match"."user_a_persona_compatibility_score"
+        //          ELSE "Match"."user_b_persona_compatibility_score"
+        //        END
+        //      , 0)`,
+        //     ),
+        //   ),
+        //   'persona_compat_sum',
+        // ],
       ],
       raw: true,
       nest: false,
     });
 
     const row = rows?.[0] ?? {};
-    const total = Number(row.total ?? 0);
+    const totalUserMatches = Number(row.total ?? 0);
     const u2u = Number(row.u2u_true ?? 0);
     const a2a = Number(row.a2a_true ?? 0);
-    const personaCompatSum = Number(row.persona_compat_sum ?? 0);
 
-    // Avoid NaN when total = 0
+    // 2) Global aggregates (for ai_chat_completion_rate)
+    const totalActiveUsers = await this.userModel.count({
+      where: { is_active: true },
+    });
+
+    // 3) Helpers
     const pct = (num: number, den: number) => (den > 0 ? (num / den) * 100 : 0);
     const round2 = (n: number) => Math.round(n * 100) / 100;
 
+    // 4) Compute metrics
     return {
-      total_matches: total,
-      match_success_rate_after_ai_chat: round2(pct(u2u, total)), // %
-      avg_persona_compatibility_score: total > 0 ? round2(personaCompatSum / total) : 0,
-      ai_chat_completion_rate: round2(pct(a2a, total)), // %
+      total_matches: totalUserMatches,
+      match_success_rate_after_ai_chat: round2(pct(u2u, totalUserMatches)),
+      avg_persona_compatibility_score:
+        totalUserMatches > 0 ? round2(pct(totalUserMatches, totalActiveUsers)) : 0,
+      ai_chat_completion_rate: totalActiveUsers > 0 ? round2(pct(a2a, totalUserMatches)) : 0,
     };
   }
 
@@ -1014,11 +1025,13 @@ export class DashboardService {
       let statusLabel = '';
       if (r.status === MatchStatusEnum.PENDING) {
         if (myDecision === MatchStatusEnum.APPROVED) statusLabel = 'awaiting_other';
-        else if (myDecision === MatchStatusEnum.PENDING || myDecision === null) statusLabel = 'Pending';
+        else if (myDecision === MatchStatusEnum.PENDING || myDecision === null)
+          statusLabel = 'Pending';
       } else if (r.status === MatchStatusEnum.APPROVED) {
         statusLabel = 'Approved';
       } else if (r.status === MatchStatusEnum.DECLINED) {
-        if (myDecision === MatchStatusEnum.DECLINED && otherDecision === MatchStatusEnum.DECLINED) statusLabel = 'Passed';
+        if (myDecision === MatchStatusEnum.DECLINED && otherDecision === MatchStatusEnum.DECLINED)
+          statusLabel = 'Passed';
         else if (myDecision === MatchStatusEnum.DECLINED) statusLabel = 'passed_by_me';
         else if (otherDecision === MatchStatusEnum.DECLINED) statusLabel = 'passed_by_other';
       }
@@ -1290,7 +1303,10 @@ export class DashboardService {
   private pendingBranches(userId: string, dateWhere: WhereOptions): WhereOptions[] {
     const isPendingOrNull = { [Op.or]: [{ [Op.eq]: MatchStatusEnum.PENDING }, { [Op.is]: null }] };
     const isPendingApprovedOrNull = {
-      [Op.or]: [{ [Op.in]: [MatchStatusEnum.PENDING, MatchStatusEnum.APPROVED] }, { [Op.is]: null }],
+      [Op.or]: [
+        { [Op.in]: [MatchStatusEnum.PENDING, MatchStatusEnum.APPROVED] },
+        { [Op.is]: null },
+      ],
     };
 
     return [
