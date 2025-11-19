@@ -5,7 +5,7 @@ import {
   ForbiddenException,
 } from '@nestjs/common';
 import { InjectModel } from '@nestjs/sequelize';
-import { Op, Transaction, WhereOptions, literal, fn, col } from 'sequelize';
+import { Op, Transaction, WhereOptions } from 'sequelize';
 import { Sequelize } from 'sequelize-typescript';
 import { User } from 'src/common/entities/user.entity';
 import { Match } from 'src/common/entities/match.entity';
@@ -13,14 +13,18 @@ import { UserActivityLog } from 'src/common/entities/user-activity-log.entity';
 import { AiConversation } from 'src/common/entities/ai-conversation.entity';
 import { MailService } from 'src/modules/mail/mail.service';
 import { DailyAnalyticsService } from 'src/modules/daily-analytics/daily-analytics.service';
-import { MatchStatusEnum, UserActivityEventsEnum } from 'src/common/enums';
+import {
+  MatchStatusEnum,
+  DecideMatchEnum,
+  UserActivityEventsEnum,
+  SubStatusEnum,
+} from 'src/common/enums';
 import {
   ListMatchesDto,
   CountMatchesDto,
   ListAgentReviewMatchesDto,
   CountAgentReviewMatchesDto,
 } from 'src/modules/dashboard/dto/dashboard.dto';
-import { StatusEnum, SubStatusEnum } from 'src/common/utils/constants/list-matches.constant';
 import { AIServiceFacade } from 'src/integration/ai-service/ai-service.facade';
 import { UserFeedbackRequest } from 'src/integration/ai-service/types/requests.type';
 
@@ -48,8 +52,8 @@ type RecentActivityResult = {
   range: { from: string; to: string }; // ISO strings for clarity
 };
 
-type MatchDecision = 'pending' | 'approved' | 'declined';
-type MatchStatus = 'pending' | 'approved' | 'declined';
+// type MatchDecision = 'pending' | 'approved' | 'declined';
+// type MatchStatus = 'pending' | 'approved' | 'declined';
 
 @Injectable()
 export class DashboardService {
@@ -63,7 +67,7 @@ export class DashboardService {
     @InjectModel(User)
     private readonly userModel: typeof User,
     @InjectModel(AiConversation)
-    private readonly aiConversationModel: typeof AiConversation,
+    // private readonly aiConversationModel: typeof AiConversation,
     private readonly mailService: MailService,
     private readonly dailyAnalyticsService: DailyAnalyticsService,
     private readonly aiService: AIServiceFacade,
@@ -266,9 +270,9 @@ export class DashboardService {
   async decideMatch(
     matchId: string,
     userId: string,
-    decision: MatchStatusEnum, // 'approved' | 'declined'
+    decision: DecideMatchEnum, // 'approved' | 'declined'
   ) {
-    if (![MatchStatusEnum.APPROVED, MatchStatusEnum.DECLINED].includes(decision)) {
+    if (![DecideMatchEnum.APPROVED, DecideMatchEnum.DECLINED].includes(decision)) {
       throw new BadRequestException('decision must be approved or declined');
     }
 
@@ -294,13 +298,13 @@ export class DashboardService {
         thisUserId = match.user_b_id;
       }
       // 2) Only allow decision if still pending
-      if (match[myField] !== 'pending' && match[myField] !== null && match[myField] !== undefined) {
+      if (match[myField] !== MatchStatusEnum.PENDING && match[myField] !== null && match[myField] !== undefined) {
         throw new BadRequestException('You have already submitted your decision for this match');
       }
 
       // 3) Update my decision, with a conditional WHERE to keep it safe
       const [affected] = await this.matchModel.update(
-        { [myField]: decision as MatchDecision },
+        { [myField]: decision as DecideMatchEnum },
         {
           where: {
             id: matchId,
@@ -317,9 +321,9 @@ export class DashboardService {
       if (affected !== 1) throw new BadRequestException('Failed to update decision');
 
       // daily analytics entry
-      if (decision === MatchStatusEnum.DECLINED) {
+      if (decision === DecideMatchEnum.DECLINED) {
         await this.dailyAnalyticsService.bumpToday('matches_declined', { by: 1, transaction: tx });
-      } else if (decision === MatchStatusEnum.APPROVED) {
+      } else if (decision === DecideMatchEnum.APPROVED) {
         await this.dailyAnalyticsService.bumpToday('matches_approved', { by: 1, transaction: tx });
       }
 
@@ -334,21 +338,21 @@ export class DashboardService {
       // - If declined
       // - If both approved → approved
       // - Else keep pending
-      const a = updated.user_a_decision as MatchDecision;
-      const b = updated.user_b_decision as MatchDecision;
+      const a = updated.user_a_decision as MatchStatusEnum;
+      const b = updated.user_b_decision as MatchStatusEnum;
 
-      let finalStatus: MatchStatus = updated.status as MatchStatus;
+      let finalStatus: MatchStatusEnum = updated.status as MatchStatusEnum;
 
-      if (a === 'declined' || b === 'declined') {
-        finalStatus = 'declined';
+      if (a === MatchStatusEnum.DECLINED || b === MatchStatusEnum.DECLINED) {
+        finalStatus = MatchStatusEnum.DECLINED;
 
         // insert record for daily analytics
         await this.dailyAnalyticsService.bumpToday('matches_declined', {
           by: 1,
           transaction: tx,
         });
-      } else if (a === 'approved' && b === 'approved') {
-        finalStatus = 'approved';
+      } else if (a === MatchStatusEnum.APPROVED && b === MatchStatusEnum.APPROVED) {
+        finalStatus = MatchStatusEnum.APPROVED;
 
         // insert record for daily analytics
         await this.dailyAnalyticsService.bumpToday('matches_approved', {
@@ -356,7 +360,7 @@ export class DashboardService {
           transaction: tx,
         });
       } else {
-        finalStatus = 'pending';
+        finalStatus = MatchStatusEnum.PENDING;
       }
 
       if (finalStatus !== updated.status) {
@@ -366,7 +370,7 @@ export class DashboardService {
         );
       }
 
-      if (decision === MatchStatusEnum.APPROVED) {
+      if (decision === DecideMatchEnum.APPROVED) {
         const otherUaer: any = await this.userModel.findOne({
           where: { id: otherUserId },
           attributes: ['email'],
@@ -771,11 +775,11 @@ export class DashboardService {
     const branches: WhereOptions[] = [];
 
     // --- PENDING ---
-    if (dto.status === StatusEnum.PENDING) {
+    if (dto.status === MatchStatusEnum.PENDING) {
       branches.push(
         {
           [Op.and]: [
-            { status: StatusEnum.PENDING },
+            { status: MatchStatusEnum.PENDING },
             dateWhere,
             { user_a_id: userId },
             { user_a_decision: isPendingOrNull },
@@ -784,7 +788,7 @@ export class DashboardService {
         },
         {
           [Op.and]: [
-            { status: StatusEnum.PENDING },
+            { status: MatchStatusEnum.PENDING },
             dateWhere,
             { user_b_id: userId },
             { user_b_decision: isPendingOrNull },
@@ -795,46 +799,46 @@ export class DashboardService {
     }
 
     // --- APPROVED ---
-    if (dto.status === StatusEnum.APPROVED) {
+    if (dto.status === MatchStatusEnum.APPROVED) {
       const sub = dto.sub_status ?? SubStatusEnum.ALL;
 
       // Case 1: both approved & status=approved
       const bothApprovedA: WhereOptions = {
         [Op.and]: [
-          { status: StatusEnum.APPROVED },
+          { status: MatchStatusEnum.APPROVED },
           dateWhere,
           { user_a_id: userId },
-          { user_a_decision: StatusEnum.APPROVED },
-          { user_b_decision: StatusEnum.APPROVED },
+          { user_a_decision: MatchStatusEnum.APPROVED },
+          { user_b_decision: MatchStatusEnum.APPROVED },
         ],
       };
       const bothApprovedB: WhereOptions = {
         [Op.and]: [
-          { status: StatusEnum.APPROVED },
+          { status: MatchStatusEnum.APPROVED },
           dateWhere,
           { user_b_id: userId },
-          { user_a_decision: StatusEnum.APPROVED },
-          { user_b_decision: StatusEnum.APPROVED },
+          { user_a_decision: MatchStatusEnum.APPROVED },
+          { user_b_decision: MatchStatusEnum.APPROVED },
         ],
       };
 
       // Case 2: I approved, other pending (awaiting_other). Overall status still pending.
       const awaitingOtherA: WhereOptions = {
         [Op.and]: [
-          { status: StatusEnum.PENDING },
+          { status: MatchStatusEnum.PENDING },
           dateWhere,
           { user_a_id: userId },
-          { user_a_decision: StatusEnum.APPROVED },
-          { user_b_decision: { [Op.or]: [StatusEnum.PENDING, { [Op.is]: null }] } },
+          { user_a_decision: MatchStatusEnum.APPROVED },
+          { user_b_decision: { [Op.or]: [MatchStatusEnum.PENDING, { [Op.is]: null }] } },
         ],
       };
       const awaitingOtherB: WhereOptions = {
         [Op.and]: [
-          { status: StatusEnum.PENDING },
+          { status: MatchStatusEnum.PENDING },
           dateWhere,
           { user_b_id: userId },
-          { user_b_decision: StatusEnum.APPROVED },
-          { user_a_decision: { [Op.or]: [StatusEnum.PENDING, { [Op.is]: null }] } },
+          { user_b_decision: MatchStatusEnum.APPROVED },
+          { user_a_decision: { [Op.or]: [MatchStatusEnum.PENDING, { [Op.is]: null }] } },
         ],
       };
 
@@ -849,62 +853,62 @@ export class DashboardService {
     }
 
     // --- DECLINED ---
-    if (dto.status === StatusEnum.DECLINED) {
+    if (dto.status === MatchStatusEnum.DECLINED) {
       const sub = dto.sub_status ?? SubStatusEnum.ALL;
 
       // passed_by_me: my decision declined (overall status declined)
       const passedByMeA: WhereOptions = {
         [Op.and]: [
-          { status: StatusEnum.DECLINED },
+          { status: MatchStatusEnum.DECLINED },
           dateWhere,
           { user_a_id: userId },
-          { user_a_decision: StatusEnum.DECLINED },
+          { user_a_decision: MatchStatusEnum.DECLINED },
         ],
       };
       const passedByMeB: WhereOptions = {
         [Op.and]: [
-          { status: StatusEnum.DECLINED },
+          { status: MatchStatusEnum.DECLINED },
           dateWhere,
           { user_b_id: userId },
-          { user_b_decision: StatusEnum.DECLINED },
+          { user_b_decision: MatchStatusEnum.DECLINED },
         ],
       };
 
       // passed_by_other: the other person declined
       const passedByOtherA: WhereOptions = {
         [Op.and]: [
-          { status: StatusEnum.DECLINED },
+          { status: MatchStatusEnum.DECLINED },
           dateWhere,
           { user_a_id: userId },
-          { user_b_decision: StatusEnum.DECLINED },
+          { user_b_decision: MatchStatusEnum.DECLINED },
         ],
       };
       const passedByOtherB: WhereOptions = {
         [Op.and]: [
-          { status: StatusEnum.DECLINED },
+          { status: MatchStatusEnum.DECLINED },
           dateWhere,
           { user_b_id: userId },
-          { user_a_decision: StatusEnum.DECLINED },
+          { user_a_decision: MatchStatusEnum.DECLINED },
         ],
       };
 
       // passed: both declined
       const bothDeclinedA: WhereOptions = {
         [Op.and]: [
-          { status: StatusEnum.DECLINED },
+          { status: MatchStatusEnum.DECLINED },
           dateWhere,
           { user_a_id: userId },
-          { user_a_decision: StatusEnum.DECLINED },
-          { user_b_decision: StatusEnum.DECLINED },
+          { user_a_decision: MatchStatusEnum.DECLINED },
+          { user_b_decision: MatchStatusEnum.DECLINED },
         ],
       };
       const bothDeclinedB: WhereOptions = {
         [Op.and]: [
-          { status: StatusEnum.DECLINED },
+          { status: MatchStatusEnum.DECLINED },
           dateWhere,
           { user_b_id: userId },
-          { user_a_decision: StatusEnum.DECLINED },
-          { user_b_decision: StatusEnum.DECLINED },
+          { user_a_decision: MatchStatusEnum.DECLINED },
+          { user_b_decision: MatchStatusEnum.DECLINED },
         ],
       };
 
@@ -1008,15 +1012,15 @@ export class DashboardService {
 
       // status label
       let statusLabel = '';
-      if (r.status === 'pending') {
-        if (myDecision === 'approved') statusLabel = 'awaiting_other';
-        else if (myDecision === 'pending' || myDecision === null) statusLabel = 'Pending';
-      } else if (r.status === 'approved') {
+      if (r.status === MatchStatusEnum.PENDING) {
+        if (myDecision === MatchStatusEnum.APPROVED) statusLabel = 'awaiting_other';
+        else if (myDecision === MatchStatusEnum.PENDING || myDecision === null) statusLabel = 'Pending';
+      } else if (r.status === MatchStatusEnum.APPROVED) {
         statusLabel = 'Approved';
-      } else if (r.status === 'declined') {
-        if (myDecision === 'declined' && otherDecision === 'declined') statusLabel = 'Passed';
-        else if (myDecision === 'declined') statusLabel = 'passed_by_me';
-        else if (otherDecision === 'declined') statusLabel = 'passed_by_other';
+      } else if (r.status === MatchStatusEnum.DECLINED) {
+        if (myDecision === MatchStatusEnum.DECLINED && otherDecision === MatchStatusEnum.DECLINED) statusLabel = 'Passed';
+        else if (myDecision === MatchStatusEnum.DECLINED) statusLabel = 'passed_by_me';
+        else if (otherDecision === MatchStatusEnum.DECLINED) statusLabel = 'passed_by_other';
       }
 
       // feedback message
@@ -1219,11 +1223,11 @@ export class DashboardService {
    * - declined: sub_status ∈ {all, passed, passed_by_me, passed_by_other} if provided
    */
   async assertStatusSubStatusRules(dto: ListMatchesDto) {
-    const status = dto.status ?? StatusEnum.PENDING; // your DTO default
+    const status = dto.status ?? MatchStatusEnum.PENDING; // your DTO default
     const sub: any = dto.sub_status;
 
     // 1) pending: sub_status must NOT be present
-    if (status === StatusEnum.PENDING) {
+    if (status === MatchStatusEnum.PENDING) {
       if (typeof sub !== 'undefined' && sub !== null) {
         throw new BadRequestException('sub_status must not be provided when status=pending');
       }
@@ -1231,7 +1235,7 @@ export class DashboardService {
     }
 
     // 2) approved: sub_status optional, but if present must be in allowed set
-    if (status === StatusEnum.APPROVED) {
+    if (status === MatchStatusEnum.APPROVED) {
       const allowed = new Set<SubStatusEnum>([
         SubStatusEnum.ALL,
         SubStatusEnum.AWAITING_OTHER,
@@ -1246,7 +1250,7 @@ export class DashboardService {
     }
 
     // 3) declined: sub_status optional, but if present must be in allowed set
-    if (status === StatusEnum.DECLINED) {
+    if (status === MatchStatusEnum.DECLINED) {
       const allowed = new Set<SubStatusEnum>([
         SubStatusEnum.ALL,
         SubStatusEnum.PASSED,
@@ -1284,15 +1288,15 @@ export class DashboardService {
    * We build "branches" and then do count({ where: { [Op.or]: branches } })
    */
   private pendingBranches(userId: string, dateWhere: WhereOptions): WhereOptions[] {
-    const isPendingOrNull = { [Op.or]: [{ [Op.eq]: 'pending' }, { [Op.is]: null }] };
+    const isPendingOrNull = { [Op.or]: [{ [Op.eq]: MatchStatusEnum.PENDING }, { [Op.is]: null }] };
     const isPendingApprovedOrNull = {
-      [Op.or]: [{ [Op.in]: ['pending', 'approved'] }, { [Op.is]: null }],
+      [Op.or]: [{ [Op.in]: [MatchStatusEnum.PENDING, MatchStatusEnum.APPROVED] }, { [Op.is]: null }],
     };
 
     return [
       {
         [Op.and]: [
-          { status: StatusEnum.PENDING },
+          { status: MatchStatusEnum.PENDING },
           dateWhere,
           { user_a_id: userId },
           { user_a_decision: isPendingOrNull },
@@ -1301,7 +1305,7 @@ export class DashboardService {
       },
       {
         [Op.and]: [
-          { status: StatusEnum.PENDING },
+          { status: MatchStatusEnum.PENDING },
           dateWhere,
           { user_b_id: userId },
           { user_b_decision: isPendingOrNull },
@@ -1315,20 +1319,20 @@ export class DashboardService {
     return [
       {
         [Op.and]: [
-          { status: StatusEnum.APPROVED },
+          { status: MatchStatusEnum.APPROVED },
           dateWhere,
           { user_a_id: userId },
-          { user_a_decision: StatusEnum.APPROVED },
-          { user_b_decision: StatusEnum.APPROVED },
+          { user_a_decision: MatchStatusEnum.APPROVED },
+          { user_b_decision: MatchStatusEnum.APPROVED },
         ],
       },
       {
         [Op.and]: [
-          { status: StatusEnum.APPROVED },
+          { status: MatchStatusEnum.APPROVED },
           dateWhere,
           { user_b_id: userId },
-          { user_a_decision: StatusEnum.APPROVED },
-          { user_b_decision: StatusEnum.APPROVED },
+          { user_a_decision: MatchStatusEnum.APPROVED },
+          { user_b_decision: MatchStatusEnum.APPROVED },
         ],
       },
     ];
@@ -1338,20 +1342,20 @@ export class DashboardService {
     return [
       {
         [Op.and]: [
-          { status: StatusEnum.PENDING }, // overall still pending
+          { status: MatchStatusEnum.PENDING }, // overall still pending
           dateWhere,
           { user_a_id: userId },
-          { user_a_decision: StatusEnum.APPROVED },
-          { user_b_decision: { [Op.or]: [StatusEnum.PENDING, { [Op.is]: null }] } },
+          { user_a_decision: MatchStatusEnum.APPROVED },
+          { user_b_decision: { [Op.or]: [MatchStatusEnum.PENDING, { [Op.is]: null }] } },
         ],
       },
       {
         [Op.and]: [
-          { status: StatusEnum.PENDING },
+          { status: MatchStatusEnum.PENDING },
           dateWhere,
           { user_b_id: userId },
-          { user_b_decision: StatusEnum.APPROVED },
-          { user_a_decision: { [Op.or]: [StatusEnum.PENDING, { [Op.is]: null }] } },
+          { user_b_decision: MatchStatusEnum.APPROVED },
+          { user_a_decision: { [Op.or]: [MatchStatusEnum.PENDING, { [Op.is]: null }] } },
         ],
       },
     ];
@@ -1361,18 +1365,18 @@ export class DashboardService {
     return [
       {
         [Op.and]: [
-          { status: StatusEnum.DECLINED },
+          { status: MatchStatusEnum.DECLINED },
           dateWhere,
           { user_a_id: userId },
-          { user_a_decision: StatusEnum.DECLINED },
+          { user_a_decision: MatchStatusEnum.DECLINED },
         ],
       },
       {
         [Op.and]: [
-          { status: StatusEnum.DECLINED },
+          { status: MatchStatusEnum.DECLINED },
           dateWhere,
           { user_b_id: userId },
-          { user_b_decision: StatusEnum.DECLINED },
+          { user_b_decision: MatchStatusEnum.DECLINED },
         ],
       },
     ];
@@ -1382,18 +1386,18 @@ export class DashboardService {
     return [
       {
         [Op.and]: [
-          { status: StatusEnum.DECLINED },
+          { status: MatchStatusEnum.DECLINED },
           dateWhere,
           { user_a_id: userId },
-          { user_b_decision: StatusEnum.DECLINED },
+          { user_b_decision: MatchStatusEnum.DECLINED },
         ],
       },
       {
         [Op.and]: [
-          { status: StatusEnum.DECLINED },
+          { status: MatchStatusEnum.DECLINED },
           dateWhere,
           { user_b_id: userId },
-          { user_a_decision: StatusEnum.DECLINED },
+          { user_a_decision: MatchStatusEnum.DECLINED },
         ],
       },
     ];
@@ -1403,20 +1407,20 @@ export class DashboardService {
     return [
       {
         [Op.and]: [
-          { status: StatusEnum.DECLINED },
+          { status: MatchStatusEnum.DECLINED },
           dateWhere,
           { user_a_id: userId },
-          { user_a_decision: StatusEnum.DECLINED },
-          { user_b_decision: StatusEnum.DECLINED },
+          { user_a_decision: MatchStatusEnum.DECLINED },
+          { user_b_decision: MatchStatusEnum.DECLINED },
         ],
       },
       {
         [Op.and]: [
-          { status: StatusEnum.DECLINED },
+          { status: MatchStatusEnum.DECLINED },
           dateWhere,
           { user_b_id: userId },
-          { user_a_decision: StatusEnum.DECLINED },
-          { user_b_decision: StatusEnum.DECLINED },
+          { user_a_decision: MatchStatusEnum.DECLINED },
+          { user_b_decision: MatchStatusEnum.DECLINED },
         ],
       },
     ];
