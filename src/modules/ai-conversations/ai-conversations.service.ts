@@ -287,7 +287,7 @@ export class AiConversationsService {
       where: { conversation_id: conversationId },
       attributes: ['id', 'sender_id', 'content', 'created_at', 'sort_order'],
       order: [
-        ['sort_order', 'ASC'], // main ordering for chat
+        ['sort_order', 'DESC'], // main ordering for chat
       ],
       limit: safeLimit,
       offset,
