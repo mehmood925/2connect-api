@@ -162,10 +162,7 @@ export class WebhooksController {
 
   @Get('list-users')
   @HttpCode(200)
-  async listUsersWebhook(
-    @Request() _req: any,
-    @Headers('x-api-key') apiKey?: string,
-  ) {
+  async listUsersWebhook(@Request() _req: any, @Headers('x-api-key') apiKey?: string) {
     // 0) simple shared-secret check (public endpoint hardening)
     if (!apiKey || apiKey !== process.env.AI_SERVICE_WEBHOOK_API_KEY) {
       throw new UnauthorizedException('Invalid API key');
@@ -195,6 +192,4 @@ export class WebhooksController {
     // 2) return unified shape
     return response;
   }
-
-
 }

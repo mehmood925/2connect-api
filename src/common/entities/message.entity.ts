@@ -55,6 +55,13 @@ export class Message extends Model {
   })
   declare metadata: Record<string, any>;
 
+  @Column({
+    type: DataType.INTEGER,
+    allowNull: true,
+    defaultValue: null,
+  })
+  sort_order!: number;
+
   @CreatedAt
   @Column({
     type: DataType.DATE,

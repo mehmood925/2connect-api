@@ -1171,7 +1171,6 @@ export class DashboardService {
 
     // Map rows
     const items = rows.map((r: any) => {
-    
       // feedback message
       const userAFeedback = r.user_a_feedback;
       const userBFeedback = r.user_b_feedback;
@@ -1183,7 +1182,8 @@ export class DashboardService {
         id: r.id,
         match_date: r.match_date,
         status: r.status,
-        status_label: r.ai_remarks_after_chat === MatchStatusEnum.APPROVED ? 'pursued' : 'not_pursued',
+        status_label:
+          r.ai_remarks_after_chat === MatchStatusEnum.APPROVED ? 'pursued' : 'not_pursued',
         ai_decision: r.ai_remarks_after_chat,
         feedback: feedbackMessage,
 
