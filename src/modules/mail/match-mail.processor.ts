@@ -1,0 +1,31 @@
+import { Processor, Process } from '@nestjs/bull';
+import type { Job } from 'bull';
+import type { WeeklyMatchEmailJobPayload } from './mail.service';
+import { MailService } from 'src/modules/mail/mail.service';
+import { Logger } from '@nestjs/common';
+
+@Processor('weekly-match-email')
+export class WeeklyMatchEmailProcessor {
+  private readonly logger = new Logger(WeeklyMatchEmailProcessor.name);
+
+  constructor(private readonly mailService: MailService) {}
+
+  /**
+   * Process each job in 'weekly_match_summary' queue.
+   * This runs in background worker.
+   */
+  @Process('weekly_match_summary')
+  async handleWeeklyMatchSummary(job: Job<WeeklyMatchEmailJobPayload>): Promise<void> {
+    const { email, firstName, count } = job.data;
+
+    this.logger.log(`Sending weekly match summary to ${email} (count=${count})`);
+
+    const ok = await this.mailService.sendWeeklyMatchSummaryEmail(email, firstName, count);
+
+    if (!ok) {
+      // Optionally throw to mark job as failed and retry
+      this.logger.error(`Failed to send weekly summary to ${email}`);
+      // throw new Error('Email send failed'); // uncomment if you want retries
+    }
+  }
+}

@@ -18,6 +18,7 @@ import {
   ApproveSummaryResponse,
   InitiateAIChatResponse,
   UserFeedbackResponse,
+  TriggerMatchCycleResponse,
 } from '../types/responses.type';
 
 @Injectable()
@@ -149,6 +150,31 @@ export class AIUserService {
       throw new InternalServerErrorException(
         `Failed to submit feedback to AI service: ${error.message}`,
       );
+    }
+  }
+
+  /**
+   * Trigger Match Cycle
+   * -------------------
+   * Calls the AI service to start a new match-cycle.
+   */
+  async triggerMatchCycle() {
+    try {
+      this.logger.log(`Starting match cycle`);
+
+      // POST call to AI service
+      const response = await this.httpClient.post<TriggerMatchCycleResponse>(
+        `${AI_SERVICE_ENDPOINTS.USER.MATCH_CYCLE}`, // this should resolve to '/match-cycle'
+      );
+
+      if (response.Code === 200 && response.Result) {
+        this.logger.log(`Match cycle started successfully`);
+      }
+
+      return response;
+    } catch (error: any) {
+      this.logger.error(`Failed to start match cycle: ${error.message}`, error.stack);
+      throw new InternalServerErrorException(`Failed to start match cycle: ${error.message}`);
     }
   }
 }

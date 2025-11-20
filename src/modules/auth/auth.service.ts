@@ -313,6 +313,13 @@ export class AuthService {
       //    Make sure your createCode signature supports a tx param.
       const verificationCode = await this.createCode(user.id, CodeTypeEnum.EMAIL_VERIFICATION, t);
 
+      // 8) send email
+      const response = await this.mailService.sendAccountVerificationEmail(
+        email,
+        verificationCode.code,
+      );
+      console.log({ response_from_email: response });
+
       // 5) Return the new code (and expiry) to the caller
       return {
         email_verification_code: verificationCode.code,

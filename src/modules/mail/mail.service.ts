@@ -2,9 +2,23 @@ import * as nodemailer from 'nodemailer';
 import { Injectable, Logger } from '@nestjs/common';
 import { SESv2Client, SendEmailCommand, SESv2ClientConfig } from '@aws-sdk/client-sesv2';
 import { ConfigService } from '@nestjs/config';
+import { InjectModel } from '@nestjs/sequelize';
+import { InjectQueue } from '@nestjs/bull';
+import type { Queue } from 'bull';
+import { Op, fn, col, WhereOptions } from 'sequelize';
+import { Match } from 'src/common/entities/match.entity';
+import { User } from 'src/common/entities/user.entity';
+import { MatchStatusEnum, OnboardingStatusEnum } from 'src/common/enums';
 import { VerifyEmailTemplate } from 'src/common/email-templates/email_verificartion_template';
 import { forgotPasswordTemplate } from 'src/common/email-templates/forgot_password_template';
 import { newApprovalTemplate } from 'src/common/email-templates/new_approval_template';
+import { newMatchTemplate } from 'src/common/email-templates/new_match_template'; // assume you export HTML string
+
+export type WeeklyMatchEmailJobPayload = {
+  email: string;
+  firstName: string;
+  count: number;
+};
 
 @Injectable()
 export class MailService {
@@ -14,7 +28,13 @@ export class MailService {
   private readonly appName: string;
   private gmailTransporter?: nodemailer.Transporter;
 
-  constructor(private readonly config: ConfigService) {
+  constructor(
+    private readonly config: ConfigService,
+    @InjectModel(Match) private readonly matchModel: typeof Match,
+    @InjectModel(User) private readonly userModel: typeof User,
+    @InjectQueue('weekly-match-email')
+    private readonly weeklyMatchEmailQueue: Queue<WeeklyMatchEmailJobPayload>,
+  ) {
     // 1) Base client config
     const region = this.config.get<string>('AWS_REGION') || 'ap-south-1';
     const accessKeyId = this.config.get<string>('AWS_ACCESS_KEY_ID'); // present on local, absent on EC2
@@ -236,6 +256,227 @@ export class MailService {
       this.logger.error('Gmail awaiting-response send failed', err as Error);
       return false;
     }
+  }
+
+  /**
+   * enqueueWeeklyMatchSummaryEmails
+   * -------------------------------
+   * Purpose:
+   * - Find all eligible users who appeared in matches in last 7 days.
+   * - For each user, enqueue a job in Redis (Bull queue).
+   *
+   * Note:
+   * - This service does NOT send emails directly.
+   * - Worker (processor) will consume jobs and call MailService.
+   */
+  async enqueueWeeklyMatchSummaryEmails(): Promise<void> {
+    this.logger.log('Starting weekly match summary enqueue job');
+
+    const now = new Date();
+    const sevenDaysAgo = new Date(now.getTime() - 7 * 24 * 60 * 60 * 1000);
+
+    const matchWhere: WhereOptions = {
+      created_at: { [Op.gte]: sevenDaysAgo },
+      // status: { [Op.in]: [MatchStatusEnum.PENDING, MatchStatusEnum.APPROVED] },
+    };
+
+    const userWhere: WhereOptions = {
+      is_active: true,
+      email_notifications: true,
+      allow_matching: true,
+      onboarding_status: OnboardingStatusEnum.COMPLETED, // optional
+    };
+
+    // 1) Aggregate for user_a_id
+    const resultsA = await this.matchModel.findAll({
+      attributes: ['user_a_id', [fn('COUNT', col('Match.id')), 'match_count']],
+      where: matchWhere,
+      include: [
+        {
+          model: this.userModel,
+          as: 'userA',
+          attributes: ['id', 'email', 'first_name', 'last_name'],
+          where: userWhere,
+          required: true,
+        },
+      ],
+      group: ['user_a_id', 'userA.id', 'userA.email', 'userA.first_name', 'userA.last_name'],
+      raw: true,
+    });
+
+    // 2) Aggregate for user_b_id
+    const resultsB = await this.matchModel.findAll({
+      attributes: ['user_b_id', [fn('COUNT', col('Match.id')), 'match_count']],
+      where: matchWhere,
+      include: [
+        {
+          model: this.userModel,
+          as: 'userB',
+          attributes: ['id', 'email', 'first_name', 'last_name'],
+          where: userWhere,
+          required: true,
+        },
+      ],
+      group: ['user_b_id', 'userB.id', 'userB.email', 'userB.first_name', 'userB.last_name'],
+      raw: true,
+    });
+
+    type UserCount = {
+      userId: string;
+      email: string;
+      firstName: string;
+      lastName: string;
+      count: number;
+    };
+
+    const userMap = new Map<string, UserCount>();
+
+    const upsertUserCount = (
+      userId: string,
+      email: string,
+      firstName: string,
+      lastName: string,
+      delta: number,
+    ) => {
+      const existing = userMap.get(userId);
+      if (existing) {
+        existing.count += delta;
+      } else {
+        userMap.set(userId, {
+          userId,
+          email,
+          firstName,
+          lastName,
+          count: delta,
+        });
+      }
+    };
+
+    for (const row of resultsA as any[]) {
+      upsertUserCount(
+        row.user_a_id,
+        row['userA.email'],
+        row['userA.first_name'],
+        row['userA.last_name'],
+        Number(row.match_count) || 0,
+      );
+    }
+
+    for (const row of resultsB as any[]) {
+      upsertUserCount(
+        row.user_b_id,
+        row['userB.email'],
+        row['userB.first_name'],
+        row['userB.last_name'],
+        Number(row.match_count) || 0,
+      );
+    }
+
+    if (userMap.size === 0) {
+      this.logger.log('No eligible users with matches in last 7 days. Skipping enqueue.');
+      return;
+    }
+
+    this.logger.log(`Enqueuing weekly match emails for ${userMap.size} users`);
+
+    // 3) Enqueue a job per user
+    for (const [, item] of userMap) {
+      if (!item.count) continue;
+
+      await this.weeklyMatchEmailQueue.add(
+        'weekly_match_summary', // job name
+        {
+          email: item.email,
+          firstName: item.firstName,
+          count: item.count,
+        },
+        {
+          removeOnComplete: true,
+          removeOnFail: false,
+        },
+      );
+    }
+
+    this.logger.log('Weekly match summary enqueue job finished');
+  }
+
+  /**
+   * sendWeeklyMatchSummaryEmail
+   * ---------------------------
+   * Sends HTML email:
+   *  "Hey {firstName}, you appeared in X matches this week"
+   */
+  async sendWeeklyMatchSummaryEmail(
+    email: string,
+    firstName: string,
+    count: number,
+  ): Promise<boolean> {
+    // 1) Ensure transporter (lazy init)
+    if (!this.gmailTransporter) {
+      const user = this.config.get<string>('GMAIL_USER');
+      const pass = this.config.get<string>('GMAIL_APP_PASSWORD');
+
+      if (!user || !pass) {
+        this.logger.error('Gmail creds missing. Set GMAIL_USER and GMAIL_APP_PASSWORD.');
+        return false;
+      }
+
+      this.gmailTransporter = nodemailer.createTransport({
+        service: 'gmail',
+        auth: { user, pass },
+      });
+    }
+
+    const fromAddress =
+      this.config.get<string>('GMAIL_FROM') || this.config.get<string>('GMAIL_USER')!;
+
+    const plural = count === 1 ? 'match' : 'matches';
+
+    // 2) Build HTML from template
+    const html = this.buildWeeklyMatchSummaryHtml(firstName, count, plural);
+    const textFallback =
+      stripHtml(html) ||
+      `Hey ${firstName || 'there'}, you appeared in ${count} ${plural} this week on ${
+        this.appName
+      }.`;
+
+    const subject = `${this.appName} — Your weekly match summary`;
+
+    try {
+      const info = await this.gmailTransporter.sendMail({
+        from: fromAddress,
+        to: email,
+        subject,
+        html,
+        text: textFallback,
+      });
+      this.logger.log(`Weekly summary email sent: ${info.messageId} to ${email}`);
+      return true;
+    } catch (err) {
+      this.logger.error('Weekly summary email send failed', err as Error);
+      return false;
+    }
+  }
+
+  /**
+   * buildWeeklyMatchSummaryHtml
+   * ---------------------------
+   * Simple helper to inject variables into HTML template.
+   * You can replace with a more generic inject function if you already have one.
+   */
+  private buildWeeklyMatchSummaryHtml(
+    firstName: string,
+    count: number,
+    pluralLabel: string,
+  ): string {
+    // Example placeholders in template:
+    // {{first_name}}, {{match_count}}, {{match_label}}
+    const name = firstName || 'there';
+
+    return newMatchTemplate
+      .replace(/{{\s*name\s*}}/g, name)
+      .replace(/{{\s*match_count\s*}}/g, String(count))
+      .replace(/{{\s*match_label\s*}}/g, pluralLabel);
   }
 }
 

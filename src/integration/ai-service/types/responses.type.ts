@@ -46,6 +46,14 @@ export interface UserFeedbackResponse extends AIServiceResponse<boolean> {
 }
 
 /**
+ * Trigger Match Cycle Response
+ * POST /match-cycle
+ */
+export interface TriggerMatchCycleResponse extends AIServiceResponse<boolean> {
+  Result: boolean;
+}
+
+/**
  * Generic Success Response
  */
 export interface SuccessResponse extends AIServiceResponse<boolean> {
