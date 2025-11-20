@@ -14,19 +14,18 @@ import {
   Equals,
   IsNumberString,
 } from 'class-validator';
-import { MatchStatusEnum } from 'src/common/enums';
 import {
-  StatusEnum,
+  DecideMatchEnum,
+  MatchStatusEnum,
   SubStatusEnum,
   AgentReviewStatusEnum,
-  AgnetReviewSubStatusEnum,
-} from 'src/common/utils/constants/list-matches.constant';
+} from 'src/common/enums';
 
 export class decideMatchDto {
   @ApiProperty({ example: 'approved' })
   @IsNotEmpty()
   @IsString()
-  status: MatchStatusEnum;
+  status: DecideMatchEnum;
 
   @ApiProperty({ example: 'uuid' })
   @IsNotEmpty()
@@ -72,15 +71,15 @@ export class ListMatchesDto {
   limit?: number = 20;
 
   @ApiProperty({
-    enum: StatusEnum,
+    enum: MatchStatusEnum,
     description: 'Filter by status. Options: pending, approved, declined',
     required: false,
-    default: StatusEnum.PENDING,
-    example: StatusEnum.PENDING,
+    default: MatchStatusEnum.PENDING,
+    example: MatchStatusEnum.PENDING,
   })
   @IsOptional()
-  @IsEnum(StatusEnum)
-  status?: StatusEnum;
+  @IsEnum(MatchStatusEnum)
+  status?: MatchStatusEnum;
 
   @ApiProperty({
     enum: SubStatusEnum,

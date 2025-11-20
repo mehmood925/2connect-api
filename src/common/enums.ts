@@ -32,6 +32,29 @@ export enum MatchStatusEnum {
   DECLINED = 'declined',
 }
 
+export enum DecideMatchEnum {
+  APPROVED = 'approved',
+  DECLINED = 'declined',
+}
+
+export enum SubStatusEnum {
+  ALL = 'all',
+  AWAITING_OTHER = 'awaiting_other',
+  APPROVED = 'approved',
+  PASSED_BY_ME = 'passed_by_me',
+  PASSED_BY_OTHER = 'passed_by_other',
+  PASSED = 'passed',
+}
+
+export enum AgentReviewStatusEnum {
+  APPROVED = 'approved',
+  DECLINED = 'declined',
+}
+
+export enum AgnetReviewSubStatusEnum {
+  ALL = 'all',
+}
+
 export enum ConversationStatusEnum {
   OPEN = 'open',
   DELETED = 'deleted',

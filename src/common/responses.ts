@@ -774,6 +774,161 @@ export const RESPONSES = {
     message: 'success',
     result: null,
   },
+
+  decideMatchSuccess: {
+    code: 200,
+    message: 'success',
+    result: {
+      id: '64c233e2-7a99-417f-a2a7-5bb2b9836410',
+      status: 'pending',
+      user_a_decision: 'approved',
+      user_b_decision: 'pending',
+    },
+  },
+  quickStatsSuccess: {
+    code: 200,
+    message: 'success',
+    result: {
+      total_matches: 18,
+      successful_matches: 1,
+      conversations: 1,
+      perfect_matches: 1,
+    },
+  },
+  aiMatchAnalyticsSuccess: {
+    code: 200,
+    message: 'success',
+    result: {
+      total_matches: 18,
+      match_success_rate_after_ai_chat: 27.78,
+      avg_persona_compatibility_score: 20,
+      ai_chat_completion_rate: 50,
+    },
+  },
+  submitMatchFeedbackSuccess: {
+    code: 200,
+    message: 'success',
+    result: {
+      id: '9ea5fcbb-a138-4b7a-bde5-62c158c684e1',
+      user_a_id: '1275bf15-8e2d-4c81-8b16-87a2fe7812f6',
+      user_b_id: '283c9e7f-3a8f-44b9-b088-7ed81648aa94',
+      user_a_feedback: 'feedback',
+      user_b_feedback: null,
+    },
+  },
+  recentAgentActivitySuccess: {
+    code: 200,
+    message: 'success',
+    result: {
+      items: [
+        {
+          id: '0171176c-d5fb-4f3a-8f42-c0295eeedba7',
+          event_type: 'Updated The Persona',
+          event_time: '2025-10-17T11:39:14.618Z',
+          metadata: null,
+          created_at: '2025-10-17T11:39:14.618Z',
+        },
+        {
+          id: 'edb84b87-5e33-459f-b38d-e6a371dd1ecb',
+          event_type: 'Updated The Persona',
+          event_time: '2025-10-15T07:47:33.624Z',
+          metadata: null,
+          created_at: '2025-10-15T07:47:33.624Z',
+        },
+      ],
+      page: 1,
+      limit: 10,
+      total: 22,
+      totalPages: 3,
+      range: {
+        from: '2025-07-16T12:21:04.761Z',
+        to: '2025-10-24T12:21:04.761Z',
+      },
+    },
+  },
+  listMatchesSuccess: {
+    code: 200,
+    message: 'success',
+    result: {
+      meta: {
+        page: 1,
+        limit: 1,
+        total: 3,
+        pages: 3,
+      },
+      items: [
+        {
+          id: 'b774db7c-d61e-43d7-80b5-ee1aab4a50c9',
+          match_date: '2025-11-12T12:43:29.822Z',
+          status: 'pending',
+          status_label: 'awaiting_other',
+          feedback: 'Feedback has been collected',
+          is_ai_chat_initiated: false,
+          other_user: {
+            id: 'cf269398-55ad-4887-8bdc-a5d0b74f70b0',
+            name: 'Profile eight',
+            designation: 'Member',
+            objective: 'General learning and professional development',
+          },
+        },
+      ],
+    },
+  },
+  matchesCountSuccess: {
+    code: 200,
+    message: 'success',
+    result: {
+      pending: 64,
+      approved: {
+        approved: 2,
+        awaiting_other: 1,
+        total: 3,
+      },
+      passed: {
+        passed_by_me: 9,
+        passed_by_other: 6,
+        passed: 1,
+        total: 14,
+      },
+    },
+  },
+  agentReviewMatchesSuccess: {
+    code: 200,
+    message: 'success',
+    result: {
+      meta: {
+        page: 1,
+        limit: 1,
+        total: 4,
+        pages: 4,
+      },
+      items: [
+        {
+          id: '24085164-d56c-4f7e-9c23-bb9d375f7417',
+          match_date: '2025-11-06T12:54:35.173Z',
+          status: 'pending',
+          status_label: 'pursued',
+          ai_decision: 'approved',
+          feedback: 'No Feedback was given',
+          is_ai_chat_initiated: true,
+          other_user: {
+            id: '2cdd7c87-20da-4952-9b68-3a7bc73090f2',
+            name: 'safina sa',
+            designation: 'Member',
+            objective: 'Finding a mentor or career advisor',
+          },
+        },
+      ],
+    },
+  },
+  agentReviewMatchesCountSuccess: {
+    code: 200,
+    message: 'success',
+    result: {
+      approved: 4,
+      passed: 3,
+    },
+  },
   adminLoginSuccess: {
     code: 200,
     message: 'success',

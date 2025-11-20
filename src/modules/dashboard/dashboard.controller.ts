@@ -30,11 +30,11 @@ import {
   CountAgentReviewMatchesDto,
 } from 'src/modules/dashboard/dto/dashboard.dto';
 import {
-  StatusEnum,
-  SubStatusEnum,
+  MatchStatusEnum,
   AgentReviewStatusEnum,
   AgnetReviewSubStatusEnum,
-} from '../../common/utils/constants/list-matches.constant';
+  SubStatusEnum,
+} from 'src/common/enums';
 
 /**
  * DashboardController
@@ -110,9 +110,9 @@ export class DashboardController {
   @ApiBearerAuth()
   @ApiBody({ type: decideMatchDto })
   @ApiResponse({
-    status: RESPONSES.onboardingMatchesSuccess.code,
-    description: RESPONSES.onboardingMatchesSuccess.message,
-    example: RESPONSES.onboardingMatchesSuccess,
+    status: RESPONSES.decideMatchSuccess.code,
+    description: RESPONSES.decideMatchSuccess.message,
+    example: RESPONSES.decideMatchSuccess,
   })
   async decideMatch(
     @Request() req,
@@ -142,9 +142,9 @@ export class DashboardController {
   @UseGuards(AuthGuard('jwt'))
   @ApiBearerAuth()
   @ApiResponse({
-    status: RESPONSES.onboardingMatchesSuccess.code,
-    description: RESPONSES.onboardingMatchesSuccess.message,
-    example: RESPONSES.onboardingMatchesSuccess,
+    status: RESPONSES.quickStatsSuccess.code,
+    description: RESPONSES.quickStatsSuccess.message,
+    example: RESPONSES.quickStatsSuccess,
   })
   async quickStats(@Request() req, @Res({ passthrough: true }) res: Response) {
     const userId = req.user.id;
@@ -168,9 +168,9 @@ export class DashboardController {
   @UseGuards(AuthGuard('jwt'))
   @ApiBearerAuth()
   @ApiResponse({
-    status: RESPONSES.onboardingMatchesSuccess.code,
-    description: RESPONSES.onboardingMatchesSuccess.message,
-    example: RESPONSES.onboardingMatchesSuccess,
+    status: RESPONSES.aiMatchAnalyticsSuccess.code,
+    description: RESPONSES.aiMatchAnalyticsSuccess.message,
+    example: RESPONSES.aiMatchAnalyticsSuccess,
   })
   async aiMatchAnalytics(@Request() req, @Res({ passthrough: true }) res: Response) {
     const userId = req.user.id;
@@ -197,9 +197,9 @@ export class DashboardController {
   @UseGuards(AuthGuard('jwt'))
   @ApiBearerAuth()
   @ApiResponse({
-    status: RESPONSES.onboardingMatchesSuccess.code,
-    description: RESPONSES.onboardingMatchesSuccess.message,
-    example: RESPONSES.onboardingMatchesSuccess,
+    status: RESPONSES.submitMatchFeedbackSuccess.code,
+    description: RESPONSES.submitMatchFeedbackSuccess.message,
+    example: RESPONSES.submitMatchFeedbackSuccess,
   })
   async submitMatchFeedback(
     @Request() req,
@@ -232,8 +232,9 @@ export class DashboardController {
   @UseGuards(AuthGuard('jwt'))
   @ApiBearerAuth()
   @ApiResponse({
-    status: 200,
-    description: 'Recent agent activity fetched successfully',
+    status: RESPONSES.recentAgentActivitySuccess.code,
+    description: RESPONSES.recentAgentActivitySuccess.message,
+    example: RESPONSES.recentAgentActivitySuccess,
   })
   @ApiQuery({
     name: 'page',
@@ -297,8 +298,8 @@ export class DashboardController {
   @ApiQuery({
     name: 'status',
     required: false,
-    enum: StatusEnum,
-    example: StatusEnum.PENDING,
+    enum: MatchStatusEnum,
+    example: MatchStatusEnum.PENDING,
     description: 'Match status filter',
   })
   @ApiQuery({
@@ -324,29 +325,9 @@ export class DashboardController {
     description: 'Filter up to this date (YYYY-MM-DD) inclusive',
   })
   @ApiResponse({
-    status: 200,
-    description: 'Paginated matches list',
-    schema: {
-      example: {
-        meta: { page: 1, limit: 20, total: 2, pages: 1 },
-        items: [
-          {
-            id: 'a52b9f2e-2bf7-4b9a-8a9f-9f9d2a9f2b7c',
-            match_date: '2025-01-05T10:20:30.000Z',
-            status: 'pending',
-            status_label: 'Passed By Me',
-            feedback: 'Feedback has been collected',
-            is_ai_chat_initiated: false,
-            other_user: {
-              id: 'c1d2e3f4-5678-90ab-cdef-1234567890ab',
-              name: 'Jane Doe',
-              designation: 'Senior PM',
-              objective: 'Find mentors in product leadership',
-            },
-          },
-        ],
-      },
-    },
+    status: RESPONSES.listMatchesSuccess.code,
+    description: RESPONSES.listMatchesSuccess.message,
+    example: RESPONSES.listMatchesSuccess,
   })
   async listMatches(
     @Request() req,
@@ -367,15 +348,9 @@ export class DashboardController {
   @UseGuards(AuthGuard('jwt'))
   @ApiBearerAuth()
   @ApiResponse({
-    status: 200,
-    description: 'Counts of matches by buckets',
-    schema: {
-      example: {
-        pending: 3,
-        approved: { approved: 2, awaiting_other: 1 },
-        passed: { passed_by_me: 4, passed_by_other: 5, passed: 2 },
-      },
-    },
+    status: RESPONSES.matchesCountSuccess.code,
+    description: RESPONSES.matchesCountSuccess.message,
+    example: RESPONSES.matchesCountSuccess,
   })
   async countMatches(@Request() req, @Query() query: CountMatchesDto) {
     const userId = req.user.id as string;
@@ -442,29 +417,9 @@ export class DashboardController {
     description: 'Filter up to this date (YYYY-MM-DD) inclusive',
   })
   @ApiResponse({
-    status: 200,
-    description: 'Paginated matches list',
-    schema: {
-      example: {
-        meta: { page: 1, limit: 20, total: 2, pages: 1 },
-        items: [
-          {
-            id: 'a52b9f2e-2bf7-4b9a-8a9f-9f9d2a9f2b7c',
-            match_date: '2025-01-05T10:20:30.000Z',
-            status: 'approved',
-            status_label: 'Awaiting other',
-            feedback: 'Feedback has been collected',
-            is_ai_chat_initiated: false,
-            other_user: {
-              id: 'c1d2e3f4-5678-90ab-cdef-1234567890ab',
-              name: 'Jane Doe',
-              designation: 'Senior PM',
-              objective: 'Find mentors in product leadership',
-            },
-          },
-        ],
-      },
-    },
+    status: RESPONSES.agentReviewMatchesSuccess.code,
+    description: RESPONSES.agentReviewMatchesSuccess.message,
+    example: RESPONSES.agentReviewMatchesSuccess,
   })
   async agentReviewMatches(
     @Request() req,
@@ -485,14 +440,9 @@ export class DashboardController {
   @UseGuards(AuthGuard('jwt'))
   @ApiBearerAuth()
   @ApiResponse({
-    status: 200,
-    description: 'Counts of matches by buckets',
-    schema: {
-      example: {
-        approved: 1,
-        passed: 5,
-      },
-    },
+    status: RESPONSES.agentReviewMatchesCountSuccess.code,
+    description: RESPONSES.agentReviewMatchesCountSuccess.message,
+    example: RESPONSES.agentReviewMatchesCountSuccess,
   })
   async countAgentReviewMatches(
     @Request() req,
