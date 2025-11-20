@@ -774,7 +774,7 @@ export const newMatchTemplate = `<!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Tr
                                                     mso-text-raise: 2px;
                                                   "
                                                 >
-                                                  Hi Sarah,&nbsp;&nbsp;
+                                                  Hi Sarah,&nbsp;&nbsp;
                                                 </p>
                                               </td>
                                             </tr>
@@ -930,45 +930,59 @@ export const newMatchTemplate = `<!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Tr
                                                     width: 100%;
                                                   "
                                                 >
-                                                  <table
-                                                    align="center"
-                                                    role="presentation"
-                                                    cellspacing="0"
-                                                    cellpadding="0"
-                                                    border="0"
+                                                  <a 
+                                                    target="_blank" 
+                                                    href="{{frontend_url}}/matches"
                                                     style="
+                                                      display: block;
                                                       margin: 0 auto;
-                                                      text-align: center;
+                                                      background-color: transparent;
+                                                      border: none;
+                                                      cursor: pointer;
+                                                      width: 100%;
+                                                      text-decoration: none;
                                                     "
                                                   >
-                                                    <tr>
-                                                      <td
-                                                        style="
-                                                          font-family: Urbanist,
-                                                            BlinkMacSystemFont,
-                                                            Segoe UI,
-                                                            Helvetica Neue,
-                                                            Arial, sans-serif;
-                                                          font-size: 16px;
-                                                          font-weight: 500;
-                                                          color: #ffffff;
-                                                          line-height: 24px;
-                                                          padding-right: 6px;
-                                                        "
-                                                      >
-                                                        View &amp; decide
-                                                      </td>
-                                                      <td>
-                                                        <img
-                                                          src="./images/arrow.png"
-                                                          width="24"
-                                                          height="24"
-                                                          style="display: block"
-                                                          alt=""
-                                                        />
-                                                      </td>
-                                                    </tr>
-                                                  </table>
+                                                    <table
+                                                      align="center"
+                                                      role="presentation"
+                                                      cellspacing="0"
+                                                      cellpadding="0"
+                                                      border="0"
+                                                      style="
+                                                        margin: 0 auto;
+                                                        text-align: center;
+                                                      "
+                                                    >
+                                                      <tr>
+                                                        <td
+                                                          style="
+                                                            font-family: Urbanist,
+                                                              BlinkMacSystemFont,
+                                                              Segoe UI,
+                                                              Helvetica Neue,
+                                                              Arial, sans-serif;
+                                                            font-size: 16px;
+                                                            font-weight: 500;
+                                                            color: #ffffff;
+                                                            line-height: 24px;
+                                                            padding-right: 6px;
+                                                          "
+                                                        >
+                                                          View &amp; decide
+                                                        </td>
+                                                        <td>
+                                                          <img
+                                                            src="./images/arrow.png"
+                                                            width="24"
+                                                            height="24"
+                                                            style="display: block"
+                                                            alt=""
+                                                          />
+                                                        </td>
+                                                      </tr>
+                                                    </table>
+                                                  </a>
                                                 </button>
                                               </td>
                                             </tr>
