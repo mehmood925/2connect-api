@@ -7,14 +7,18 @@ import { Match } from 'src/common/entities/match.entity';
 import { User } from 'src/common/entities/user.entity';
 import { UserActivityLog } from 'src/common/entities/user-activity-log.entity';
 import { AiConversation } from 'src/common/entities/ai-conversation.entity';
-import { MailService } from 'src/modules/mail/mail.service';
+//import { MailService } from 'src/modules/mail/mail.service';
+import { MailModule } from 'src/modules/mail/mail.module';
 import { DailyAnalyticsService } from 'src/modules/daily-analytics/daily-analytics.service';
 
 @Module({
   imports: [
     SequelizeModule.forFeature([DailyAnalytics, UserActivityLog, Match, User, AiConversation]),
+    MailModule,
   ],
   controllers: [DashboardController],
-  providers: [DashboardService, MailService, DailyAnalyticsService],
+  providers: [DashboardService, 
+    //MailService, 
+    DailyAnalyticsService],
 })
 export class DashboardModule {}

@@ -51,4 +51,11 @@ export class AIServiceFacade {
   async submitFeedback(request: UserFeedbackRequest): Promise<UserFeedbackResponse> {
     return this.userService.submitFeedback(request);
   }
+
+  /**
+   * Trigger Match Cycle
+   */
+  async triggerMatchCycle() {
+    return this.userService.triggerMatchCycle();
+  }
 }

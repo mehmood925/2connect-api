@@ -10,6 +10,7 @@ export const AI_SERVICE_ENDPOINTS = {
     APPROVE_SUMMARY: '/user/approve-summary',
     INITIATE_AI_CHAT: '/user/initiate-ai-chat',
     FEEDBACK: '/user/feedback',
+    MATCH_CYCLE: '/user/match-cycle',
   },
   WEBHOOKS: {
     SUMMARY_READY: '/webhooks/summary-ready',

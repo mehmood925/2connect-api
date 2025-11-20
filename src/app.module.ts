@@ -1,5 +1,6 @@
 import { Module } from '@nestjs/common';
 import { ConfigModule } from '@nestjs/config';
+import { BullModule } from '@nestjs/bull';
 import { ThrottlerModule } from 'src/config/throttle.module';
 import { TerminusModule } from '@nestjs/terminus';
 import { LoggerModule } from 'src/common/logger/logger.module';
@@ -20,6 +21,7 @@ import { UserActivityLogsModule } from './modules/user-activity-logs/user-activi
 import { MailModule } from './modules/mail/mail.module';
 import { SuperAdminModule } from './modules/super-admin/super-admin.module';
 import { AIServiceModule } from './integration/ai-service/ai-service.module';
+import { SchedulerModule } from './modules/scheduler/scheduler.module';
 
 @Module({
   imports: [
@@ -27,6 +29,12 @@ import { AIServiceModule } from './integration/ai-service/ai-service.module';
       isGlobal: true,
       load: [databaseConfig],
       envFilePath: ['.env'],
+    }),
+    BullModule.forRoot({
+      redis: {
+        host: process.env.REDIS_HOST || 'localhost',
+        port: Number(process.env.REDIS_PORT) || 6379,
+      },
     }),
     DatabaseModule,
     ThrottlerModule,
@@ -47,6 +55,7 @@ import { AIServiceModule } from './integration/ai-service/ai-service.module';
     UserActivityLogsModule,
     MailModule,
     SuperAdminModule,
+    SchedulerModule,
   ],
   providers: [],
 })
