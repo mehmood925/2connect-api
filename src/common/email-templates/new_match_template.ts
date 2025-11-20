@@ -697,8 +697,8 @@ export const newMatchTemplate = `<!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Tr
                                                     mso-text-raise: 2px;
                                                   "
                                                 >
-                                                  🎉 You&#39;ve got a new
-                                                  matches on 2Connect!
+                                                  🎉 You've got {{match_count}} new
+                                                  {{match_label}} on 2Connect!
                                                 </h1>
                                               </td>
                                             </tr>
@@ -774,7 +774,7 @@ export const newMatchTemplate = `<!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Tr
                                                     mso-text-raise: 2px;
                                                   "
                                                 >
-                                                  Hi Sarah,&nbsp;&nbsp;
+                                                  Hi {{name}},&nbsp;&nbsp;
                                                 </p>
                                               </td>
                                             </tr>
@@ -851,7 +851,7 @@ export const newMatchTemplate = `<!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Tr
                                                   "
                                                 >
                                                   Great news — our system has
-                                                  found a match that aligns with
+                                                  found {{match_count}} {{match_label}} with
                                                   the persona you built during
                                                   onboarding!
                                                 </p>
@@ -1058,7 +1058,7 @@ export const newMatchTemplate = `<!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Tr
                                                     mso-text-raise: 2px;
                                                   "
                                                 >
-                                                  We hope this match would
+                                                  We hope this information would be
                                                   beneficial for you on your
                                                   journey.&nbsp; <br />
                                                 </p>

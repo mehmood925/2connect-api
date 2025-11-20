@@ -379,9 +379,9 @@ export class DashboardService {
       }
 
       if (decision === DecideMatchEnum.APPROVED) {
-        const otherUaer: any = await this.userModel.findOne({
+        const otherUser: any = await this.userModel.findOne({
           where: { id: otherUserId },
-          attributes: ['email'],
+          attributes: ['email', 'first_name'],
           transaction: tx,
         });
 
@@ -393,7 +393,8 @@ export class DashboardService {
 
         // 5) send email
         const response = await this.mailService.sendAwaitingResponseEmail(
-          otherUaer.email,
+          otherUser.email,
+          otherUser.first_name,
           thisUser.first_name,
         );
         console.log({ response });

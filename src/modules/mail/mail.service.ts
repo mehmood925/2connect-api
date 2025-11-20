@@ -104,9 +104,15 @@ export class MailService {
   }
 
   /** Replace {{code}} (any case) with provided code */
-  private injectName(template: string, name: string): string {
+  private injectApproverName(template: string, name: string): string {
     if (!template) return '';
     return template.replace(/{{\s*approver\s*}}/gi, name);
+  }
+
+  /** Replace {{code}} (any case) with provided code */
+  private injectName(template: string, name: string): string {
+    if (!template) return '';
+    return template.replace(/{{\s*name\s*}}/gi, name);
   }
 
   /**
@@ -211,7 +217,11 @@ export class MailService {
    * - Falls back to text if HTML is not supported.
    * - Returns true/false (no throw) for easy controller usage.
    */
-  async sendAwaitingResponseEmail(email: string, name: string): Promise<boolean> {
+  async sendAwaitingResponseEmail(
+    email: string,
+    name: string,
+    approver_name: string,
+  ): Promise<boolean> {
     // 1) Ensure transporter (lazy init, reuse connection)
     if (!this.gmailTransporter) {
       const user = this.config.get<string>('GMAIL_USER');
@@ -232,7 +242,8 @@ export class MailService {
       this.config.get<string>('GMAIL_FROM') || this.config.get<string>('GMAIL_USER')!;
 
     // Replace {{name}} placeholder in the HTML template
-    const html = this.injectName(newApprovalTemplate, name);
+    let html = this.injectApproverName(newApprovalTemplate, approver_name);
+    html = this.injectName(html, name);
 
     // Plain-text fallback for clients that block HTML
     const textFallback =

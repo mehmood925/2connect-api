@@ -774,7 +774,7 @@ export const newApprovalTemplate = `<!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0
                                                     mso-text-raise: 2px;
                                                   "
                                                 >
-                                                  Hi Sarah,&nbsp;&nbsp;
+                                                  Hi {{name}},&nbsp;&nbsp;
                                                 </p>
                                               </td>
                                             </tr>
