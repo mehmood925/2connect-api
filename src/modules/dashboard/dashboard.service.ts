@@ -66,7 +66,7 @@ export class DashboardService {
 
     @InjectModel(User)
     private readonly userModel: typeof User,
-    @InjectModel(AiConversation)
+    //@InjectModel(AiConversation)
     private readonly mailService: MailService,
     private readonly dailyAnalyticsService: DailyAnalyticsService,
     private readonly aiService: AIServiceFacade,
