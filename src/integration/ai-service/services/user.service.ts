@@ -157,10 +157,6 @@ export class AIUserService {
    * Trigger Match Cycle
    * -------------------
    * Calls the AI service to start a new match-cycle.
-   *
-   * @param payload - match cycle request data
-   * @returns Promise<MatchCycleResponse>
-   * @throws InternalServerErrorException if match cycle request fails
    */
   async triggerMatchCycle() {
     try {

@@ -474,7 +474,7 @@ export class MailService {
     const name = firstName || 'there';
 
     return newMatchTemplate
-      .replace(/{{\s*first_name\s*}}/g, name)
+      .replace(/{{\s*name\s*}}/g, name)
       .replace(/{{\s*match_count\s*}}/g, String(count))
       .replace(/{{\s*match_label\s*}}/g, pluralLabel);
   }

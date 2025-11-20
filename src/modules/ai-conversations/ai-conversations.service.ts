@@ -24,6 +24,7 @@ import {
 } from 'src/modules/ai-conversations/dto/ai-conversation.dto';
 import { DailyAnalyticsService } from 'src/modules/daily-analytics/daily-analytics.service';
 import { UserActivityLogsService } from 'src/modules/user-activity-logs/user-activity-logs.service';
+import { MatchStatusEnum } from 'src/common/enums';
 
 type AiServiceInitiateBody = {
   initiator_id: string; // caller (from JWT)
@@ -381,14 +382,45 @@ export class AiConversationsService {
 
   /**
    * Trigger external user-to-user API for a match.
-   * Posts { initiator_id, responder_id, match_id } to the external endpoint and returns upstream response.
+   * ------------------------------------------------
+   * - Logs activity for both users.
+   * - Increments daily analytics for user-to-user conversations.
+   * - If all approval conditions are met:
+   *    * ai_remarks_after_chat = 'approved'
+   *    * status = 'approved'
+   *    * user_a_decision = 'approved'
+   *    * user_b_decision = 'approved'
+   *    * ai_to_ai_conversation = true
+   *   then also marks the match as a perfect_match.
+   * - Otherwise only marks user_to_user_conversation = true.
    */
-  async triggerUserToUser(initiatorId: string, dto: TriggerUserToUserDto) {
+  async triggerUserToUser(initiator_id: string, dto: TriggerUserToUserDto) {
     const { responder_id, match_id } = dto;
+
     await this.sequelize.transaction(async (tx: Transaction) => {
+      // 1) Load match inside the transaction (optional: with row-level lock)
+      const match = await this.matchModel.findOne({
+        where: { id: match_id },
+        transaction: tx,
+        // lock: tx.LOCK.UPDATE as any, // uncomment if you want row lock
+      });
+
+      if (!match) {
+        throw new NotFoundException('Match not found');
+      }
+
+      // 2) Check if this match qualifies as a "perfect match"
+      const isPerfectMatch =
+        match.ai_remarks_after_chat === MatchStatusEnum.APPROVED &&
+        match.status === MatchStatusEnum.APPROVED &&
+        match.user_a_decision === MatchStatusEnum.APPROVED &&
+        match.user_b_decision === MatchStatusEnum.APPROVED &&
+        match.ai_to_ai_conversation === true;
+
+      // 3) Insert activity logs for both users
       await this.userActivityLogsService.insertActivityLog(
         UserActivityEventsEnum.USER_TO_USER_CONVERSATION_INITIATED,
-        initiatorId,
+        initiator_id,
         tx,
       );
 
@@ -398,17 +430,35 @@ export class AiConversationsService {
         tx,
       );
 
+      // 4) Bump daily analytics for user-to-user conversations
       await this.dailyAnalyticsService.bumpToday('conversations_user_to_user', {
         by: 1,
         transaction: tx,
       });
 
-      await this.matchModel.update(
-        {
-          user_to_user_conversation: true,
-        },
-        { where: { id: match_id }, transaction: tx },
-      );
+      // 5) Prepare update payload based on conditions
+      const updatePayload: Partial<Match> = {
+        user_to_user_conversation: true,
+      };
+
+      // If all conditions meet, also mark as perfect_match
+      if (isPerfectMatch) {
+        updatePayload.perfect_match = true;
+      }
+
+      // 6) Update the match record
+      await this.matchModel.update(updatePayload, {
+        where: { id: match_id },
+        transaction: tx,
+      });
+
+      // (Optional) If you want analytics per perfect match, you could also:
+      // if (isPerfectMatch) {
+      //   await this.dailyAnalyticsService.bumpToday('matches_perfect', {
+      //     by: 1,
+      //     transaction: tx,
+      //   });
+      // }
     });
 
     return {
@@ -416,7 +466,7 @@ export class AiConversationsService {
       message: 'ok',
       result: {
         match_id: dto.match_id,
-        initiator_id: initiatorId,
+        initiator_id: initiator_id,
         responder_id: dto.responder_id,
       },
     };
