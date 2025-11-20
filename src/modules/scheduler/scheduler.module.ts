@@ -2,10 +2,12 @@ import { Module } from '@nestjs/common';
 import { ScheduleModule } from '@nestjs/schedule';
 import { NotificationModule } from 'src/modules/notifications/notification.module';
 import { SchedulerService } from './scheduler.service';
-import { AIServiceFacade } from 'src/integration/ai-service/ai-service.facade';
+//import { AIServiceFacade } from 'src/integration/ai-service/ai-service.facade';
+import { MailModule } from 'src/modules/mail/mail.module';
+import { AIServiceModule } from 'src/integration/ai-service/ai-service.module'; // 👈
 
 @Module({
-  imports: [ScheduleModule.forRoot(), NotificationModule],
-  providers: [SchedulerService, AIServiceFacade],
+  imports: [ScheduleModule.forRoot(), NotificationModule, MailModule, AIServiceModule],
+  providers: [SchedulerService],
 })
 export class SchedulerModule {}

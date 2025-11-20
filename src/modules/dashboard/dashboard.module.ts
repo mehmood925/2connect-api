@@ -17,8 +17,10 @@ import { DailyAnalyticsService } from 'src/modules/daily-analytics/daily-analyti
     MailModule,
   ],
   controllers: [DashboardController],
-  providers: [DashboardService, 
-    //MailService, 
-    DailyAnalyticsService],
+  providers: [
+    DashboardService,
+    //MailService,
+    DailyAnalyticsService,
+  ],
 })
 export class DashboardModule {}

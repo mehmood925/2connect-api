@@ -1,6 +1,7 @@
 import { Global, Module } from '@nestjs/common';
 import { loadAIServiceConfig } from './config/ai-service.config';
 import { AIServiceHttpClient } from './services/http.service';
+import { HttpModule } from '@nestjs/axios';
 import { AIUserService } from './services/user.service';
 import { AIServiceFacade } from './ai-service.facade';
 
@@ -23,6 +24,7 @@ import { AIServiceFacade } from './ai-service.facade';
  */
 @Global()
 @Module({
+  imports: [HttpModule],
   providers: [
     {
       provide: 'AI_SERVICE_CONFIG',
