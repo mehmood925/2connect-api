@@ -6,6 +6,7 @@ import {
   Injectable,
   InternalServerErrorException,
   NotFoundException,
+  Logger,
 } from '@nestjs/common';
 import { InjectModel } from '@nestjs/sequelize';
 import axios, { AxiosError } from 'axios';
@@ -35,6 +36,7 @@ type AiServiceInitiateBody = {
 
 @Injectable()
 export class AiConversationsService {
+  private readonly logger = new Logger(AiConversationsService.name);
   constructor(
     @InjectModel(AiConversation)
     private readonly aiConversationModel: typeof AiConversation,
@@ -116,22 +118,19 @@ export class AiConversationsService {
       });
 
       // Keep your familiar debug label (as in your snippet)
-      console.log({ response_from_ai_service_initiate_ai_caht: resp.data });
+      this.logger.log({ response_from_ai_service_initiate_ai_caht: resp.data });
 
       // Pass-through upstream response (or shape here if you prefer)
       return resp.data;
     } catch (err) {
       const e = err as AxiosError<any>;
       // Log enough details for debugging without leaking secrets
-      console.error(
-        '[AI Initiate Chat] Upstream error:',
-        JSON.stringify({
-          url,
-          status: e.response?.status,
-          data: e.response?.data,
-          message: e.message,
-        }),
-      );
+      this.logger.error(JSON.stringify({
+        url,
+        status: e.response?.status,
+        data: e.response?.data,
+        message: e.message,
+      }),'[AI Initiate Chat] Upstream error');
 
       // Map to a clean 502 for callers; include upstream details when available
       throw new BadGatewayException({
@@ -366,7 +365,7 @@ export class AiConversationsService {
 
       // 5) Send feedback to AI service (fire-and-forget)
       this.sendAiChatFeedbackToAI(userId, aiChatId, feedback).catch(error => {
-        console.error('Failed to send AI chat feedback:', error);
+        this.logger.log('Failed to send AI chat feedback:', error.message);
       });
 
       // 6) Return updated record (plain)

@@ -715,23 +715,6 @@ const QUESTIONS = [
     has_nested_question: false,
     nested_question: null,
   },
-  // {
-  //   section: 'ideal_connections',
-  //   code: 'connection_funding_stage',
-  //   prompt: 'What is your funding stage?',
-  //   narration: null,
-  //   description: `Are there any specific traits, backgrounds or experiences you value in potential connections?`,
-  //   input_type: 'text',
-  //   comma_separated: false,
-  //   options: null,
-  //   suggestion_chips: null,
-  //   guide_text: '',
-  //   is_required: true,
-  //   display_order: 3,
-  //   is_active: true,
-  //   has_nested_question: false,
-  //   nested_question: null,
-  // },
   {
     section: 'ideal_connections',
     code: 'deal_breakers',
@@ -877,7 +860,6 @@ module.exports = {
       }));
 
       await queryInterface.bulkInsert('onboarding_questions', questionRows, { transaction: trx });
-      console.log('seeded all questions');
       await trx.commit();
     } catch (e) {
       await trx.rollback();
