@@ -851,7 +851,7 @@ export const newMessageTemplate = `<!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 
                                                   "
                                                 >
                                                   Great news — you have new
-                                                  message from Ryan!
+                                                  message from {{sender}}!
                                                 </p>
                                               </td>
                                             </tr>

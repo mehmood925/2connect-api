@@ -13,6 +13,7 @@ import { VerifyEmailTemplate } from 'src/common/email-templates/email_verificart
 import { forgotPasswordTemplate } from 'src/common/email-templates/forgot_password_template';
 import { newApprovalTemplate } from 'src/common/email-templates/new_approval_template';
 import { newMatchTemplate } from 'src/common/email-templates/new_match_template'; // assume you export HTML string
+import { newMessageTemplate } from 'src/common/email-templates/new_message_template'; // assume you export HTML string
 
 export type WeeklyMatchEmailJobPayload = {
   email: string;
@@ -113,6 +114,19 @@ export class MailService {
   private injectName(template: string, name: string): string {
     if (!template) return '';
     return template.replace(/{{\s*name\s*}}/gi, name);
+  }
+
+  /** Replace {{code}} (any case) with provided code */
+  private injectSender(template: string, name: string): string {
+    if (!template) return '';
+    return template.replace(/{{\s*sender\s*}}/gi, name);
+  }
+
+  /** Replace {{code}} (any case) with provided code */
+  private injectUrl(template: string): string {
+    if (!template) return '';
+    const frontendUrl = process.env.FRONT_END_BASE_URL || '';
+    return template.replace(/{{\s*frontend_url\s*}}/gi, frontendUrl);
   }
 
   /**
@@ -244,6 +258,7 @@ export class MailService {
     // Replace {{name}} placeholder in the HTML template
     let html = this.injectApproverName(newApprovalTemplate, approver_name);
     html = this.injectName(html, name);
+    html = this.injectUrl(html);
 
     // Plain-text fallback for clients that block HTML
     const textFallback =
@@ -446,7 +461,8 @@ export class MailService {
     const plural = count === 1 ? 'match' : 'matches';
 
     // 2) Build HTML from template
-    const html = this.buildWeeklyMatchSummaryHtml(firstName, count, plural);
+    let html = this.buildWeeklyMatchSummaryHtml(firstName, count, plural);
+    html = this.injectUrl(html);
     const textFallback =
       stripHtml(html) ||
       `Hey ${firstName || 'there'}, you appeared in ${count} ${plural} this week on ${
@@ -490,6 +506,65 @@ export class MailService {
       .replace(/{{\s*name\s*}}/g, name)
       .replace(/{{\s*match_count\s*}}/g, String(count))
       .replace(/{{\s*match_label\s*}}/g, pluralLabel);
+  }
+
+  /**
+   * Send "new message" notification email using Gmail (Nodemailer + App Password).
+   * - Uses newMessageTemplate and replaces {{first_name}}.
+   * - Falls back to text if HTML is not supported.
+   * - Returns true/false (no throw) for easy controller usage.
+   */
+  async sendNewMessageEmail(
+    email: string,
+    receiver_name: string,
+    sender_name: string,
+  ): Promise<boolean> {
+    // 1) Ensure transporter (lazy init, reuse connection)
+    if (!this.gmailTransporter) {
+      const user = this.config.get<string>('GMAIL_USER');
+      const pass = this.config.get<string>('GMAIL_APP_PASSWORD');
+      if (!user || !pass) {
+        this.logger.error('Gmail creds missing. Set GMAIL_USER and GMAIL_APP_PASSWORD.');
+        return false;
+      }
+
+      this.gmailTransporter = nodemailer.createTransport({
+        service: 'gmail',
+        auth: { user, pass }, // Google App Password (NOT normal password)
+      });
+    }
+
+    // 2) Build message
+    const fromAddress =
+      this.config.get<string>('GMAIL_FROM') || this.config.get<string>('GMAIL_USER')!;
+
+    // Inject first_name into template: replaces {{first_name}} / {{ first_name }} (case-insensitive)
+    let html = (newMessageTemplate || '').replace(/{{\s*name\s*}}/gi, receiver_name || '');
+    html = this.injectUrl(html);
+    html = this.injectSender(html, sender_name);
+    const textFallback =
+      stripHtml(html) ||
+      `Hi ${receiver_name || ''}, you have a new message on ${
+        this.appName
+      }. Please open the app to read it.`;
+
+    const subject = `${this.appName} — You have a new message`;
+
+    // 3) Send
+    try {
+      const info = await this.gmailTransporter.sendMail({
+        from: fromAddress,
+        to: email,
+        subject,
+        html,
+        text: textFallback,
+      });
+      this.logger.log(`Gmail new message email sent: ${info.messageId} to ${email}`);
+      return true;
+    } catch (err) {
+      this.logger.error('Gmail new message email send failed', err as Error);
+      return false;
+    }
   }
 }
 

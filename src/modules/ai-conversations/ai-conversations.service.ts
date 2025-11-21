@@ -26,6 +26,7 @@ import {
 import { DailyAnalyticsService } from 'src/modules/daily-analytics/daily-analytics.service';
 import { UserActivityLogsService } from 'src/modules/user-activity-logs/user-activity-logs.service';
 import { MatchStatusEnum } from 'src/common/enums';
+import { MailService } from 'src/modules/mail/mail.service';
 
 type AiServiceInitiateBody = {
   initiator_id: string; // caller (from JWT)
@@ -40,9 +41,11 @@ export class AiConversationsService {
   constructor(
     @InjectModel(AiConversation)
     private readonly aiConversationModel: typeof AiConversation,
-
+    private readonly mailService: MailService,
     @InjectModel(Message)
     private readonly messageModel: typeof Message,
+    @InjectModel(User)
+    private readonly userModel: typeof User,
     @InjectModel(Match)
     private readonly matchModel: typeof Match,
     private readonly sequelize: Sequelize,
@@ -453,6 +456,28 @@ export class AiConversationsService {
         where: { id: match_id },
         transaction: tx,
       });
+      const responder = await this.userModel.findOne({
+        where: { id: responder_id, email_notifications: true },
+        attributes: ['id', 'email', 'first_name', 'last_name'],
+        raw: true,
+        nest: true,
+        transaction: tx,
+      });
+      const sender = await this.userModel.findOne({
+        where: { id: initiator_id },
+        attributes: ['id', 'first_name'],
+        raw: true,
+        nest: true,
+        transaction: tx,
+      });
+      if (responder && sender) {
+        const response = await this.mailService.sendNewMessageEmail(
+          responder.email,
+          responder.first_name,
+          sender.first_name,
+        );
+        console.log({ response_from_email: response });
+      }
 
       // (Optional) If you want analytics per perfect match, you could also:
       // if (isPerfectMatch) {
