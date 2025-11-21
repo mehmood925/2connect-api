@@ -32,7 +32,7 @@ export class SchedulerService {
 
     try {
       this.logger.debug(`cron job matchesFoundEmilCron : ${Date.now()}`);
-      // await this.mailService.enqueueWeeklyMatchSummaryEmails(Number(EMAIL_JOB_EXECUTION_TIME_IN_DAYS));
+      await this.mailService.enqueueWeeklyMatchSummaryEmails(Number(EMAIL_JOB_EXECUTION_TIME_IN_DAYS));
     } catch (error) {
       // Better message to match what this cron actually does
       this.logger.warn(`Failed to enqueue weekly match summary emails: ${error.message}`);
