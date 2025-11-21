@@ -280,14 +280,14 @@ export class MailService {
    * - This service does NOT send emails directly.
    * - Worker (processor) will consume jobs and call MailService.
    */
-  async enqueueWeeklyMatchSummaryEmails(): Promise<void> {
-    this.logger.log('Starting weekly match summary enqueue job');
+  async enqueueWeeklyMatchSummaryEmails(EMAIL_JOB_EXECUTION_TIME_IN_DAYS: number): Promise<void> {
+    this.logger.log('Starting match summary enqueue job');
 
     const now = new Date();
-    const sevenDaysAgo = new Date(now.getTime() - 7 * 24 * 60 * 60 * 1000);
+    const xDaysAgo = new Date(now.getTime() - Number(EMAIL_JOB_EXECUTION_TIME_IN_DAYS) * 24 * 60 * 60 * 1000);
 
     const matchWhere: WhereOptions = {
-      created_at: { [Op.gte]: sevenDaysAgo },
+      created_at: { [Op.gte]: xDaysAgo },
       // status: { [Op.in]: [MatchStatusEnum.PENDING, MatchStatusEnum.APPROVED] },
     };
 

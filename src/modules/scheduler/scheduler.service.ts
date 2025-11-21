@@ -2,6 +2,10 @@ import { Injectable, Logger } from '@nestjs/common';
 import { Cron } from '@nestjs/schedule';
 import { MailService } from 'src/modules/mail/mail.service';
 import { AIServiceFacade } from 'src/integration/ai-service/ai-service.facade';
+import {
+  EMAIL_JOB_EXECUTION_TIME_IN_DAYS,
+  EMAIL_JOB_CRON_EXPRESSION,
+} from 'src/common/constants';
 
 @Injectable()
 export class SchedulerService {
@@ -11,15 +15,32 @@ export class SchedulerService {
     private readonly aiService: AIServiceFacade,
   ) {}
 
-  @Cron('0 0 0 * * *', {
+  /**
+   * matchesFoundEmailCron
+   * ---------------------
+   * - Runs every N days at 00:00:00 UTC.
+   * - N is defined by EMAIL_JOB_EXECUTION_TIME_IN_DAYS (1–7).
+   * - Example:
+   *   N = 1 -> "0 0 0 * * *"  (every day at midnight)
+   *   N = 3 -> '0 0 0 *'/'3 * *" (every 3rd day at midnight)
+   */
+  @Cron(EMAIL_JOB_CRON_EXPRESSION, {
     timeZone: 'UTC',
   })
   async matchesFoundEmilCron() {
+    // Optional: safety log so you can verify config at runtime
+    this.logger.debug(
+      `matchesFoundEmilCron triggered. interval_days=${EMAIL_JOB_EXECUTION_TIME_IN_DAYS}`,
+    );
+
     try {
       this.logger.debug(`cron job matchesFoundEmilCron : ${Date.now()}`);
-      // await this.mailService.enqueueWeeklyMatchSummaryEmails();
+      // await this.mailService.enqueueWeeklyMatchSummaryEmails(Number(EMAIL_JOB_EXECUTION_TIME_IN_DAYS));
     } catch (error) {
-      this.logger.warn(`Failed to fetch metal rates: ${error.message}`);
+      // Better message to match what this cron actually does
+      this.logger.warn(
+        `Failed to enqueue weekly match summary emails: ${error.message}`,
+      );
     }
   }
 
