@@ -2,10 +2,7 @@ import { Injectable, Logger } from '@nestjs/common';
 import { Cron } from '@nestjs/schedule';
 import { MailService } from 'src/modules/mail/mail.service';
 import { AIServiceFacade } from 'src/integration/ai-service/ai-service.facade';
-import {
-  EMAIL_JOB_EXECUTION_TIME_IN_DAYS,
-  EMAIL_JOB_CRON_EXPRESSION,
-} from 'src/common/constants';
+import { EMAIL_JOB_EXECUTION_TIME_IN_DAYS, EMAIL_JOB_CRON_EXPRESSION } from 'src/common/constants';
 
 @Injectable()
 export class SchedulerService {
@@ -38,9 +35,7 @@ export class SchedulerService {
       // await this.mailService.enqueueWeeklyMatchSummaryEmails(Number(EMAIL_JOB_EXECUTION_TIME_IN_DAYS));
     } catch (error) {
       // Better message to match what this cron actually does
-      this.logger.warn(
-        `Failed to enqueue weekly match summary emails: ${error.message}`,
-      );
+      this.logger.warn(`Failed to enqueue weekly match summary emails: ${error.message}`);
     }
   }
 

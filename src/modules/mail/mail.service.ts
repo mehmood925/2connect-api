@@ -284,7 +284,9 @@ export class MailService {
     this.logger.log('Starting match summary enqueue job');
 
     const now = new Date();
-    const xDaysAgo = new Date(now.getTime() - Number(EMAIL_JOB_EXECUTION_TIME_IN_DAYS) * 24 * 60 * 60 * 1000);
+    const xDaysAgo = new Date(
+      now.getTime() - Number(EMAIL_JOB_EXECUTION_TIME_IN_DAYS) * 24 * 60 * 60 * 1000,
+    );
 
     const matchWhere: WhereOptions = {
       created_at: { [Op.gte]: xDaysAgo },
