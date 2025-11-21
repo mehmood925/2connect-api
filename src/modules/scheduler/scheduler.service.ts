@@ -17,7 +17,7 @@ export class SchedulerService {
   async matchesFoundEmilCron() {
     try {
       this.logger.debug(`cron job matchesFoundEmilCron : ${Date.now()}`);
-      await this.mailService.enqueueWeeklyMatchSummaryEmails();
+      // await this.mailService.enqueueWeeklyMatchSummaryEmails();
     } catch (error) {
       this.logger.warn(`Failed to fetch metal rates: ${error.message}`);
     }

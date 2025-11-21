@@ -601,7 +601,7 @@ export class OnBoardingService {
     try {
       const latest: any = await this.userSummaryModel.findOne({
         where: { user_id: userId },
-        attributes: ['version'],
+        attributes: ['id', 'version', 'webhook'],
         order: [['version', 'DESC']],
         raw: true,
       });
@@ -634,6 +634,14 @@ export class OnBoardingService {
           userId,
           t,
         );
+
+        //update summary webhook to false
+        if (latest) {
+          await this.userSummaryModel.update(
+            { webhook: false },
+            { where: { id: latest.id }, transaction: t },
+          );
+        }
       });
 
       return resp.data;

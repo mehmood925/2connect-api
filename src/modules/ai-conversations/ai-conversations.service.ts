@@ -125,12 +125,15 @@ export class AiConversationsService {
     } catch (err) {
       const e = err as AxiosError<any>;
       // Log enough details for debugging without leaking secrets
-      this.logger.error(JSON.stringify({
-        url,
-        status: e.response?.status,
-        data: e.response?.data,
-        message: e.message,
-      }),'[AI Initiate Chat] Upstream error');
+      this.logger.error(
+        JSON.stringify({
+          url,
+          status: e.response?.status,
+          data: e.response?.data,
+          message: e.message,
+        }),
+        '[AI Initiate Chat] Upstream error',
+      );
 
       // Map to a clean 502 for callers; include upstream details when available
       throw new BadGatewayException({

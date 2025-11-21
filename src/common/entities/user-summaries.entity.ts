@@ -56,6 +56,13 @@ export class UserSummaries extends Model {
   })
   declare version: string;
 
+  @Column({
+    type: DataType.BOOLEAN,
+    allowNull: false,
+    defaultValue: true,
+  })
+  declare webhook: boolean;
+
   @CreatedAt
   @Column({
     type: DataType.DATE,

@@ -180,7 +180,7 @@ export class ProfileService {
       async t => {
         let summaryRecord: any = await this.userSummaryModel.findOne({
           where: { user_id: userId },
-          attributes: ['id', 'summary', 'status', 'version'],
+          attributes: ['id', 'summary', 'status', 'version', 'webhook'],
           order: [['created_at', 'DESC']],
           raw: true,
           nest: true,
