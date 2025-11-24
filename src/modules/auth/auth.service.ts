@@ -415,6 +415,7 @@ export class AuthService {
   async signin(signinDto: SigninDto) {
     return this.sequelize.transaction(async (t: Transaction) => {
       // 1) Find active user by email
+      console.log({ baseUrl: process.env.FRONT_END_BASE_URL });
       const user = await this.userModel.findOne({
         where: { email: signinDto.email, deleted_at: null },
         attributes: [

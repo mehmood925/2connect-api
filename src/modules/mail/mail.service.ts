@@ -125,6 +125,7 @@ export class MailService {
   /** Replace {{code}} (any case) with provided code */
   private injectUrl(template: string): string {
     if (!template) return '';
+    console.log({ baseUrl: process.env.FRONT_END_BASE_URL });
     const frontendUrl = process.env.FRONT_END_BASE_URL || '';
     return template.replace(/{{\s*frontend_url\s*}}/gi, frontendUrl);
   }
