@@ -160,6 +160,13 @@ export class User extends Model {
   declare allow_matching: boolean;
 
   @Column({
+    type: DataType.BOOLEAN,
+    allowNull: false,
+    defaultValue: false,
+  })
+  declare has_requested_matches: boolean;
+
+  @Column({
     type: DataType.DATE,
     allowNull: true,
   })

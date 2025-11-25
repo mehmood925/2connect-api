@@ -706,19 +706,27 @@ export class OnBoardingService {
       throw new InternalServerErrorException('AI service URL not configured');
     }
 
+    const user = await this.userModel.findOne({
+      where: { id: userId },
+      attributes: ['id', 'onboarding_status', 'has_requested_matches'],
+      raw: true,
+    });
+
     try {
-      const resp = await axios.post(
-        `${aiServiceUrl}/user/approve-summary`,
-        { user_id: userId }, // <- body
-        {
-          headers: {
-            'X-Api-Key': process.env.AI_SERVICE_API_KEY!, // header name per spec
-            // 'Content-Type' is auto-set for objects, no need to set
+      if (user && !user.has_requested_matches) {
+        const resp = await axios.post(
+          `${aiServiceUrl}/user/approve-summary`,
+          { user_id: userId }, // <- body
+          {
+            headers: {
+              'X-Api-Key': process.env.AI_SERVICE_API_KEY!, // header name per spec
+              // 'Content-Type' is auto-set for objects, no need to set
+            },
+            timeout: 10_000, // optional: avoid hanging forever
           },
-          timeout: 10_000, // optional: avoid hanging forever
-        },
-      );
-      console.log({ response_from_ai_service_approve_ai_summary: resp.data });
+        );
+        console.log({ response_from_ai_service_approve_ai_summary: resp.data });
+      }
 
       await this.sequelize.transaction(async (t: Transaction) => {
         // daily analytics entry
@@ -731,7 +739,12 @@ export class OnBoardingService {
         );
         await this.userSummaryModel.update(
           { status: SummaryStatusEnum.APPROVED },
-          { where: { id: summaryId } },
+          { where: { id: summaryId }, transaction: t },
+        );
+
+        await this.userModel.update(
+          { has_requested_matches: true },
+          { where: { id: userId }, transaction: t },
         );
       });
       // daily_analytics increment could go here inside a TX if required

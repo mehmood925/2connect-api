@@ -684,7 +684,7 @@ const QUESTIONS = [
     code: 'preferred_roles_titles',
     prompt: 'Preferred roles/titles?',
     narration: `Target roles and industries?`,
-    description: `What job titles or roles are most relevant to you? Are there any introductions you wish to avoid?`,
+    description: `What job titles or roles are most relevant to you?`,
     input_type: 'text',
     comma_separated: true,
     options: null,
