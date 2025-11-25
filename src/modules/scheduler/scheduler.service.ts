@@ -41,7 +41,7 @@ export class SchedulerService {
     }
   }
 
-  @Cron('0 0 0 * * *', {
+  @Cron('0 0 */3 * * *', { // every 3 hours
     timeZone: 'UTC',
   })
   async matchingCycleCron() {
