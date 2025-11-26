@@ -35,6 +35,8 @@ export class NotificationService {
    * Returns: true on success.
    */
   async saveFcmToken(userId: string, token: string) {
+    this.logger.log(`----- SAVE FCM TOKEN -----`);
+    this.logger.log({ user_id: userId });
     // Look up the user's existing token record
     const row = await this.userFcmTokenModel.findOne({
       where: {
@@ -46,7 +48,7 @@ export class NotificationService {
     });
 
     // Log existing row for traceability
-    console.log({ first: row });
+    this.logger.log({ fcm_token_found: row });
 
     // If no record exists, create one with the provided token
     if (!row) {
@@ -177,19 +179,21 @@ export class NotificationService {
    * Returns: { success, sent, failed, removed } counts.
    */
   async sendToUser(userId: string, title: string, body: string, data: Record<string, string> = {}) {
+    this.logger.log(`--- SEND TO USER ---`);
+    this.logger.log({ user_id: userId });
+    this.logger.log({ data });
     const tokens = await this.getFcmTokens(userId);
     if (!Array.isArray(tokens) || tokens.length === 0) {
       return true;
     }
-    console.log({ tokens });
-    console.log({ data });
+    this.logger.log({ tokens });
     // Send to many tokens in one call
     const res = await admin.messaging().sendEachForMulticast({
       tokens,
       notification: { title, body },
       data,
     });
-    console.log({ res_from_fcm: res });
+    this.logger.log({ res_from_fcm: res });
 
     // Identify tokens that failed with permanent error codes
     const toRemove: string[] = [];

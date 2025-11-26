@@ -70,7 +70,8 @@ export class AiConversationsService {
    */
   async initiateAIChat(userId: string, dto: InitiateAIChatDto) {
     // 0) Env + URL setup (normalize trailing slashes)
-
+    this.logger.log(`----- INITIATE AI CHAT -----`);
+    this.logger.log({ user_id: userId });
     await this.sequelize.transaction(async (tx: Transaction) => {
       const _match = await this.matchModel.findOne({
         where: { id: dto.match_id, ai_to_ai_conversation: true },
@@ -120,9 +121,6 @@ export class AiConversationsService {
         timeout: 10_000, // avoid hanging calls
       });
 
-      // Keep your familiar debug label (as in your snippet)
-      this.logger.log({ response_from_ai_service_initiate_ai_caht: resp.data });
-
       // Pass-through upstream response (or shape here if you prefer)
       return resp.data;
     } catch (err) {
@@ -154,6 +152,9 @@ export class AiConversationsService {
    * - Last message is picked based on messages.sort_order DESC
    */
   async getAIConversations(userId: string, page = 1, limit = 20) {
+    this.logger.log(`----- GET CONVERSATIONS -----`);
+    this.logger.log({ user_id: userId });
+
     const safePage = Math.max(1, Number(page) || 1);
     const safeLimit = Math.max(1, Math.min(100, Number(limit) || 20));
     const offset = (safePage - 1) * safeLimit;
@@ -240,6 +241,9 @@ export class AiConversationsService {
    * - Ordered by sort_order ASC (oldest → newest) for chat display.
    */
   async getAIConversationDetail(userId: string, conversationId: string, page = 1, limit = 20) {
+    this.logger.log(`----- GET CONVERSATION DETAIL -----`);
+    this.logger.log({ user_id: userId });
+
     const safePage = Math.max(1, Number(page) || 1);
     const safeLimit = Math.max(1, Math.min(100, Number(limit) || 20));
     const offset = (safePage - 1) * safeLimit;
@@ -261,8 +265,7 @@ export class AiConversationsService {
         { model: User, as: 'user_b', attributes: ['id', 'first_name', 'last_name'] },
       ],
     });
-
-    if (!conv) throw new NotFoundException('Conversation not found');
+   if (!conv) throw new NotFoundException('Conversation not found');
 
     // 2) AuthZ: user must be part of this conversation
     const isParticipant = conv.user_a_id === userId || conv.user_b_id === userId;
@@ -336,6 +339,9 @@ export class AiConversationsService {
    * @returns the updated AI conversation (plain object)
    */
   async submitAiChatFeedback(userId: string, aiChatId: string, feedback: string) {
+    this.logger.log(`----- SUBMIT AI CHAT FEEDBACK -----`);
+    this.logger.log({ user_id: userId });
+
     // Use a short transaction for atomic read+update
     return this.sequelize.transaction(async (tx: Transaction) => {
       // 1) Find the AI chat (only needed columns)
@@ -400,8 +406,10 @@ export class AiConversationsService {
    * - Otherwise only marks user_to_user_conversation = true.
    */
   async triggerUserToUser(initiator_id: string, dto: TriggerUserToUserDto) {
+    this.logger.log(`----- TRIGGER USER TO USER CHAT -----`);
+    this.logger.log({ initiator_id });
     const { responder_id, match_id } = dto;
-
+    this.logger.log({ responder_id: dto.responder_id });
     await this.sequelize.transaction(async (tx: Transaction) => {
       // 1) Load match inside the transaction (optional: with row-level lock)
       const match = await this.matchModel.findOne({
@@ -421,7 +429,7 @@ export class AiConversationsService {
         match.user_a_decision === MatchStatusEnum.APPROVED &&
         match.user_b_decision === MatchStatusEnum.APPROVED &&
         match.ai_to_ai_conversation === true;
-
+      this.logger.log({ is_perfect_match: isPerfectMatch });
       // 3) Insert activity logs for both users
       await this.userActivityLogsService.insertActivityLog(
         UserActivityEventsEnum.USER_TO_USER_CONVERSATION_INITIATED,
@@ -471,12 +479,16 @@ export class AiConversationsService {
         transaction: tx,
       });
       if (responder && sender) {
+        this.logger.log({ responder_email: responder.email });
+        this.logger.log({ responder_first_name: responder.first_name });
+        this.logger.log({ sender_first_name: sender.first_name });
+
         const response = await this.mailService.sendNewMessageEmail(
           responder.email,
           responder.first_name,
           sender.first_name,
         );
-        console.log({ response_from_email: response });
+        this.logger.log({ response_from_user_to_user_email: response });
       }
 
       // (Optional) If you want analytics per perfect match, you could also:
@@ -509,6 +521,8 @@ export class AiConversationsService {
    * @param feedback Feedback text
    */
   private async sendAiChatFeedbackToAI(userId: string, aiChatId: string, feedback: string) {
+    this.logger.log(`----- SEND AI CHAT FEEDBACK -----`);
+    this.logger.log({ user_id: userId });
     try {
       const request: UserFeedbackRequest = {
         user_id: userId,

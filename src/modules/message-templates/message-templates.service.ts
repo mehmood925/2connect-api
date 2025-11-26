@@ -11,7 +11,7 @@
  * - updateMessageTemplate: Update fields, enforce active rules, ensure only one active when needed (TX).
  */
 
-import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
+import { BadRequestException, Injectable, NotFoundException, Logger } from '@nestjs/common';
 import { InjectModel } from '@nestjs/sequelize';
 import { Op, Transaction } from 'sequelize';
 import { Sequelize } from 'sequelize-typescript';
@@ -25,6 +25,8 @@ import {
 
 @Injectable()
 export class MessageTemplatesService {
+  private readonly logger = new Logger(MessageTemplatesService.name);
+
   constructor(
     @InjectModel(MessageTemplate)
     private messageTemplateModel: typeof MessageTemplate,
@@ -41,15 +43,18 @@ export class MessageTemplatesService {
    * Output: Plain created record.
    */
   async createMessageTemplate(userId: string, dto: CreateMessageTemplatesDto) {
+    this.logger.log(`----- CREATE MESSAGE TEMPLATE -----`);
+    this.logger.log({ user_id: userId });
     return this.sequelize.transaction(async (t: Transaction) => {
       // STEP 1: Read per-user limit from config.
       const limit = Number(this.configService.get('MESSAGE_TEMPLATES_LIMIT', 1));
-
+      this.logger.log({ template_limit: limit });
       // STEP 2: Count existing templates for this user to enforce limit.
       const existingCount = await this.messageTemplateModel.count({
         where: { user_id: userId },
         transaction: t,
       });
+      this.logger.log({ existing_count: existingCount });
       if (existingCount >= limit) {
         throw new BadRequestException('Maximum limit of message templates reached');
       }
@@ -85,6 +90,8 @@ export class MessageTemplatesService {
    * Output: Template (or null).
    */
   async getSingleMessageTemplate(userId: string, id: string) {
+    this.logger.log(`----- GET SINGLE MESSAGE TEMPLATE -----`);
+    this.logger.log({ user_id: userId });
     return this.sequelize.transaction(
       { isolationLevel: Transaction.ISOLATION_LEVELS.READ_COMMITTED },
       async t => {
@@ -112,6 +119,8 @@ export class MessageTemplatesService {
    * Output: Array of templates.
    */
   async getAllMessageTemplate(userId: string) {
+    this.logger.log(`----- GET ALL MESSAGE TEMPLATES -----`);
+    this.logger.log({ user_id: userId });
     return this.sequelize.transaction(
       { isolationLevel: Transaction.ISOLATION_LEVELS.READ_COMMITTED },
       async t => {
@@ -143,6 +152,8 @@ export class MessageTemplatesService {
    * Output: Plain updated record.
    */
   async updateMessageTemplate(userId: string, dto: UpdateMessageTemplateDto, id: string) {
+    this.logger.log(`----- UPDATE MESSAGE TEMPLATE -----`);
+    this.logger.log({ user_id: userId });
     return this.sequelize.transaction(async (t: Transaction) => {
       // STEP 1: Load and lock the target template for update.
       const template = await this.messageTemplateModel.findOne({

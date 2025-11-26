@@ -110,6 +110,8 @@ export class MailService {
     textFallback?: string;
     logContext?: string; // optional tag for logs (e.g. 'verify-email')
   }): Promise<boolean> {
+    this.logger.log(`SEND MAIL`);
+    this.logger.log({ params });
     const { to, subject, html, textFallback, logContext } = params;
 
     // 1) Make sure transporter exists (lazy init, reused for all emails)
@@ -132,7 +134,7 @@ export class MailService {
 
     const fromAddress =
       this.config.get<string>('GMAIL_FROM') || this.config.get<string>('GMAIL_USER')!;
-
+    this.logger.log({ from_address: fromAddress });
     // 2) Decide text version (fallback)
     const text =
       textFallback ||
@@ -167,6 +169,9 @@ export class MailService {
    * Send account verification email.
    */
   async sendAccountVerificationEmail(email: string, code: string): Promise<boolean> {
+    this.logger.log(`SEND ACCOUNT VERIFICATION EMAIL`);
+    this.logger.log({ email });
+    this.logger.log({ code });
     const html = this.injectCode(VerifyEmailTemplate, code);
 
     const textFallback =
@@ -188,6 +193,10 @@ export class MailService {
    * Send forgot-password email.
    */
   async sendForgotPasswordEmail(email: string, code: string): Promise<boolean> {
+    this.logger.log(`SEND FORGOT PASSWORD EMAIL`);
+    this.logger.log({ email });
+    this.logger.log({ code });
+
     const html = this.injectCode(forgotPasswordTemplate, code);
 
     const textFallback =
@@ -213,6 +222,11 @@ export class MailService {
     name: string,
     approver_name: string,
   ): Promise<boolean> {
+    this.logger.log(`SEND AWAITING RESPONSE EMAIL`);
+    this.logger.log({ email });
+    this.logger.log({ name });
+    this.logger.log({ approver_name });
+
     let html = this.injectApproverName(newApprovalTemplate, approver_name);
     html = this.injectName(html, name);
     html = this.injectUrl(html);
@@ -241,6 +255,10 @@ export class MailService {
     firstName: string,
     count: number,
   ): Promise<boolean> {
+    this.logger.log(`SEND WEEKLY MATCH SUMMARY EMAIL`);
+    this.logger.log({ email });
+    this.logger.log({ first_name: firstName });
+    this.logger.log({ count });
     const plural = count === 1 ? 'match' : 'matches';
 
     let html = this.buildWeeklyMatchSummaryHtml(firstName, count, plural);
@@ -287,6 +305,10 @@ export class MailService {
     receiver_name: string,
     sender_name: string,
   ): Promise<boolean> {
+    this.logger.log(`SEND NEW MESSAGE EMAIL`);
+    this.logger.log({ email });
+    this.logger.log({ sender_name });
+    this.logger.log({ receiver_name });
     let html = (newMessageTemplate || '').replace(/{{\s*name\s*}}/gi, receiver_name || '');
     html = this.injectUrl(html);
     html = this.injectSender(html, sender_name);

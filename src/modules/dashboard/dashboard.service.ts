@@ -3,6 +3,7 @@ import {
   Injectable,
   NotFoundException,
   ForbiddenException,
+  Logger,
 } from '@nestjs/common';
 import { InjectModel } from '@nestjs/sequelize';
 import { Op, Transaction, WhereOptions } from 'sequelize';
@@ -57,6 +58,7 @@ type RecentActivityResult = {
 
 @Injectable()
 export class DashboardService {
+  private readonly logger = new Logger(DashboardService.name);
   constructor(
     @InjectModel(Match)
     private matchModel: typeof Match,
@@ -85,9 +87,9 @@ export class DashboardService {
    * Response includes other_user fields from joined users.
    */
   async getOnboardingMatches(userId: string) {
-    console.log('======= GET ONBOARDING MATCHES =======');
-    console.log({ userId });
-    console.log({ timestamp: new Date(Date.now()) });
+    this.logger.log('----- GET ONBOARDING MATCHES -----');
+    this.logger.log({ user_id: userId });
+    this.logger.log({ timestamp: new Date(Date.now()) });
     // status_label:
     // - 'Pending' (my decision not set / pending)
     // - 'Awaiting Other' (I approved, waiting on other)
@@ -209,13 +211,13 @@ export class DashboardService {
       nest: false,
     });
 
-    console.log({ number_of_matches: rows.length });
+    this.logger.log({ number_of_matches: rows.length });
 
     return rows.map((r: any) => {
       // Determine if current user is userA or userB
       const isUserA = r.user_a_id === userId;
       const myDecision = isUserA ? r.user_a_decision : r.user_b_decision;
-      const otherDecision = isUserA ? r.user_b_decision : r.user_a_decision;
+      // const otherDecision = isUserA ? r.user_b_decision : r.user_a_decision;
 
       // For onboarding matches, status is always 'pending'
       // Compute status_label based on decisions
@@ -276,6 +278,10 @@ export class DashboardService {
     userId: string,
     decision: DecideMatchEnum, // 'approved' | 'declined'
   ) {
+    this.logger.log(`----- DECIDE MATCH -----`);
+    this.logger.log({ user_id: userId });
+    this.logger.log({ decision });
+
     if (![DecideMatchEnum.APPROVED, DecideMatchEnum.DECLINED].includes(decision)) {
       throw new BadRequestException('decision must be approved or declined');
     }
@@ -291,6 +297,7 @@ export class DashboardService {
       if (!match) throw new BadRequestException('Match not found');
 
       const isUserA = match.user_a_id === userId;
+      this.logger.log({ is_user_a: isUserA });
       const myField = isUserA ? 'user_a_decision' : 'user_b_decision';
       let otherUserId;
       let thisUserId;
@@ -370,7 +377,7 @@ export class DashboardService {
       } else {
         finalStatus = MatchStatusEnum.PENDING;
       }
-
+      this.logger.log({ match_status: finalStatus });
       if (finalStatus !== updated.status) {
         await this.matchModel.update(
           { status: finalStatus },
@@ -397,7 +404,7 @@ export class DashboardService {
           otherUser.first_name,
           thisUser.first_name,
         );
-        console.log({ response });
+        this.logger.log({ response_from_email_deciding_match: response });
       }
       // return a compact shape
       return {
@@ -423,6 +430,8 @@ export class DashboardService {
    *  - Booleans checked with "IS TRUE" to avoid NULL truthiness issues.
    */
   async quickStats(userId: string) {
+    this.logger.log(`----- QUUICK STATS -----`);
+    this.logger.log({ user_id: userId });
     const uid = this.sequelize.escape(userId);
 
     const row: any = await this.matchModel.findAll({
@@ -489,6 +498,8 @@ export class DashboardService {
    *  - ai_chat_completion_rate = total_matches_global / total_active_users
    */
   async aiMatchAnalytics(userId: string) {
+    this.logger.log(`----- AI MATCH ANALYTICS -----`);
+    this.logger.log({ user_id: userId });
     const uid = this.sequelize.escape(userId);
 
     // 1) Per-user aggregates (same as before)
@@ -580,6 +591,8 @@ export class DashboardService {
    * @returns the updated match (plain object)
    */
   async submitMatchFeedback(userId: string, matchId: string, feedback: string) {
+    this.logger.log(`----- SUBMIT MATCH FEEDBACK -----`);
+    this.logger.log({ user_id: userId });
     // Use a short transaction for atomic read+update
     return this.sequelize.transaction(async (tx: Transaction) => {
       // 1) Find the match (only the columns we need)
@@ -616,7 +629,7 @@ export class DashboardService {
       // Fire-and-forget approach (don't wait for AI response)
       this.sendFeedbackToAI(userId, matchId, feedback).catch(error => {
         // Log error but don't fail the entire operation
-        console.error('Failed to send feedback to AI service:', error);
+        this.logger.error('Failed to send feedback to AI service:', error.message);
       });
 
       // 6) Return a fresh copy (plain)
@@ -671,12 +684,14 @@ export class DashboardService {
     page: number,
     limit: number,
   ): Promise<RecentActivityResult> {
+    this.logger.log(`----- RECENT AGENT ACTIVITY -----`);
+    this.logger.log({ user_id });
     // 0) Pagination guards
     const currentPage = Math.max(1, Number.isFinite(page as any) ? Number(page) : 1);
     const pageSize = Math.max(1, Math.min(100, Number.isFinite(limit as any) ? Number(limit) : 10));
     const offset = (currentPage - 1) * pageSize;
 
-    // 1) Rolling 7-day window (fixed from 100 days)
+    // 1) Rolling 7-day window (fixed from 7 days)
     const end = new Date();
     const start = new Date(end.getTime() - 7 * 24 * 60 * 60 * 1000);
 
@@ -730,6 +745,9 @@ export class DashboardService {
     // - else 'No Feedback was given'
     // 1) Safety + pagination
     // validate status and sub_status
+    this.logger.log(`----- LIST MATCHES -----`);
+    this.logger.log({ user_id: userId });
+    this.logger.log({ dto });
     await this.assertStatusSubStatusRules(dto);
 
     const page = Math.max(1, Number(dto.page ?? 1));
@@ -1090,6 +1108,9 @@ export class DashboardService {
    * Emits other_user fields and AI decision label for UI.
    */
   async listAgentReviewMatches(userId: string, dto: ListAgentReviewMatchesDto) {
+    this.logger.log(`----- LIST AGENT REVIEW MATCHES -----`);
+    this.logger.log({ user_id: userId });
+    this.logger.log({ dto });
     // status_label is static 'Approved' here because UI represents "AI-reviewed bucket"
     // ai_decision is taken from ai_remarks_after_chat if ai_to_ai_conversation is TRUE; else 'pending'
     // 1) Safety + pagination
@@ -1450,6 +1471,8 @@ export class DashboardService {
    * Filters: date only (no status/sub_status in input).
    */
   async countMatchesByStatus(userId: string, dto: CountMatchesDto | CountAgentReviewMatchesDto) {
+    this.logger.log(`----- COUNT MATCHES BY STATUS -----`);
+    this.logger.log({user_id:  userId });
     const dateWhere = this.buildDateWhere(dto);
     const countByBranches = async (branches: WhereOptions[]): Promise<number> =>
       branches.length ? this.matchModel.count({ where: { [Op.or]: branches } }) : 0;
@@ -1512,6 +1535,8 @@ export class DashboardService {
    * (User must be in user_a_id OR user_b_id.)
    */
   async countAgentReviewMatchesByStatus(userId: string, dto: CountAgentReviewMatchesDto) {
+    this.logger.log(`----- COUNT AGENT REVIEW MATCHES BY STATUS -----`);
+    this.logger.log({ user_id: userId });
     // 1) Date window (inclusive)
     const dateWhere: WhereOptions = {};
     if (dto.start_date || dto.end_date) {

@@ -38,7 +38,7 @@ export class AIUserService {
    */
   async registerUser(request: UserRegisterRequest): Promise<UserRegisterResponse> {
     try {
-      this.logger.log(`Registering user: ${request.user_id}`);
+      this.logger.log(`Requesting AI Summary: ${request.user_id}`);
 
       const response = await this.httpClient.post<UserRegisterResponse>(
         AI_SERVICE_ENDPOINTS.USER.REGISTER,
@@ -48,7 +48,7 @@ export class AIUserService {
       if (response.Code === 200 && response.Result) {
         this.logger.log(`User registered successfully: ${request.user_id}`);
       }
-
+      this.logger.log({ response_from_request_ai_summry_ai_response: response });
       return response;
     } catch (error: any) {
       this.logger.error(`Failed to register user: ${error.message}`, error.stack);
@@ -69,7 +69,7 @@ export class AIUserService {
    */
   async approveSummary(request: ApproveSummaryRequest): Promise<ApproveSummaryResponse> {
     try {
-      this.logger.log(`Approving summary for user: ${request.user_id}`);
+      this.logger.log(`Approving AI summary: ${request.user_id}`);
 
       const response = await this.httpClient.post<ApproveSummaryResponse>(
         AI_SERVICE_ENDPOINTS.USER.APPROVE_SUMMARY,
@@ -79,7 +79,7 @@ export class AIUserService {
       if (response.Code === 200 && response.Result) {
         this.logger.log(`Summary approved successfully: ${request.user_id}`);
       }
-
+      this.logger.log({ response_from_request_approve_summry_ai_response: response });
       return response;
     } catch (error: any) {
       this.logger.error(`Failed to approve summary: ${error.message}`, error.stack);
@@ -101,7 +101,7 @@ export class AIUserService {
   async initiateAIChat(request: InitiateAIChatRequest): Promise<InitiateAIChatResponse> {
     try {
       this.logger.log(
-        `Initiating AI chat between ${request.initiator_id} and ${request.responder_id}`,
+        `Initiating AI chat between initiator ${request.initiator_id} and responder ${request.responder_id}`,
       );
 
       const response = await this.httpClient.post<InitiateAIChatResponse>(
@@ -112,7 +112,7 @@ export class AIUserService {
       if (response.Code === 200 && response.Result) {
         this.logger.log(`AI chat initiated successfully for match: ${request.match_id}`);
       }
-
+      this.logger.log({ response_from_initiate_ai_chat_ai_response: response });
       return response;
     } catch (error: any) {
       this.logger.error(`Failed to initiate AI chat: ${error.message}`, error.stack);
@@ -143,7 +143,7 @@ export class AIUserService {
           `Feedback submitted successfully: ${request.type} ${request.id} by ${request.user_id}`,
         );
       }
-
+      this.logger.log({ response_from_submit_feedback_ai_response: response });
       return response;
     } catch (error: any) {
       this.logger.error(`Failed to submit feedback: ${error.message}`, error.stack);
@@ -163,14 +163,14 @@ export class AIUserService {
       this.logger.log(`Starting match cycle`);
 
       // POST call to AI service
-      const response = await this.httpClient.post<TriggerMatchCycleResponse>(
+      const response = await this.httpClient.get<TriggerMatchCycleResponse>(
         `${AI_SERVICE_ENDPOINTS.USER.MATCH_CYCLE}`, // this should resolve to '/match-cycle'
       );
 
       if (response.Code === 200 && response.Result) {
         this.logger.log(`Match cycle started successfully`);
       }
-
+      this.logger.log({ response_from_match_trigger_job_ai_response: response });
       return response;
     } catch (error: any) {
       this.logger.error(`Failed to start match cycle: ${error.message}`, error.stack);

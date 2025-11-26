@@ -11,7 +11,7 @@
  * - External I/O (FCM, HTTP) is performed after successful commits.
  */
 
-import { BadRequestException, Injectable } from '@nestjs/common';
+import { BadRequestException, Injectable, Logger } from '@nestjs/common';
 import { InjectModel } from '@nestjs/sequelize';
 import { Op, Transaction } from 'sequelize';
 import { Sequelize } from 'sequelize-typescript';
@@ -41,6 +41,7 @@ import { UserActivityLogsService } from 'src/modules/user-activity-logs/user-act
 
 @Injectable()
 export class WebhooksService {
+  private readonly logger = new Logger(WebhooksService.name);
   constructor(
     private readonly sequelize: Sequelize,
 
@@ -83,9 +84,9 @@ export class WebhooksService {
    * webhook → validate → TX(create summary) → commit → FCM notify → return true
    */
   async summaryReadyWebhook(body: SummaryReadyDto) {
-    console.log('++++++ SUMMARY READY WEBHOOK ++++++++++');
-    console.log({ timestamp: new Date(Date.now()) });
-    console.log({ body });
+    this.logger.log('++++++ SUMMARY READY WEBHOOK ++++++++++');
+    this.logger.log({ timestamp: new Date(Date.now()) });
+    this.logger.log({ body });
     const { user_id, summary } = body || ({} as SummaryReadyDto);
     if (!user_id || !summary) {
       throw new BadRequestException('user_id, summary_id and summary are required');
@@ -100,11 +101,9 @@ export class WebhooksService {
           raw: true,
           transaction: tx,
         });
-        console.log({ latest });
 
         const nextVersion = (latest?.version ?? 0) + 1;
         const serialized = JSON.stringify(summary ?? {});
-        console.log({ nextVersion });
 
         const summaryRecord = await this.userSummaryModel.create(
           {
@@ -116,6 +115,7 @@ export class WebhooksService {
           { transaction: tx },
         );
         const summaryId = (summaryRecord as any)?.id; // Sequelize instance has id
+        this.logger.log({summary_id: summaryId})
         return { version: nextVersion, summaryStr: serialized, summaryId };
       },
     );
@@ -159,10 +159,10 @@ export class WebhooksService {
    * webhook → validate → map targets → TX(upsert batch + insert matches) → commit → FCM → return
    */
   async userMatchesReadyWebhook(body: UserMatchesReadyWebhookDto) {
-    console.log('+++++ USER MATCHES FOUND WEBHOOK ++++++');
-    console.log({ timestamp: new Date(Date.now()) });
-    console.log({ body });
-    console.log({ matches: body.matches });
+    this.logger.log('+++++ USER MATCHES FOUND WEBHOOK ++++++');
+    this.logger.log({ timestamp: new Date(Date.now()) });
+    this.logger.log({ body });
+    this.logger.log({ matches: body.matches });
 
     const { batch_id, user_id, matches } = body || ({} as UserMatchesReadyWebhookDto);
     if (!batch_id || !user_id || !Array.isArray(matches)) {
@@ -176,9 +176,8 @@ export class WebhooksService {
         if (m?.target_user_id) byId.set(m.target_user_id, m.target_user_designation ?? null);
       }
       const targetIds = [...byId.keys()];
-      if (targetIds.length === 0) {
-        throw new BadRequestException('matches must contain at least one target_user_id');
-      }
+      if (targetIds.length > 0) {
+      this.logger.log({target_ids: targetIds.length})
 
       // helpers
       const todayUtcYYYYMMDD = new Date().toISOString().slice(0, 10);
@@ -227,7 +226,9 @@ export class WebhooksService {
 
         // 3c) prepare only missing rows; normalize as (A=user_id, B=target)
         const toInsertTargets = targetIds.filter(tid => !existingSet.has(pairKey(user_id, tid)));
-        if (toInsertTargets.length === 0) {
+      this.logger.log({to_insert_targets: toInsertTargets.length})
+      
+      if (toInsertTargets.length === 0) {
           return [] as Match[];
         }
 
@@ -283,6 +284,7 @@ export class WebhooksService {
 
         return created;
       });
+    }
     }
 
     // 4) notify after successful commit (data-only push)
@@ -348,9 +350,9 @@ export class WebhooksService {
    *  5) Return summary (inserted, skipped, items).
    */
   async matchesReadyWebhook(body: MatchesReadyWebhookDto) {
-    console.log('++++++++ MATCHES FOUND WEBHOOK ++++++++');
-    console.log({ timestamp: new Date(Date.now()) });
-    console.log({ body });
+    this.logger.log('++++++++ MATCHES FOUND WEBHOOK ++++++++');
+    this.logger.log({ timestamp: new Date(Date.now()) });
+    this.logger.log({ body });
 
     const { batch_id, matches } = body || ({} as MatchesReadyWebhookDto);
     if (!batch_id || !Array.isArray(matches)) {
@@ -371,6 +373,7 @@ export class WebhooksService {
     const incoming: InPair[] = [];
     const seenIncoming = new Set<string>();
     const allUserIds = new Set<string>();
+    this.logger.log({matches_length: matches.length})
     if (matches.length > 0) {
       for (const m of matches) {
         const ua = m?.user_a_id?.trim?.();
@@ -464,7 +467,7 @@ export class WebhooksService {
           }));
 
         if (rows.length === 0) return [] as Match[];
-
+          this.logger.log({rows_length: rows.length})
         const created = await this.matchModel.bulkCreate(rows, {
           returning: true,
           transaction: tx,
@@ -508,9 +511,9 @@ export class WebhooksService {
    * webhook → validate → TX(upsert conv + insert messages) → commit → FCM notify → return
    */
   async aiChatReadyWebhook(body: AiChatReadyDto) {
-    console.log('++++++++ AI CHAT READY WEBHOOK ++++++++');
-    console.log({ timestamp: new Date(Date.now()) });
-    console.log({ body });
+    this.logger.log('++++++++ AI CHAT READY WEBHOOK ++++++++');
+    this.logger.log({ timestamp: new Date(Date.now()) });
+    this.logger.log({ body });
 
     const {
       initiator_id,
@@ -521,9 +524,9 @@ export class WebhooksService {
       compatibility_score,
     } = body || ({} as AiChatReadyDto);
 
-    console.log({ compatibility_score });
-    console.log({ ai_remarks });
-    console.log({ conversation_data });
+    this.logger.log({ compatibility_score });
+    this.logger.log({ ai_remarks });
+    this.logger.log({ conversation_data });
 
     // 1) basic validation
     if (
@@ -560,7 +563,7 @@ export class WebhooksService {
           },
           transaction: tx,
         });
-        console.log({ conv });
+        this.logger.log({ existing_conversation: conv });
 
         if (conv) throw new BadRequestException('Conversation already exists');
 
@@ -578,8 +581,7 @@ export class WebhooksService {
           },
           { transaction: tx },
         );
-        console.log({ conv });
-
+      
         /**
          * Prepare message rows
          * --------------------
@@ -598,11 +600,10 @@ export class WebhooksService {
           updated_at: now,
         }));
 
-        console.log({ rows });
+        this.logger.log({ messages_count: rows.length });
 
         // Insert messages in bulk
         const created = await this.messageModel.bulkCreate(rows, { transaction: tx });
-        console.log({ created });
 
         // insert activity log (AI Chat Initiated)
         await this.userActivityLogsService.insertActivityLog(
@@ -615,8 +616,7 @@ export class WebhooksService {
           responder_id,
           tx,
         );
-        console.log({ userActivityLogsService: true });
-
+     
         // matches ai accepted/rejected, insert record for daily analytics
         if (Number(compatibility_score) >= 50) {
           await this.dailyAnalyticsService.bumpToday('matches_ai_accepted', {
@@ -643,8 +643,7 @@ export class WebhooksService {
           },
           { where: { id: match_id }, transaction: tx },
         );
-        console.log({ matchModel: true });
-
+     
         return { conversation: conv, savedMessages: created };
       },
     );
@@ -697,6 +696,7 @@ export class WebhooksService {
       'Tap to view conversation.',
       data,
     );
+    this.logger.log({response1})
 
     // Send to responder (user_b)
     const response2 = await this.notificationService.sendToUser(
@@ -705,6 +705,7 @@ export class WebhooksService {
       'Tap to view conversation.',
       data,
     );
+    this.logger.log({response2})
 
     // Return an API-like response to the webhook caller as well
     return {
@@ -718,8 +719,8 @@ export class WebhooksService {
   }
 
   async listUsersWebhook() {
-    console.log('++++++ LIST USERS WEBHOOK ++++++++++');
-    console.log({ timestamp: new Date(Date.now()) });
+    this.logger.log('++++++ LIST USERS WEBHOOK ++++++++++');
+    this.logger.log({ timestamp: new Date(Date.now()) });
 
     const { count, rows } = await this.userModel.findAndCountAll({
       attributes: ['id', 'first_name', 'last_name', 'email'],
@@ -737,8 +738,8 @@ export class WebhooksService {
   }
 
   async getUserDataWebhook(userId: string) {
-    console.log('++++++ GET USER DATA WEBHOOK ++++++++++');
-    console.log({ timestamp: new Date(Date.now()) });
+    this.logger.log('++++++ GET USER DATA WEBHOOK ++++++++++');
+    this.logger.log({ timestamp: new Date(Date.now()) });
 
     const answerData = await this.onboardingService.getOnboardingAnswersData(userId);
     if (!answerData) throw new BadRequestException('data not found');

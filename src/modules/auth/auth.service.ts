@@ -106,6 +106,9 @@ export class AuthService {
    * Notes: Also bumps daily signups analytics and inserts activity log inside the same transaction.
    */
   async register(signupDto: SignupDto) {
+    this.logger.log(`----- REGISTER -----`);
+    this.logger.log({ email: signupDto.email });
+
     return this.sequelize.transaction(async t => {
       // 1) Ensure email is unique
       const existingUser = await this.userModel.findOne({
@@ -142,7 +145,7 @@ export class AuthService {
 
       // 5) Create email verification code
       const verificationCode = await this.createCode(user.id, CodeTypeEnum.EMAIL_VERIFICATION, t);
-
+      this.logger.log({ verification_code: verificationCode });
       // 6) Bump analytics
       await this.dailyAnalyticsService.bumpToday('signups', { by: 1, transaction: t });
 
@@ -158,7 +161,7 @@ export class AuthService {
         signupDto.email,
         verificationCode.code,
       );
-      console.log({ response_from_email: response });
+      this.logger.log({ response_from_send_verification_email: response });
 
       // 9) Send back user + code details
       return {
@@ -176,6 +179,9 @@ export class AuthService {
    * Notes: Entire flow is transactional to avoid double-consumption.
    */
   async verifyEmail(email: string, code: string) {
+    this.logger.log(`----- VERIFY EMAIL -----`);
+    this.logger.log({ email });
+
     return this.sequelize.transaction(async (t: Transaction) => {
       // 1) Get active, unverified user
       const user = await this.userModel.findOne({
@@ -195,7 +201,7 @@ export class AuthService {
         CodeTypeEnum.EMAIL_VERIFICATION,
         t,
       );
-
+      this.logger.log({ verification_code: verificationCode });
       // 3) Consume code (guarded update)
       await this.consumeCode(verificationCode, t);
 
@@ -243,6 +249,9 @@ export class AuthService {
     type: CodeTypeEnum,
     t?: Transaction,
   ): Promise<VerificationCode> {
+    this.logger.log(`----- VALIDATE CODE -----`);
+    this.logger.log({ user_id: userId });
+    this.logger.log({ code });
     // 1) Find most recent active code for this user/type
     const verificationCode = await this.verificationCodeModel.findOne({
       where: {
@@ -259,7 +268,7 @@ export class AuthService {
       raw: true,
       nest: true,
     });
-
+    this.logger.log({ verification_code: verificationCode });
     // 4) Reject if not found or expired
     if (!verificationCode) throw new BadRequestException('Invalid or expired code');
     return verificationCode;
@@ -281,6 +290,9 @@ export class AuthService {
    *  - Ensure `createCode(...)` accepts an optional `transaction` param.
    */
   async resendVerificationCode(email: string) {
+    this.logger.log(`----- RESEND VERIFICATION CODE -----`);
+    this.logger.log({ email });
+
     return this.sequelize.transaction(async (t: Transaction) => {
       // 1) Fetch the user within the transaction
       const user = await this.userModel.findOne({
@@ -312,13 +324,13 @@ export class AuthService {
       // 4) Create a brand new code (same transaction)
       //    Make sure your createCode signature supports a tx param.
       const verificationCode = await this.createCode(user.id, CodeTypeEnum.EMAIL_VERIFICATION, t);
-
+      this.logger.log({ verification_code: verificationCode });
       // 8) send email
       const response = await this.mailService.sendAccountVerificationEmail(
         email,
         verificationCode.code,
       );
-      console.log({ response_from_email: response });
+      this.logger.log({ response_from_resend_verification_code_email: response });
 
       // 5) Return the new code (and expiry) to the caller
       return {
@@ -413,9 +425,10 @@ export class AuthService {
    * Notes: Updates last_login_at and bumps analytics inside the tx.
    */
   async signin(signinDto: SigninDto) {
+    this.logger.log(`----- SIGNIN -----`);
+    this.logger.log({ email: signinDto.email });
     return this.sequelize.transaction(async (t: Transaction) => {
       // 1) Find active user by email
-      console.log({ baseUrl: process.env.FRONT_END_BASE_URL });
       const user = await this.userModel.findOne({
         where: { email: signinDto.email, deleted_at: null },
         attributes: [
@@ -464,10 +477,12 @@ export class AuthService {
 
       // 5) If not verified yet: issue OTP and bump analytics
       if (user.is_email_verified === false) {
+        this.logger.log({ user_is_email_verified: user.is_email_verified });
         //  Invalidate any existing active codes (same transaction)
         await this.invalidateOldCodes(user.id, CodeTypeEnum.EMAIL_VERIFICATION, t);
 
         const verificationCode = await this.createCode(user.id, CodeTypeEnum.EMAIL_VERIFICATION, t);
+        this.logger.log({ verification_code: verificationCode });
         await this.dailyAnalyticsService.bumpToday('logins', { by: 1, transaction: t });
 
         return {
@@ -525,6 +540,7 @@ export class AuthService {
    * Notes: Counts signup/login analytics inside a single transaction.
    */
   async googleSignIn(googleSignInDto: GoogleSigninDto) {
+    this.logger.log(`----- GOOGLE SIGNIN -----`);
     const token = googleSignInDto.token?.trim();
     if (!token) throw new GoogleAuthException();
 
@@ -533,7 +549,7 @@ export class AuthService {
     const webClientId = this.configService.get<string>('GOOGLE_CLIENT_ID');
     const allowedClientIds = [webClientId].filter(isString);
     const isJwt = token.split('.').length === 3;
-
+    this.logger.log({ is_jwt: isJwt });
     let email: string | undefined;
     let given_name = '';
     let family_name = '';
@@ -547,7 +563,9 @@ export class AuthService {
         idToken: token,
         audience: allowedClientIds,
       });
+      this.logger.log({ ticket });
       const payload = ticket.getPayload();
+      this.logger.log({ payload });
       if (!payload?.email) throw new GoogleAuthException();
 
       googleData = payload;
@@ -559,15 +577,18 @@ export class AuthService {
     } else {
       // 1b) OAuth access token path
       const info = await this.googleClient.getTokenInfo(token);
+      this.logger.log({ info });
       if (allowedClientIds.length && info.aud && !allowedClientIds.includes(info.aud))
         throw new GoogleAuthException();
 
       const resp = await fetch('https://openidconnect.googleapis.com/v1/userinfo', {
         headers: { Authorization: `Bearer ${token}` },
       });
+      this.logger.log({ resp });
       if (!resp.ok) throw new GoogleAuthException();
 
       const profile = await resp.json();
+      this.logger.log({ profile });
       googleData = profile;
       email = profile.email;
       given_name = profile.given_name || '';
@@ -598,7 +619,7 @@ export class AuthService {
         nest: true,
         transaction: t,
       });
-
+      this.logger.log({ user_from_db: user });
       // 2b) Create new Google user if not found
       if (!user) {
         const userRole = await this.roleModel.findOne({
@@ -621,7 +642,7 @@ export class AuthService {
           is_email_verified: email_verified || false,
           role_id: userRole.id,
         };
-
+        this.logger.log({ user_object: userObject });
         const insertedRecord = await this.userModel.create(userObject, { transaction: t });
         user = insertedRecord.get({ plain: true });
         user.role = { id: userRole.id, title: 'user' }; // attach role snapshot
@@ -660,7 +681,7 @@ export class AuthService {
       return {
         user,
         access_token,
-        googleData,
+        // googleData,
       };
     });
   }
@@ -672,6 +693,8 @@ export class AuthService {
    * Notes: Invalidates any prior active reset codes within the same transaction.
    */
   async forgotPassword(email: string) {
+    this.logger.log(`----- FORGOT PASSWORD -----`);
+    this.logger.log({ email });
     return this.sequelize.transaction(async (t: Transaction) => {
       // 1) Look up user (do not leak presence if missing)
       const user = await this.userModel.findOne({
@@ -694,14 +717,14 @@ export class AuthService {
 
       // 4) Create new reset code
       const verificationCode = await this.createCode(user.id, CodeTypeEnum.PASSWORD_RESET, t);
-
+      this.logger.log({ verification_code: verificationCode });
       // 5) send email
       const response = await this.mailService.sendForgotPasswordEmail(
         user.email,
         verificationCode.code,
       );
 
-      console.log({ response_from_email: response });
+      this.logger.log({ response_from_forgot_password_email: response });
       // 6) Return code details
       return {
         password_reset_code: verificationCode.code,
@@ -717,6 +740,9 @@ export class AuthService {
    * Notes: Uses transactional validate+consume to prevent code reuse.
    */
   async verifyResetPasswordCode(email: string, code: string) {
+    this.logger.log(`----- VERIFY RESET PASSWORD CODE -----`);
+    this.logger.log({ email });
+
     return this.sequelize.transaction(async (t: Transaction) => {
       // 1) Get user by email
       const user = await this.userModel.findOne({
@@ -736,7 +762,7 @@ export class AuthService {
         CodeTypeEnum.PASSWORD_RESET,
         t,
       );
-
+      this.logger.log({ verification_code: verificationCode });
       // 3) Consume code atomically
       await this.consumeCode(verificationCode, t);
 
@@ -753,6 +779,9 @@ export class AuthService {
    * Notes: Hashing done before tx to keep transaction short.
    */
   async resetPassword(userId: string, password: string) {
+    this.logger.log(`----- RESET PASSWORD -----`);
+    this.logger.log({ user_id: userId });
+
     // 1) Hash first (CPU-bound)
     const saltRounds = parseInt(this.configService.get('BCRYPT_SALT_ROUNDS', '12'), 10);
     const hashed = await bcrypt.hash(password, saltRounds);
@@ -782,6 +811,8 @@ export class AuthService {
    * Notes: Validates old password first, then writes the new hash in a tx.
    */
   async updatePassword(userId: string, oldPassword: string, newPassword: string) {
+    this.logger.log(`----- UPDATE PASSWORD -----`);
+    this.logger.log({ user_id: userId });
     // 1) Load user with hash
     const user: any = await this.userModel.findOne({
       where: { id: userId },
@@ -843,6 +874,9 @@ export class AuthService {
   }
 
   async logout(userId: string) {
+    this.logger.log(`----- LOGOUT -----`);
+    this.logger.log({ user_id: userId });
+
     return this.sequelize.transaction(async (t: Transaction) => {
       // activity log
       await this.userActivityLogsService.insertActivityLog(
