@@ -115,7 +115,7 @@ export class WebhooksService {
           { transaction: tx },
         );
         const summaryId = (summaryRecord as any)?.id; // Sequelize instance has id
-        this.logger.log({summary_id: summaryId})
+        this.logger.log({ summary_id: summaryId });
         return { version: nextVersion, summaryStr: serialized, summaryId };
       },
     );
@@ -162,7 +162,6 @@ export class WebhooksService {
     this.logger.log('+++++ USER MATCHES FOUND WEBHOOK ++++++');
     this.logger.log({ timestamp: new Date(Date.now()) });
     this.logger.log({ body });
-    this.logger.log({ matches: body.matches });
 
     const { batch_id, user_id, matches } = body || ({} as UserMatchesReadyWebhookDto);
     if (!batch_id || !user_id || !Array.isArray(matches)) {
@@ -177,114 +176,114 @@ export class WebhooksService {
       }
       const targetIds = [...byId.keys()];
       if (targetIds.length > 0) {
-      this.logger.log({target_ids: targetIds.length})
+        this.logger.log({ target_ids: targetIds.length });
 
-      // helpers
-      const todayUtcYYYYMMDD = new Date().toISOString().slice(0, 10);
-      const pairKey = (a: string, b: string) => (a < b ? `${a}|${b}` : `${b}|${a}`);
+        // helpers
+        const todayUtcYYYYMMDD = new Date().toISOString().slice(0, 10);
+        const pairKey = (a: string, b: string) => (a < b ? `${a}|${b}` : `${b}|${a}`);
 
-      // 3) all writes are transactional
-      const createdRows = await this.sequelize.transaction(async (tx: Transaction) => {
-        const now = new Date();
+        // 3) all writes are transactional
+        const createdRows = await this.sequelize.transaction(async (tx: Transaction) => {
+          const now = new Date();
 
-        // 3a) ensure batch exists
-        const found = await this.matchBatchModel.findByPk(batch_id, {
-          transaction: tx,
-          raw: true,
-        });
-        if (!found) {
-          await this.matchBatchModel.create(
-            {
-              id: batch_id,
-              status: MatchBatchStatusEnum.COMPLETED,
-              match_date: todayUtcYYYYMMDD,
-              data: {},
-              created_at: now,
-              updated_at: now,
+          // 3a) ensure batch exists
+          const found = await this.matchBatchModel.findByPk(batch_id, {
+            transaction: tx,
+            raw: true,
+          });
+          if (!found) {
+            await this.matchBatchModel.create(
+              {
+                id: batch_id,
+                status: MatchBatchStatusEnum.COMPLETED,
+                match_date: todayUtcYYYYMMDD,
+                data: {},
+                created_at: now,
+                updated_at: now,
+              },
+              { transaction: tx },
+            );
+          }
+
+          // 3b) load existing pairs for this batch in either orientation
+          const existingPairs = await this.matchModel.findAll({
+            where: {
+              //batch_id,
+              [Op.or]: [
+                { user_a_id: user_id, user_b_id: { [Op.in]: targetIds } },
+                { user_b_id: user_id, user_a_id: { [Op.in]: targetIds } },
+              ],
             },
-            { transaction: tx },
+            attributes: ['user_a_id', 'user_b_id'],
+            raw: true,
+            transaction: tx,
+          });
+
+          const existingSet = new Set<string>(
+            existingPairs.map(e => pairKey(e.user_a_id, e.user_b_id)),
           );
-        }
 
-        // 3b) load existing pairs for this batch in either orientation
-        const existingPairs = await this.matchModel.findAll({
-          where: {
-            //batch_id,
-            [Op.or]: [
-              { user_a_id: user_id, user_b_id: { [Op.in]: targetIds } },
-              { user_b_id: user_id, user_a_id: { [Op.in]: targetIds } },
-            ],
-          },
-          attributes: ['user_a_id', 'user_b_id'],
-          raw: true,
-          transaction: tx,
-        });
+          // 3c) prepare only missing rows; normalize as (A=user_id, B=target)
+          const toInsertTargets = targetIds.filter(tid => !existingSet.has(pairKey(user_id, tid)));
+          this.logger.log({ to_insert_targets: toInsertTargets.length });
 
-        const existingSet = new Set<string>(
-          existingPairs.map(e => pairKey(e.user_a_id, e.user_b_id)),
-        );
+          if (toInsertTargets.length === 0) {
+            return [] as Match[];
+          }
 
-        // 3c) prepare only missing rows; normalize as (A=user_id, B=target)
-        const toInsertTargets = targetIds.filter(tid => !existingSet.has(pairKey(user_id, tid)));
-      this.logger.log({to_insert_targets: toInsertTargets.length})
-      
-      if (toInsertTargets.length === 0) {
-          return [] as Match[];
-        }
+          const rows = toInsertTargets.map(tid => ({
+            batch_id,
+            user_a_id: user_id,
+            user_b_id: tid,
+            user_a_feedback: null,
+            user_b_feedback: null,
+            user_a_persona_compatibility_score: null,
+            user_b_persona_compatibility_score: null,
+            user_a_decision: null,
+            user_b_decision: null,
+            user_a_designation: null,
+            user_b_designation: byId.get(tid) ?? null,
+            user_a_objective: null,
+            user_b_objective: null,
+            ai_remarks_after_chat: null,
+            user_to_user_conversation: false,
+            status: MatchStatusEnum.PENDING,
+            perfect_match: false,
+            created_at: now,
+            updated_at: now,
+          }));
 
-        const rows = toInsertTargets.map(tid => ({
-          batch_id,
-          user_a_id: user_id,
-          user_b_id: tid,
-          user_a_feedback: null,
-          user_b_feedback: null,
-          user_a_persona_compatibility_score: null,
-          user_b_persona_compatibility_score: null,
-          user_a_decision: null,
-          user_b_decision: null,
-          user_a_designation: null,
-          user_b_designation: byId.get(tid) ?? null,
-          user_a_objective: null,
-          user_b_objective: null,
-          ai_remarks_after_chat: null,
-          user_to_user_conversation: false,
-          status: MatchStatusEnum.PENDING,
-          perfect_match: false,
-          created_at: now,
-          updated_at: now,
-        }));
+          const created = await this.matchModel.bulkCreate(rows, {
+            returning: true,
+            transaction: tx,
+          });
 
-        const created = await this.matchModel.bulkCreate(rows, {
-          returning: true,
-          transaction: tx,
-        });
+          // 3d.i) insert activity log (New match found)
+          await this.userActivityLogsService.insertActivityLog(
+            UserActivityEventsEnum.NEW_MATCH_FOUND,
+            user_id,
+            tx,
+          );
 
-        // 3d.i) insert activity log (New match found)
-        await this.userActivityLogsService.insertActivityLog(
-          UserActivityEventsEnum.NEW_MATCH_FOUND,
-          user_id,
-          tx,
-        );
-
-        // 3d.ii) insert activity log (New match found)
-        await Promise.allSettled(
-          toInsertTargets.map(uid =>
-            this.userActivityLogsService.insertActivityLog(
-              UserActivityEventsEnum.NEW_MATCH_FOUND,
-              uid,
-              tx,
+          // 3d.ii) insert activity log (New match found)
+          await Promise.allSettled(
+            toInsertTargets.map(uid =>
+              this.userActivityLogsService.insertActivityLog(
+                UserActivityEventsEnum.NEW_MATCH_FOUND,
+                uid,
+                tx,
+              ),
             ),
-          ),
-        );
-        // daily analytics entry
-        await this.dailyAnalyticsService.bumpToday('matches_total', {
-          by: toInsertTargets.length,
-          transaction: tx,
-        });
+          );
+          // daily analytics entry
+          await this.dailyAnalyticsService.bumpToday('matches_total', {
+            by: toInsertTargets.length,
+            transaction: tx,
+          });
 
-        return created;
-      });
-    }
+          return created;
+        });
+      }
     }
 
     // 4) notify after successful commit (data-only push)
@@ -373,7 +372,7 @@ export class WebhooksService {
     const incoming: InPair[] = [];
     const seenIncoming = new Set<string>();
     const allUserIds = new Set<string>();
-    this.logger.log({matches_length: matches.length})
+    this.logger.log({ matches_length: matches.length });
     if (matches.length > 0) {
       for (const m of matches) {
         const ua = m?.user_a_id?.trim?.();
@@ -467,7 +466,7 @@ export class WebhooksService {
           }));
 
         if (rows.length === 0) return [] as Match[];
-          this.logger.log({rows_length: rows.length})
+        this.logger.log({ rows_length: rows.length });
         const created = await this.matchModel.bulkCreate(rows, {
           returning: true,
           transaction: tx,
@@ -581,7 +580,7 @@ export class WebhooksService {
           },
           { transaction: tx },
         );
-      
+
         /**
          * Prepare message rows
          * --------------------
@@ -616,7 +615,7 @@ export class WebhooksService {
           responder_id,
           tx,
         );
-     
+
         // matches ai accepted/rejected, insert record for daily analytics
         if (Number(compatibility_score) >= 50) {
           await this.dailyAnalyticsService.bumpToday('matches_ai_accepted', {
@@ -643,7 +642,7 @@ export class WebhooksService {
           },
           { where: { id: match_id }, transaction: tx },
         );
-     
+
         return { conversation: conv, savedMessages: created };
       },
     );
@@ -696,7 +695,7 @@ export class WebhooksService {
       'Tap to view conversation.',
       data,
     );
-    this.logger.log({response1})
+    this.logger.log({ response1 });
 
     // Send to responder (user_b)
     const response2 = await this.notificationService.sendToUser(
@@ -705,7 +704,7 @@ export class WebhooksService {
       'Tap to view conversation.',
       data,
     );
-    this.logger.log({response2})
+    this.logger.log({ response2 });
 
     // Return an API-like response to the webhook caller as well
     return {

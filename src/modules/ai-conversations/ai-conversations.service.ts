@@ -120,21 +120,18 @@ export class AiConversationsService {
         },
         timeout: 10_000, // avoid hanging calls
       });
-
+      this.logger.log({
+        response_from_inititate_ai_chat_ai_service: {
+          status: resp.status,
+          data: resp.data,
+        },
+      });
       // Pass-through upstream response (or shape here if you prefer)
       return resp.data;
     } catch (err) {
       const e = err as AxiosError<any>;
       // Log enough details for debugging without leaking secrets
-      this.logger.error(
-        JSON.stringify({
-          url,
-          status: e.response?.status,
-          data: e.response?.data,
-          message: e.message,
-        }),
-        '[AI Initiate Chat] Upstream error',
-      );
+      this.logger.error('[AI Initiate Chat] Upstream error', e.message);
 
       // Map to a clean 502 for callers; include upstream details when available
       throw new BadGatewayException({
@@ -265,7 +262,7 @@ export class AiConversationsService {
         { model: User, as: 'user_b', attributes: ['id', 'first_name', 'last_name'] },
       ],
     });
-   if (!conv) throw new NotFoundException('Conversation not found');
+    if (!conv) throw new NotFoundException('Conversation not found');
 
     // 2) AuthZ: user must be part of this conversation
     const isParticipant = conv.user_a_id === userId || conv.user_b_id === userId;

@@ -77,7 +77,7 @@ export class OnBoardingService {
   // Steps: SELECT * FROM onboarding_sections WHERE is_active=true ORDER BY display_order.
   // ------------------------------------------------------------
   async getOnboardingSectionsData() {
-    this.logger.log(`----- GET ONBOARDING SECTIONS DATA -----`)
+    this.logger.log(`----- GET ONBOARDING SECTIONS DATA -----`);
     const sections: any = await this.onboardingSectionModel.findAll({
       where: { is_active: true },
       attributes: ['id', 'title', 'code', 'description', 'display_order'],
@@ -95,7 +95,7 @@ export class OnBoardingService {
   // Steps: SELECT section + include questions (both must be active) ordered by display_order.
   // ------------------------------------------------------------
   async getOnboardingQuestionsData(sectionId: string) {
-    this.logger.log(`----- GET ONBOARDING QUESTIONS DATA -----`)
+    this.logger.log(`----- GET ONBOARDING QUESTIONS DATA -----`);
     const section = await this.onboardingSectionModel.findOne({
       where: { id: sectionId, is_active: true },
       attributes: ['id', 'title', 'code', 'description', 'display_order'],
@@ -123,8 +123,8 @@ export class OnBoardingService {
   // Return: basic file metadata.
   // ------------------------------------------------------------
   async uploadResume(file: Express.Multer.File, userId?: string) {
-    this.logger.log(`----- UPLOAD RESUME -----`)
-    this.logger.log({user_id: userId})
+    this.logger.log(`----- UPLOAD RESUME -----`);
+    this.logger.log({ user_id: userId });
     const keyPrefix = userId
       ? `2connect/users/resumes/${userId}/`
       : `2connect/users/resumes/userId/`;
@@ -145,7 +145,7 @@ export class OnBoardingService {
         raw: true,
         nest: true,
       });
-      this.logger.log({existing_resume: savedResume})
+      this.logger.log({ existing_resume: savedResume });
       if (savedResume?.id) {
         await this.userDocumentModel.update(
           { url: uploaded.url, title: file.originalname },
@@ -285,8 +285,8 @@ export class OnBoardingService {
    * - { onboarding_status: 'in_progress' | 'completed' }
    */
   async submitOnboardingSection(userId: string, dto: SubmitOnboardingSectionDto) {
-    this.logger.log(`----- SUBMIT ONBOARDING SECTION -----`)
-    this.logger.log({user_id: userId})
+    this.logger.log(`----- SUBMIT ONBOARDING SECTION -----`);
+    this.logger.log({ user_id: userId });
     const { gender, age, objective, bio, linkedin } = await this.validateOnboardingSubmission(dto);
 
     // All writes in a single transaction
@@ -351,7 +351,7 @@ export class OnBoardingService {
       ]);
 
       const progress = (userSections / Math.max(1, totalSections)) * 100;
-      this.logger.log({progress})
+      this.logger.log({ progress });
       if (progress >= 100) {
         userUpdatePayload.onboarding_status = 'completed';
 
@@ -396,8 +396,8 @@ export class OnBoardingService {
    * - true
    */
   async updateOnboardingSection(userId: string, dto: SubmitOnboardingSectionDto) {
-    this.logger.log(`----- UPDATE ONBOARDING SECTION -----`)
-    this.logger.log({user_id: userId})
+    this.logger.log(`----- UPDATE ONBOARDING SECTION -----`);
+    this.logger.log({ user_id: userId });
     const { gender, age, objective, bio, linkedin } = await this.validateOnboardingSubmission(dto);
 
     await this.sequelize.transaction(async (t: Transaction) => {
@@ -453,8 +453,8 @@ export class OnBoardingService {
   // TX Scope: single destroy where user_id=userId.
   // ------------------------------------------------------------
   async resetOnboardingData(userId: string) {
-    this.logger.log(`----- RESET ONBOARDING DATA -----`)
-    this.logger.log({user_id: userId})
+    this.logger.log(`----- RESET ONBOARDING DATA -----`);
+    this.logger.log({ user_id: userId });
     await this.sequelize.transaction(async (t: Transaction) => {
       await this.userOnboardingAnswerModel.destroy({ where: { user_id: userId }, transaction: t });
       await this.userModel.update(
@@ -478,8 +478,8 @@ export class OnBoardingService {
   // Steps: COUNT(*) two tables, return percentage.
   // ------------------------------------------------------------
   async getOnboardingProgress(userId: string) {
-    this.logger.log(`----- GET ONBOARDING PROGRESS -----`)
-    this.logger.log({user_id: userId})
+    this.logger.log(`----- GET ONBOARDING PROGRESS -----`);
+    this.logger.log({ user_id: userId });
     const [totalSections, userSections] = await Promise.all([
       this.onboardingSectionModel.count({ where: { is_active: true } }),
       this.userOnboardingAnswerModel.count({ where: { user_id: userId } }),
@@ -497,8 +497,8 @@ export class OnBoardingService {
   //  3) map + sort by display_order
   // ------------------------------------------------------------
   async getOnboardingAnswersData(userId: string) {
-    this.logger.log(`----- GET ONBOARDING ANSWERS DATA -----`)
-    this.logger.log({user_id: userId})
+    this.logger.log(`----- GET ONBOARDING ANSWERS DATA -----`);
+    this.logger.log({ user_id: userId });
     const rows = await this.userOnboardingAnswerModel.findAll({
       where: { user_id: userId },
       attributes: ['section_id', 'answer'],
@@ -589,8 +589,8 @@ export class OnBoardingService {
   // TX: no DB writes here; external call only.
   // ------------------------------------------------------------
   async requestAiSummary(userId: string) {
-    this.logger.log(`----- REQUEST AI SUMMARY -----`)
-    this.logger.log({user_id: userId})
+    this.logger.log(`----- REQUEST AI SUMMARY -----`);
+    this.logger.log({ user_id: userId });
     // 0) Enforce weekly per-user limit before any heavy work
     await this.assertWeeklySummaryLimit(userId);
 
@@ -679,8 +679,8 @@ export class OnBoardingService {
   private async assertWeeklySummaryLimit(userId: string): Promise<void> {
     // 1) Read limit from env, fallback to 5 if not set or invalid
     const limitFromEnv = Number(process.env.PERSONAS_PER_WEEK);
-    const weeklyLimit = Number.isFinite(limitFromEnv) && limitFromEnv > 0 ? limitFromEnv : 5;
-
+    const weeklyLimit = Number.isFinite(limitFromEnv) && limitFromEnv > 0 ? limitFromEnv + 1 : 5;
+    this.logger.log({ weekly_limit: weeklyLimit });
     // 2) Define "week window" as last 7 days from now
     const now = new Date();
     const weekAgo = new Date();
@@ -695,7 +695,7 @@ export class OnBoardingService {
         },
       },
     });
-    this.logger.log({ used_this_week: usedThisWeek });
+    this.logger.log({ summary_limit_used_this_week: usedThisWeek });
     this.logger.log({ user_id: userId });
     // 4) If quota reached, block the request
     if (usedThisWeek >= weeklyLimit) {
@@ -716,7 +716,7 @@ export class OnBoardingService {
   async approveAiSummary(userId: string, summaryId: string) {
     this.logger.log('------- APPROVE AI SUMMARY ----------');
     this.logger.log({ timestamp: new Date(Date.now()) });
-    this.logger.log({user_id: userId})
+    this.logger.log({ user_id: userId });
     const aiServiceUrl = process.env.AI_SERVICE_URL || 'http';
     if (!aiServiceUrl) {
       throw new InternalServerErrorException('AI service URL not configured');
@@ -727,7 +727,7 @@ export class OnBoardingService {
       attributes: ['id', 'onboarding_status', 'has_requested_matches'],
       raw: true,
     });
-
+    this.logger.log({ user });
     try {
       if (user && !user.has_requested_matches) {
         const resp = await axios.post(

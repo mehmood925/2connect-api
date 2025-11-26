@@ -25,14 +25,11 @@ export class SchedulerService {
     timeZone: 'UTC',
   })
   async matchesFoundEmilCron() {
-    this.logger.log(`=+=+=+=+=+ MATCHES SUMMARY CRON =+=+=+=+=+`)
+    this.logger.log(`=+=+=+=+=+ MATCHES SUMMARY CRON =+=+=+=+=+`);
     // Optional: safety log so you can verify config at runtime
-    this.logger.debug(
-      `matchesFoundEmilCron triggered. interval_days=${EMAIL_JOB_EXECUTION_TIME_IN_DAYS}`,
-    );
+    this.logger.debug(`interval_days = ${EMAIL_JOB_EXECUTION_TIME_IN_DAYS}`);
 
     try {
-      this.logger.debug(`cron job matchesFoundEmilCron : ${Date.now()}`);
       await this.mailService.enqueueWeeklyMatchSummaryEmails(
         Number(EMAIL_JOB_EXECUTION_TIME_IN_DAYS),
       );
@@ -42,14 +39,13 @@ export class SchedulerService {
     }
   }
 
-  @Cron('0 * * * * *', {
+  @Cron('0 0 */3 * * *', {
     // every 3 hours
     timeZone: 'UTC',
   })
   async matchingCycleCron() {
-    this.logger.log(`=+=+=+=+=+ TRIGGER MATCH CYCLE CRON =+=+=+=+=+`)
+    this.logger.log(`=+=+=+=+=+ TRIGGER MATCH CYCLE CRON =+=+=+=+=+`);
     try {
-      this.logger.debug(`Running daily match cycle cron at: ${new Date().toISOString()}`);
       await this.aiService.triggerMatchCycle();
       this.logger.debug(`Match cycle triggered`);
     } catch (error: any) {

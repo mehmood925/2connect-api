@@ -201,7 +201,6 @@ export class AuthService {
         CodeTypeEnum.EMAIL_VERIFICATION,
         t,
       );
-      this.logger.log({ verification_code: verificationCode });
       // 3) Consume code (guarded update)
       await this.consumeCode(verificationCode, t);
 
@@ -268,7 +267,6 @@ export class AuthService {
       raw: true,
       nest: true,
     });
-    this.logger.log({ verification_code: verificationCode });
     // 4) Reject if not found or expired
     if (!verificationCode) throw new BadRequestException('Invalid or expired code');
     return verificationCode;
@@ -474,10 +472,10 @@ export class AuthService {
         user.id,
         t,
       );
+      this.logger.log({ user_is_email_verified: user.is_email_verified });
 
       // 5) If not verified yet: issue OTP and bump analytics
       if (user.is_email_verified === false) {
-        this.logger.log({ user_is_email_verified: user.is_email_verified });
         //  Invalidate any existing active codes (same transaction)
         await this.invalidateOldCodes(user.id, CodeTypeEnum.EMAIL_VERIFICATION, t);
 
@@ -555,7 +553,7 @@ export class AuthService {
     let family_name = '';
     let email_verified = false;
     let picture = '';
-    let googleData: any;
+    // let googleData: any;
 
     if (isJwt) {
       // 1a) Verify ID token path
@@ -563,12 +561,11 @@ export class AuthService {
         idToken: token,
         audience: allowedClientIds,
       });
-      this.logger.log({ ticket });
       const payload = ticket.getPayload();
       this.logger.log({ payload });
       if (!payload?.email) throw new GoogleAuthException();
 
-      googleData = payload;
+      // googleData = payload;
       email = payload.email;
       given_name = payload.given_name || '';
       family_name = payload.family_name || '';
@@ -589,7 +586,7 @@ export class AuthService {
 
       const profile = await resp.json();
       this.logger.log({ profile });
-      googleData = profile;
+      // googleData = profile;
       email = profile.email;
       given_name = profile.given_name || '';
       family_name = profile.family_name || '';
@@ -619,7 +616,7 @@ export class AuthService {
         nest: true,
         transaction: t,
       });
-      this.logger.log({ user_from_db: user });
+      this.logger.log({ existing_user: user });
       // 2b) Create new Google user if not found
       if (!user) {
         const userRole = await this.roleModel.findOne({
@@ -762,7 +759,7 @@ export class AuthService {
         CodeTypeEnum.PASSWORD_RESET,
         t,
       );
-      this.logger.log({ verification_code: verificationCode });
+
       // 3) Consume code atomically
       await this.consumeCode(verificationCode, t);
 

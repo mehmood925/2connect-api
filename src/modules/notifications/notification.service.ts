@@ -48,7 +48,7 @@ export class NotificationService {
     });
 
     // Log existing row for traceability
-    this.logger.log({ fcm_token_found: row });
+    this.logger.log({ existing_fcm_token: row });
 
     // If no record exists, create one with the provided token
     if (!row) {

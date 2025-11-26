@@ -110,8 +110,7 @@ export class MailService {
     textFallback?: string;
     logContext?: string; // optional tag for logs (e.g. 'verify-email')
   }): Promise<boolean> {
-    this.logger.log(`SEND MAIL`);
-    this.logger.log({ params });
+    this.logger.log(`??? SEND MAIL ???`);
     const { to, subject, html, textFallback, logContext } = params;
 
     // 1) Make sure transporter exists (lazy init, reused for all emails)

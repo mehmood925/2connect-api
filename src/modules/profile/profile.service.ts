@@ -47,9 +47,9 @@ export class ProfileService {
    * Output: User object (without password) or 400 if not found.
    */
   async getProfileData(userId: string) {
-    this.logger.log(`----- GET PROFILE DATA -----`)
-    this.logger.log({user_id: userId})
-    
+    this.logger.log(`----- GET PROFILE DATA -----`);
+    this.logger.log({ user_id: userId });
+
     return this.sequelize.transaction(
       { isolationLevel: Transaction.ISOLATION_LEVELS.READ_COMMITTED },
       async t => {
@@ -81,8 +81,8 @@ export class ProfileService {
    * Output: true on success.
    */
   async updateProfileData(userId: string, dto: UpdateProfileDto) {
-    this.logger.log(`----- UPDATE PROFILE DATA -----`)
-    this.logger.log({user_id: userId})
+    this.logger.log(`----- UPDATE PROFILE DATA -----`);
+    this.logger.log({ user_id: userId });
     await this.sequelize.transaction(async t => {
       await this.userModel.update(dto, {
         where: { id: userId },
@@ -106,8 +106,8 @@ export class ProfileService {
    * Output: true on success.
    */
   async updateProfileAvatar(userId: string, dto: UpdateAvatarDto) {
-    this.logger.log(`----- UPDATE PROFILE AVATAR -----`)
-    this.logger.log({user_id: userId})
+    this.logger.log(`----- UPDATE PROFILE AVATAR -----`);
+    this.logger.log({ user_id: userId });
     await this.sequelize.transaction(async t => {
       await this.userModel.update(
         { avatar: dto.url },
@@ -128,8 +128,8 @@ export class ProfileService {
    * Output: { url, key, size, contentType } for uploaded file.
    */
   async uploadAvatar(file: Express.Multer.File, userId?: string) {
-    this.logger.log(`----- UPLOAD AVATAR -----`)
-    this.logger.log({user_id: userId})
+    this.logger.log(`----- UPLOAD AVATAR -----`);
+    this.logger.log({ user_id: userId });
     const keyPrefix = userId
       ? `2connect/users/avatars/${userId}/`
       : `2connect/users/avatars/userId/`;
@@ -162,8 +162,8 @@ export class ProfileService {
    * Output: true on success (throws if S3 delete fails).
    */
   async deleteProfileAvatar(url: string, userId?: string) {
-    this.logger.log(`----- DELETE PROFILE AVATAR -----`)
-    this.logger.log({user_id: userId})
+    this.logger.log(`----- DELETE PROFILE AVATAR -----`);
+    this.logger.log({ user_id: userId });
     await this.sequelize.transaction(async t => {
       await this.userModel.update(
         { avatar: null },
@@ -187,8 +187,8 @@ export class ProfileService {
    * Output: Summary record with parsed summary, or null if none.
    */
   async getSummary(userId: string) {
-    this.logger.log(`----- GET SUMMARY -----`)
-    this.logger.log({user_id: userId})
+    this.logger.log(`----- GET SUMMARY -----`);
+    this.logger.log({ user_id: userId });
     return this.sequelize.transaction(
       { isolationLevel: Transaction.ISOLATION_LEVELS.READ_COMMITTED },
       async t => {

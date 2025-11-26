@@ -1472,7 +1472,7 @@ export class DashboardService {
    */
   async countMatchesByStatus(userId: string, dto: CountMatchesDto | CountAgentReviewMatchesDto) {
     this.logger.log(`----- COUNT MATCHES BY STATUS -----`);
-    this.logger.log({user_id:  userId });
+    this.logger.log({ user_id: userId });
     const dateWhere = this.buildDateWhere(dto);
     const countByBranches = async (branches: WhereOptions[]): Promise<number> =>
       branches.length ? this.matchModel.count({ where: { [Op.or]: branches } }) : 0;
