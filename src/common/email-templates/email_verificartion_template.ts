@@ -42,7 +42,7 @@ export const VerifyEmailTemplate = `<!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0
                     width="100"
                     height="15"
                     alt="2Connect"
-                    style="display:block; border:0; height:auto; width:100%; max-width:100%; margin:0;"
+                    style="display:block; border:0; height:auto; width:100%; max-width:100px; margin:0;"
                   />
                 </td>
               </tr>
