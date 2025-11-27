@@ -61,6 +61,27 @@ export class MailService {
   // Small helpers to inject values into HTML templates
   // ---------------------------------------------------------------------------
 
+  private injectS3Url(template: string): string {
+    if (!template) return '';
+    const S3_PUBLIC_URL = process.env.S3_PUBLIC_URL || '';
+    return template.replace(/{{\s*s3_public_url\s*}}/gi, S3_PUBLIC_URL);
+  }
+
+  private injectSOcialMediaAndOfficialUrls(template: string): string {
+    if (!template) return '';
+    const INSTAGRAM_URL = process.env.INSTAGRAM_URL || '';
+    const TWITTER_URL = process.env.TWITTER_URL || '';
+    const FACEBOOK_URL = process.env.FACEBOOK_URL || '';
+    const TERMS_AND_CONDITIONS_URL = process.env.TERMS_AND_CONDITIONS_URL || '';
+    const PRIVACY_POLICY_URL = process.env.PRIVACY_POLICY_URL || '';
+    let html = template.replace(/{{\s*instagram_url\s*}}/gi, INSTAGRAM_URL);
+    html = html.replace(/{{\s*twitter_url\s*}}/gi, TWITTER_URL);
+    html = html.replace(/{{\s*facebook_url\s*}}/gi, FACEBOOK_URL);
+    html = html.replace(/{{\s*terms_url\s*}}/gi, TERMS_AND_CONDITIONS_URL);
+    html = html.replace(/{{\s*privacy_url\s*}}/gi, PRIVACY_POLICY_URL);
+    return html;
+  }
+
   /** Replace {{code}} (any case) with provided code */
   private injectCode(template: string, code: string): string {
     if (!template) return '';
@@ -173,16 +194,16 @@ export class MailService {
   }): Promise<boolean> {
     const { to, subject, html, textFallback, logContext } = params;
     const tag = logContext ? `[${logContext}] ` : '';
-  
+
     this.logger.log(`${tag}Preparing to send email via SES to: ${to}`);
     console.log(`${tag}Preparing to send email via SES to:`, to);
-  
+
     // 1) Build text fallback
     const text =
       textFallback ||
       stripHtml(html) ||
       `${this.appName} notification. If you cannot view HTML, please open the app.`;
-  
+
     // 2) Prepare SES request
     const payload = {
       FromEmailAddress: this.fromEmail,
@@ -197,7 +218,7 @@ export class MailService {
         },
       },
     };
-  
+
     // Log payload (safe parts only)
     this.logger.log(`${tag}SES Payload:`, {
       to,
@@ -209,49 +230,45 @@ export class MailService {
       from: this.fromEmail,
       subject,
     });
-  
+
     const cmd = new SendEmailCommand(payload);
-  
+
     try {
       const res = await this.ses.send(cmd);
-  
+
       // Log the entire response to inspect
       this.logger.log(`${tag}SES SendEmail Response:`, res);
       console.log(`${tag}SES SendEmail Response FULL →`, JSON.stringify(res, null, 2));
-  
+
       // Log important fields separately
       this.logger.log(`${tag}SES MessageId: ${res.MessageId}`);
       console.log(`${tag}SES MessageId:`, res.MessageId);
-  
+
       if (!res.MessageId) {
         this.logger.error(`${tag}SES returned no MessageId — email may NOT have been sent.`);
         console.error(`${tag}SES returned no MessageId — email may NOT have been sent.`);
         return false;
       }
-  
+
       this.logger.log(`${tag}Email successfully handed to SES for delivery.`);
       console.log(`${tag}Email successfully handed to SES for delivery.`);
       return true;
     } catch (err) {
       const error = err as Error;
-  
-      this.logger.error(
-        `${tag}SES email send FAILED: ${error.message}`,
-        error.stack,
-      );
+
+      this.logger.error(`${tag}SES email send FAILED: ${error.message}`, error.stack);
       console.error(`${tag}SES email send FAILED — FULL ERROR:`, error);
-  
+
       // Also log AWS error codes if available
       // like MessageRejected, AccessDenied, AddressNotVerified, etc.
       if ((err as any).$metadata) {
         console.error(`${tag}SES Error Metadata:`, (err as any).$metadata);
       }
-  
+
       return false;
     }
   }
-  
-  
+
   /**
    * Send account verification email.
    */
@@ -259,8 +276,9 @@ export class MailService {
     this.logger.log(`SEND ACCOUNT VERIFICATION EMAIL`);
     this.logger.log({ email });
     this.logger.log({ code });
-    const html = this.injectCode(VerifyEmailTemplate, code);
-
+    let html = this.injectCode(VerifyEmailTemplate, code);
+    html = this.injectS3Url(html);
+    html = this.injectSOcialMediaAndOfficialUrls(html);
     const textFallback =
       stripHtml(html) ||
       `${this.appName} verification code: ${code}. If you cannot view HTML, use this code in the app.`;
@@ -284,7 +302,9 @@ export class MailService {
     this.logger.log({ email });
     this.logger.log({ code });
 
-    const html = this.injectCode(forgotPasswordTemplate, code);
+    let html = this.injectCode(forgotPasswordTemplate, code);
+    html = this.injectS3Url(html);
+    html = this.injectSOcialMediaAndOfficialUrls(html);
 
     const textFallback =
       stripHtml(html) ||
@@ -317,6 +337,8 @@ export class MailService {
     let html = this.injectApproverName(newApprovalTemplate, approver_name);
     html = this.injectName(html, name);
     html = this.injectUrl(html);
+    html = this.injectS3Url(html);
+    html = this.injectSOcialMediaAndOfficialUrls(html);
 
     const textFallback =
       stripHtml(html) ||
@@ -350,6 +372,8 @@ export class MailService {
 
     let html = this.buildWeeklyMatchSummaryHtml(firstName, count, plural);
     html = this.injectUrl(html);
+    html = this.injectS3Url(html);
+    html = this.injectSOcialMediaAndOfficialUrls(html);
 
     const textFallback =
       stripHtml(html) ||
@@ -399,6 +423,8 @@ export class MailService {
     let html = (newMessageTemplate || '').replace(/{{\s*name\s*}}/gi, receiver_name || '');
     html = this.injectUrl(html);
     html = this.injectSender(html, sender_name);
+    html = this.injectS3Url(html);
+    html = this.injectSOcialMediaAndOfficialUrls(html);
 
     const textFallback =
       stripHtml(html) ||
@@ -433,7 +459,8 @@ export class MailService {
 
     const now = new Date();
     const xDaysAgo = new Date(
-      now.getTime() - Number(EMAIL_JOB_EXECUTION_TIME_IN_DAYS) * 24 * 60 * 60 * 1000,
+      //now.getTime() - Number(EMAIL_JOB_EXECUTION_TIME_IN_DAYS) * 24 * 60 * 60 * 1000,
+      now.getTime() - 60 * 60 * 1000,
     );
 
     const matchWhere: WhereOptions = {

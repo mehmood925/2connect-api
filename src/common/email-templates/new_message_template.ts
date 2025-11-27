@@ -420,7 +420,7 @@ export const newMessageTemplate = `<!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 
                                                                                     width="100"
                                                                                     height="15"
                                                                                     alt=""
-                                                                                    src="./images/logo.png"
+                                                                                    src="{{s3_public_url}}logo.png"
                                                                                   />
                                                                                 </div>
                                                                               </td>
@@ -620,7 +620,7 @@ export const newMessageTemplate = `<!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 
                                                     width="56"
                                                     height="55.50442477876106"
                                                     alt=""
-                                                    src="./images/chat.png"
+                                                    src="{{s3_public_url}}chat.png"
                                                   />
                                                 </div>
                                               </td>
@@ -971,7 +971,7 @@ export const newMessageTemplate = `<!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 
                                                         </td>
                                                         <td>
                                                           <img
-                                                            src="./images/arrow.png"
+                                                            src="{{s3_public_url}}arrow.png"
                                                             width="24"
                                                             height="24"
                                                             style="display: block"
@@ -1235,7 +1235,7 @@ export const newMessageTemplate = `<!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 
                                                             <tr>
                                                               <td class="t80">
                                                                 <a
-                                                                  href="https://www.instagram.com/"
+                                                                  href="{{instagram_url}}"
                                                                   target="_blank"
                                                                   style="
                                                                     font-size: 0px;
@@ -1254,7 +1254,7 @@ export const newMessageTemplate = `<!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 
                                                                     width="24"
                                                                     height="24"
                                                                     alt=""
-                                                                    src="./images/instagram.png"
+                                                                    src="{{s3_public_url}}instagram.png"
                                                                   />
                                                                 </a>
                                                               </td>
@@ -1286,7 +1286,7 @@ export const newMessageTemplate = `<!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 
                                                             <tr>
                                                               <td class="t85">
                                                                 <a
-                                                                  href="https://twitter.com/"
+                                                                  href="{{twitter_url}}"
                                                                   target="_blank"
                                                                   style="
                                                                     font-size: 0px;
@@ -1305,7 +1305,7 @@ export const newMessageTemplate = `<!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 
                                                                     width="24"
                                                                     height="24"
                                                                     alt=""
-                                                                    src="./images/twitter.png"
+                                                                    src="{{s3_public_url}}twitter.png"
                                                                   />
                                                                 </a>
                                                               </td>
@@ -1335,7 +1335,7 @@ export const newMessageTemplate = `<!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 
                                                             <tr>
                                                               <td class="t90">
                                                                 <a
-                                                                  href="https://www.facebook.com/"
+                                                                  href="{{facebook_url}}"
                                                                   target="_blank"
                                                                   style="
                                                                     font-size: 0px;
@@ -1354,7 +1354,7 @@ export const newMessageTemplate = `<!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 
                                                                     width="24"
                                                                     height="24"
                                                                     alt=""
-                                                                    src="./images/facebook.png"
+                                                                    src="{{s3_public_url}}facebook.png"
                                                                   />
                                                                 </a>
                                                               </td>
@@ -1673,7 +1673,7 @@ export const newMessageTemplate = `<!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 
                                                             <tr>
                                                               <td class="t120">
                                                                 <a
-                                                                  href=""
+                                                                  href="{{privacy_url}}"
                                                                   class="t119"
                                                                   style="
                                                                     margin: 0;
@@ -1727,7 +1727,7 @@ export const newMessageTemplate = `<!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 
                                                             <tr>
                                                               <td class="t125">
                                                                 <a
-                                                                  href=""
+                                                                  href="{{terms_url}}"
                                                                   class="t124"
                                                                   style="
                                                                     margin: 0;

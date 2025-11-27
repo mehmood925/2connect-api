@@ -21,13 +21,15 @@ export class SchedulerService {
    *   N = 1 -> "0 0 0 * * *"  (every day at midnight)
    *   N = 3 -> '0 0 0 *'/'3 * *" (every 3rd day at midnight)
    */
-  @Cron(EMAIL_JOB_CRON_EXPRESSION, {
+  //@Cron(EMAIL_JOB_CRON_EXPRESSION, {
+  @Cron('0 30 * * * *', {
     timeZone: 'UTC',
   })
   async matchesFoundEmilCron() {
     this.logger.log(`=+=+=+=+=+ MATCHES SUMMARY CRON =+=+=+=+=+`);
     // Optional: safety log so you can verify config at runtime
-    this.logger.debug(`interval_days = ${EMAIL_JOB_EXECUTION_TIME_IN_DAYS}`);
+    // this.logger.debug(`interval_days = ${EMAIL_JOB_EXECUTION_TIME_IN_DAYS}`);
+    this.logger.debug(`interval_hours = 1`); //${EMAIL_JOB_EXECUTION_TIME_IN_DAYS}`);
 
     try {
       await this.mailService.enqueueWeeklyMatchSummaryEmails(
@@ -39,8 +41,8 @@ export class SchedulerService {
     }
   }
 
-  @Cron('0 0 */3 * * *', {
-    // every 3 hours
+  @Cron('0 0 */1 * * *', {
+    // every 1 hours
     timeZone: 'UTC',
   })
   async matchingCycleCron() {

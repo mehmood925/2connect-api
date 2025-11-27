@@ -34,6 +34,32 @@ export const forgotPasswordTemplate = `<!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 
             <!-- Card -->
             <table role="presentation" cellpadding="0" cellspacing="0" border="0" width="600" class="container" style="width:600px; max-width:600px; background:#ffffff; border:1px solid #F4F2FD; border-radius:16px; box-shadow:0 1px 4px rgba(25,13,87,0.04);">
 
+              <!-- NEW: Logo row -->
+              <tr>
+                <td class="px" align="left" style="padding:20px 24px 0 24px;">
+                  <img
+                    src="{{s3_public_url}}logo.png"
+                    width="100"
+                    height="15"
+                    alt="2Connect"
+                    style="display:block; border:0; height:auto; width:100%; max-width:100%; margin:0;"
+                  />
+                </td>
+              </tr>
+
+              <!-- NEW: Chat icon row -->
+              <tr>
+                <td class="px" align="center" style="padding:24px 24px 0 24px;">
+                  <img
+                    src="{{s3_public_url}}chat.png"
+                    width="56"
+                    height="56"
+                    alt=""
+                    style="display:block; border:0; height:auto; width:56px; max-width:100%; margin:0;"
+                  />
+                </td>
+              </tr>
+
               <!-- Title (icon removed) -->
               <tr>
                 <td class="px" align="center" style="padding:28px 24px 0 24px;">
@@ -80,6 +106,49 @@ export const forgotPasswordTemplate = `<!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 
 
               <!-- Spacer -->
               <tr><td style="height:20px; line-height:20px; font-size:20px;">&nbsp;</td></tr>
+
+              <!-- NEW: Social icons row -->
+              <tr>
+                <td class="px" align="center" style="padding:0 24px 8px 24px;">
+                  <table role="presentation" cellpadding="0" cellspacing="0" border="0" align="center" style="margin:0 auto;">
+                    <tr>
+                      <td style="padding:0 6px;">
+                        <a href="{{instagram_url}}" target="_blank" style="font-size:0;">
+                          <img
+                            src="{{s3_public_url}}instagram.png"
+                            width="24"
+                            height="24"
+                            alt="Instagram"
+                            style="display:block; border:0; height:auto; width:24px; max-width:100%; margin:0;"
+                          />
+                        </a>
+                      </td>
+                      <td style="padding:0 6px;">
+                        <a href="{{twitter_url}}" target="_blank" style="font-size:0;">
+                          <img
+                            src="{{s3_public_url}}twitter.png"
+                            width="24"
+                            height="24"
+                            alt="Twitter"
+                            style="display:block; border:0; height:auto; width:24px; max-width:100%; margin:0;"
+                          />
+                        </a>
+                      </td>
+                      <td style="padding:0 6px;">
+                        <a href="{{facebook_url}}" target="_blank" style="font-size:0;">
+                          <img
+                            src="{{s3_public_url}}facebook.png"
+                            width="24"
+                            height="24"
+                            alt="Facebook"
+                            style="display:block; border:0; height:auto; width:24px; max-width:100%; margin:0;"
+                          />
+                        </a>
+                      </td>
+                    </tr>
+                  </table>
+                </td>
+              </tr>
 
               <!-- Footer (short) -->
               <tr>
