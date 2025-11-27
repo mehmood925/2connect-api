@@ -103,67 +103,155 @@ export class MailService {
    * Future: you can switch this to SES (or any other provider) by only
    *         changing the logic in this function.
    */
-  private async sendEmail(params: {
-    to: string;
-    subject: string;
-    html: string;
-    textFallback?: string;
-    logContext?: string; // optional tag for logs (e.g. 'verify-email')
-  }): Promise<boolean> {
-    this.logger.log(`??? SEND MAIL ???`);
-    const { to, subject, html, textFallback, logContext } = params;
+  // private async sendEmail(params: {
+  //   to: string;
+  //   subject: string;
+  //   html: string;
+  //   textFallback?: string;
+  //   logContext?: string; // optional tag for logs (e.g. 'verify-email')
+  // }): Promise<boolean> {
+  //   this.logger.log(`??? SEND MAIL ???`);
+  //   const { to, subject, html, textFallback, logContext } = params;
 
-    // 1) Make sure transporter exists (lazy init, reused for all emails)
-    if (!this.gmailTransporter) {
-      const user = this.config.get<string>('GMAIL_USER');
-      const pass = this.config.get<string>('GMAIL_APP_PASSWORD');
+  //   // 1) Make sure transporter exists (lazy init, reused for all emails)
+  //   if (!this.gmailTransporter) {
+  //     const user = this.config.get<string>('GMAIL_USER');
+  //     const pass = this.config.get<string>('GMAIL_APP_PASSWORD');
 
-      if (!user || !pass) {
-        this.logger.error(
-          'Gmail creds missing. Set GMAIL_USER and GMAIL_APP_PASSWORD before sending emails.',
-        );
-        return false;
-      }
+  //     if (!user || !pass) {
+  //       this.logger.error(
+  //         'Gmail creds missing. Set GMAIL_USER and GMAIL_APP_PASSWORD before sending emails.',
+  //       );
+  //       return false;
+  //     }
 
-      this.gmailTransporter = nodemailer.createTransport({
-        service: 'gmail',
-        auth: { user, pass }, // Google App Password (NOT normal password)
-      });
-    }
+  //     this.gmailTransporter = nodemailer.createTransport({
+  //       service: 'gmail',
+  //       auth: { user, pass }, // Google App Password (NOT normal password)
+  //     });
+  //   }
 
-    const fromAddress =
-      this.config.get<string>('GMAIL_FROM') || this.config.get<string>('GMAIL_USER')!;
-    this.logger.log({ from_address: fromAddress });
-    // 2) Decide text version (fallback)
-    const text =
-      textFallback ||
-      stripHtml(html) ||
-      `${this.appName} notification. If you cannot view HTML, please open the app.`;
+  //   const fromAddress =
+  //     this.config.get<string>('GMAIL_FROM') || this.config.get<string>('GMAIL_USER')!;
+  //   this.logger.log({ from_address: fromAddress });
+  //   // 2) Decide text version (fallback)
+  //   const text =
+  //     textFallback ||
+  //     stripHtml(html) ||
+  //     `${this.appName} notification. If you cannot view HTML, please open the app.`;
 
-    // 3) Send email (single place)
-    try {
-      const info = await this.gmailTransporter.sendMail({
-        from: fromAddress,
-        to,
-        subject,
-        html,
-        text,
-      });
+  //   // 3) Send email (single place)
+  //   try {
+  //     const info = await this.gmailTransporter.sendMail({
+  //       from: fromAddress,
+  //       to,
+  //       subject,
+  //       html,
+  //       text,
+  //     });
 
-      const tag = logContext ? `[${logContext}] ` : '';
-      this.logger.log(`${tag}Email sent: ${info.messageId} to ${to}`);
-      return true;
-    } catch (err) {
-      const tag = logContext ? `[${logContext}] ` : '';
-      this.logger.error(`${tag}Email send failed`, err as Error);
-      return false;
-    }
-  }
+  //     const tag = logContext ? `[${logContext}] ` : '';
+  //     this.logger.log(`${tag}Email sent: ${info.messageId} to ${to}`);
+  //     return true;
+  //   } catch (err) {
+  //     const tag = logContext ? `[${logContext}] ` : '';
+  //     this.logger.error(`${tag}Email send failed`, err as Error);
+  //     return false;
+  //   }
+  // }
 
   // ---------------------------------------------------------------------------
   // PUBLIC API: each method only builds template + subject, then calls sendEmail
   // ---------------------------------------------------------------------------
 
+  private async sendEmail(params: {
+    to: string;
+    subject: string;
+    html: string;
+    textFallback?: string;
+    logContext?: string;
+  }): Promise<boolean> {
+    const { to, subject, html, textFallback, logContext } = params;
+    const tag = logContext ? `[${logContext}] ` : '';
+  
+    this.logger.log(`${tag}Preparing to send email via SES to: ${to}`);
+    console.log(`${tag}Preparing to send email via SES to:`, to);
+  
+    // 1) Build text fallback
+    const text =
+      textFallback ||
+      stripHtml(html) ||
+      `${this.appName} notification. If you cannot view HTML, please open the app.`;
+  
+    // 2) Prepare SES request
+    const payload = {
+      FromEmailAddress: this.fromEmail,
+      Destination: { ToAddresses: [to] },
+      Content: {
+        Simple: {
+          Subject: { Data: subject, Charset: 'UTF-8' },
+          Body: {
+            Html: { Data: html, Charset: 'UTF-8' },
+            Text: { Data: text, Charset: 'UTF-8' },
+          },
+        },
+      },
+    };
+  
+    // Log payload (safe parts only)
+    this.logger.log(`${tag}SES Payload:`, {
+      to,
+      from: this.fromEmail,
+      subject,
+    });
+    console.log(`${tag}SES Payload:`, {
+      to,
+      from: this.fromEmail,
+      subject,
+    });
+  
+    const cmd = new SendEmailCommand(payload);
+  
+    try {
+      const res = await this.ses.send(cmd);
+  
+      // Log the entire response to inspect
+      this.logger.log(`${tag}SES SendEmail Response:`, res);
+      console.log(`${tag}SES SendEmail Response FULL →`, JSON.stringify(res, null, 2));
+  
+      // Log important fields separately
+      this.logger.log(`${tag}SES MessageId: ${res.MessageId}`);
+      console.log(`${tag}SES MessageId:`, res.MessageId);
+  
+      if (!res.MessageId) {
+        this.logger.error(`${tag}SES returned no MessageId — email may NOT have been sent.`);
+        console.error(`${tag}SES returned no MessageId — email may NOT have been sent.`);
+        return false;
+      }
+  
+      this.logger.log(`${tag}Email successfully handed to SES for delivery.`);
+      console.log(`${tag}Email successfully handed to SES for delivery.`);
+      return true;
+    } catch (err) {
+      const error = err as Error;
+  
+      this.logger.error(
+        `${tag}SES email send FAILED: ${error.message}`,
+        error.stack,
+      );
+      console.error(`${tag}SES email send FAILED — FULL ERROR:`, error);
+  
+      // Also log AWS error codes if available
+      // like MessageRejected, AccessDenied, AddressNotVerified, etc.
+      if ((err as any).$metadata) {
+        console.error(`${tag}SES Error Metadata:`, (err as any).$metadata);
+      }
+  
+      return false;
+    }
+  }
+  
+  
   /**
    * Send account verification email.
    */
