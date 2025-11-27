@@ -298,9 +298,11 @@ export class DashboardService {
 
       const isUserA = match.user_a_id === userId;
       this.logger.log({ is_user_a: isUserA });
+
       const myField = isUserA ? 'user_a_decision' : 'user_b_decision';
-      let otherUserId;
-      let thisUserId;
+
+      let otherUserId: string;
+      let thisUserId: string;
       if (isUserA) {
         otherUserId = match.user_b_id;
         thisUserId = match.user_a_id;
@@ -308,6 +310,7 @@ export class DashboardService {
         otherUserId = match.user_a_id;
         thisUserId = match.user_b_id;
       }
+
       // 2) Only allow decision if still pending
       if (
         match[myField] !== MatchStatusEnum.PENDING &&
@@ -335,24 +338,20 @@ export class DashboardService {
       );
       if (affected !== 1) throw new BadRequestException('Failed to update decision');
 
-      // daily analytics entry
+      // daily analytics entry per user decision
       if (decision === DecideMatchEnum.DECLINED) {
         await this.dailyAnalyticsService.bumpToday('matches_declined', { by: 1, transaction: tx });
       } else if (decision === DecideMatchEnum.APPROVED) {
         await this.dailyAnalyticsService.bumpToday('matches_approved', { by: 1, transaction: tx });
       }
 
-      // 4) Reload to compute overall status
+      // 4) Reload to compute overall status using fresh decisions
       const updated = await this.matchModel.findByPk(matchId, {
         transaction: tx,
         lock: tx.LOCK.UPDATE,
       });
       if (!updated) throw new BadRequestException('Match not found after update');
 
-      // Resolve final match.status:
-      // - If declined
-      // - If both approved → approved
-      // - Else keep pending
       const a = updated.user_a_decision as MatchStatusEnum;
       const b = updated.user_b_decision as MatchStatusEnum;
 
@@ -361,7 +360,7 @@ export class DashboardService {
       if (a === MatchStatusEnum.DECLINED || b === MatchStatusEnum.DECLINED) {
         finalStatus = MatchStatusEnum.DECLINED;
 
-        // insert record for daily analytics
+        // aggregate-level analytics (final match declined)
         await this.dailyAnalyticsService.bumpToday('matches_declined', {
           by: 1,
           transaction: tx,
@@ -369,7 +368,7 @@ export class DashboardService {
       } else if (a === MatchStatusEnum.APPROVED && b === MatchStatusEnum.APPROVED) {
         finalStatus = MatchStatusEnum.APPROVED;
 
-        // insert record for daily analytics
+        // aggregate-level analytics (final match approved)
         await this.dailyAnalyticsService.bumpToday('matches_approved', {
           by: 1,
           transaction: tx,
@@ -377,7 +376,9 @@ export class DashboardService {
       } else {
         finalStatus = MatchStatusEnum.PENDING;
       }
+
       this.logger.log({ match_status: finalStatus });
+
       if (finalStatus !== updated.status) {
         await this.matchModel.update(
           { status: finalStatus },
@@ -385,28 +386,44 @@ export class DashboardService {
         );
       }
 
+      // 5) Send "awaiting response" email ONLY if:
+      // - I just approved
+      // - Other side has NOT approved yet (still pending / null)
       if (decision === DecideMatchEnum.APPROVED) {
-        const otherUser: any = await this.userModel.findOne({
-          where: { id: otherUserId },
-          attributes: ['email', 'first_name'],
-          transaction: tx,
-        });
+        const otherDecision = isUserA ? b : a; // other side's decision
 
-        const thisUser: any = await this.userModel.findOne({
-          where: { id: thisUserId },
-          attributes: ['first_name'],
-          transaction: tx,
-        });
+        const shouldSendAwaitingEmail =
+          otherDecision === null ||
+          otherDecision === undefined ||
+          otherDecision === MatchStatusEnum.PENDING;
 
-        // 5) send email
-        const response = await this.mailService.sendAwaitingResponseEmail(
-          otherUser.email,
-          otherUser.first_name,
-          thisUser.first_name,
-        );
-        this.logger.log({ response_from_email_deciding_match: response });
+        if (shouldSendAwaitingEmail) {
+          const otherUser: any = await this.userModel.findOne({
+            where: { id: otherUserId },
+            attributes: ['email', 'first_name'],
+            transaction: tx,
+          });
+
+          const thisUser: any = await this.userModel.findOne({
+            where: { id: thisUserId },
+            attributes: ['first_name'],
+            transaction: tx,
+          });
+
+          const response = await this.mailService.sendAwaitingResponseEmail(
+            otherUser.email,
+            otherUser.first_name,
+            thisUser.first_name,
+          );
+          this.logger.log({ response_from_email_deciding_match: response });
+        } else {
+          this.logger.log(
+            'Skipping awaiting-response email because other side has already decided (approved/declined).',
+          );
+        }
       }
-      // return a compact shape
+
+      // 6) Return compact shape
       return {
         id: updated.id,
         status: finalStatus,
