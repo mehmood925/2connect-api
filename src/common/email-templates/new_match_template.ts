@@ -415,7 +415,7 @@ export const newMatchTemplate = `<!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Tr
                                                                                       height: auto;
                                                                                       width: 100%;
                                                                                       margin: 0;
-                                                                                      max-width: 100%;
+                                                                                      max-width: 100px;
                                                                                     "
                                                                                     width="100"
                                                                                     height="15"
