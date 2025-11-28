@@ -4,10 +4,8 @@ import { DailyAnalytics } from 'src/common/entities/daily-analytics.entity';
 import { DailyAnalyticsService } from 'src/modules/daily-analytics/daily-analytics.service';
 
 @Module({
-  imports: [
-    SequelizeModule.forFeature([DailyAnalytics]), // <-- registers DailyAnalyticsRepository
-  ],
+  imports: [SequelizeModule.forFeature([DailyAnalytics])],
   providers: [DailyAnalyticsService],
-  exports: [DailyAnalyticsService], // so other modules can use the service
+  exports: [DailyAnalyticsService],
 })
 export class DailyAnalyticsModule {}

@@ -2,8 +2,8 @@ import { Module } from '@nestjs/common';
 import { JwtModule } from '@nestjs/jwt';
 import { SequelizeModule } from '@nestjs/sequelize';
 import { ConfigModule, ConfigService } from '@nestjs/config';
-import { AdminAuthController } from './auth.controller';
-import { AdminAuthService } from './auth.service';
+import { AdminAuthController } from 'src/modules/super-admin/auth/auth.controller';
+import { AdminAuthService } from 'src/modules/super-admin/auth/auth.service';
 import { User } from 'src/common/entities/user.entity';
 import { Role } from 'src/common/entities/role.entity';
 

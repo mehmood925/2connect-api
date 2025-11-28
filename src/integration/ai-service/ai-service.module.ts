@@ -1,9 +1,9 @@
 import { Global, Module } from '@nestjs/common';
-import { loadAIServiceConfig } from './config/ai-service.config';
-import { AIServiceHttpClient } from './services/http.service';
+import { loadAIServiceConfig } from 'src/integration/ai-service/config/ai-service.config';
+import { AIServiceHttpClient } from 'src/integration/ai-service/services/http.service';
 import { HttpModule } from '@nestjs/axios';
-import { AIUserService } from './services/user.service';
-import { AIServiceFacade } from './ai-service.facade';
+import { AIUserService } from 'src/integration/ai-service/services/user.service';
+import { AIServiceFacade } from 'src/integration/ai-service/ai-service.facade';
 
 /**
  * AIServiceModule
@@ -32,7 +32,6 @@ import { AIServiceFacade } from './ai-service.facade';
     },
     {
       provide: AIServiceHttpClient,
-      // eslint-disable-next-line @typescript-eslint/no-unsafe-argument
       useFactory: config => new AIServiceHttpClient(config),
       inject: ['AI_SERVICE_CONFIG'],
     },

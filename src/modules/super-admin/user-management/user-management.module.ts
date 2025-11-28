@@ -5,8 +5,8 @@ import { UserActivityLog } from 'src/common/entities/user-activity-log.entity';
 import { UserDocument } from 'src/common/entities/user-document.entity';
 import { UserSummaries } from 'src/common/entities/user-summaries.entity';
 import { User } from 'src/common/entities/user.entity';
-import { UserManagementController } from './user-management.controller';
-import { UserManagementService } from './user-management.service';
+import { UserManagementController } from 'src/modules/super-admin/user-management/user-management.controller';
+import { UserManagementService } from 'src/modules/super-admin/user-management/user-management.service';
 
 /**
  * UserManagementModule

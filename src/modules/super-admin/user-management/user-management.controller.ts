@@ -6,12 +6,12 @@ import { JwtAuthGuard } from 'src/common/guards/jwt-auth.guard';
 import { RolesGuard } from 'src/common/guards/roles.guard';
 import { RESPONSES } from 'src/common/responses';
 import { USER_MANAGEMENT_CONSTANTS } from 'src/common/utils/constants/user-management.constant';
-import { ListUserActivityLogsDto } from './dto/list-user-activity-logs.dto';
-import { ListUsersDto } from './dto/list-users.dto';
-import { SearchUsersDto } from './dto/search-users.dto';
-import { UserDetailDto } from './dto/user-detail.dto';
-import { SetUserActivationDto } from './dto/set-user-activation.dto';
-import { UserManagementService } from './user-management.service';
+import { ListUserActivityLogsDto } from 'src/modules/super-admin/user-management/dto/list-user-activity-logs.dto';
+import { ListUsersDto } from 'src/modules/super-admin/user-management/dto/list-users.dto';
+import { SearchUsersDto } from 'src/modules/super-admin/user-management/dto/search-users.dto';
+import { UserDetailDto } from 'src/modules/super-admin/user-management/dto/user-detail.dto';
+import { SetUserActivationDto } from 'src/modules/super-admin/user-management/dto/set-user-activation.dto';
+import { UserManagementService } from 'src/modules/super-admin/user-management/user-management.service';
 
 /**
  * UserManagementController

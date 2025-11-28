@@ -1,8 +1,6 @@
 import { Module } from '@nestjs/common';
 import { ConfigModule, ConfigService } from '@nestjs/config';
 import { ThrottlerModule as BaseThrottlerModule, ThrottlerModuleOptions } from '@nestjs/throttler';
-// Redis-backed storage adapter import (disabled here)
-// import { ThrottlerStorageRedisService } from '@nestjs/throttler-storage-redis';
 
 /**
  * Purpose

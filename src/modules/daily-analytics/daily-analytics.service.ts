@@ -15,10 +15,6 @@ import { DailyAnalytics } from 'src/common/entities/daily-analytics.entity';
  *   today's counter. Handles first-write wins and concurrent requests safely.
  * - Uses a unique constraint on (date) to avoid duplicate rows and handles races via retry.
  * - Works inside an existing Sequelize transaction if provided.
- *
- * Notes:
- * - Keep `COUNTER_COLUMNS` in sync with numeric columns on `DailyAnalytics`.
- * - For heavy write throughput, consider batching or a queue; this is fine for MVP.
  */
 
 /**
@@ -53,7 +49,6 @@ export class DailyAnalyticsService {
    * Summary: Return today's date string in UTC as 'YYYY-MM-DD' (matches DATEONLY).
    * Inputs: none.
    * Returns: string (UTC date).
-   * Notes: Keeps analytics day boundary consistent regardless of server TZ.
    */
   private todayUTC(): string {
     return new Date().toISOString().slice(0, 10);
@@ -72,10 +67,6 @@ export class DailyAnalyticsService {
    *  2) Read today's row; if found, return it.
    *  3) If not found, create it with the starting value.
    *  4) If a race created it first (UniqueConstraintError), increment and return.
-   *
-   * Notes:
-   * - Safe under concurrency thanks to UNIQUE(date) + create/ retry.
-   * - Participates in caller's transaction when provided.
    */
   async bumpToday(
     column: CounterColumn,

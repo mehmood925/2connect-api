@@ -1,4 +1,3 @@
-// src/modules/ai-conversations/ai-conversations.controller.ts
 import { Controller, Post, Body, UseGuards, Request, HttpCode, Get, Query } from '@nestjs/common';
 import { ApiTags, ApiBearerAuth, ApiBody, ApiResponse } from '@nestjs/swagger';
 import { AuthGuard } from '@nestjs/passport';
@@ -154,8 +153,6 @@ export class AiConversationsController {
    * - Calls the service to decide whether the user is A or B and update the correct column.
    * Response:
    * - Returns the updated ai_conversation record (or shaped object).
-   * Notes:
-   * - Uses `@Res({ passthrough: true })` so we return JSON normally.
    */
   @Post('submit-ai-chat-feedback')
   @HttpCode(200)
@@ -192,9 +189,7 @@ export class AiConversationsController {
   @ApiBody({ type: TriggerUserToUserDto })
   @ApiResponse({ status: 200, description: 'Triggered user-to-user conversation request.' })
   async triggerUserToUser(@Request() req, @Body() body: TriggerUserToUserDto) {
-    // eslint-disable-next-line @typescript-eslint/no-unsafe-assignment, @typescript-eslint/no-unsafe-member-access
     const initiatorId = req.user.id; // caller from JWT
-    // eslint-disable-next-line @typescript-eslint/no-unsafe-argument
     const result = await this.aiConversationsService.triggerUserToUser(initiatorId, body);
     return result;
   }

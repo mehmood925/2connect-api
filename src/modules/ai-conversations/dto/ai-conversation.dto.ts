@@ -1,8 +1,7 @@
-// src/modules/ai-conversations/dto/initiate-ai-chat.dto.ts
 // Purpose: Input shape for starting AI chat (MVP-safe, snake_case)
 
 import { IsUUID, IsOptional, IsString, IsInt, Min, Max, IsNotEmpty } from 'class-validator';
-import { Transform, Type } from 'class-transformer';
+import { Type } from 'class-transformer';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 
 export class InitiateAIChatDto {

@@ -6,7 +6,7 @@ import * as bcrypt from 'bcrypt';
 import type { Response } from 'express';
 import { User } from 'src/common/entities/user.entity';
 import { RoleEnum } from 'src/common/enums';
-import { AdminLoginDto } from './dto/login.dto';
+import { AdminLoginDto } from 'src/modules/super-admin/auth/dto/login.dto';
 
 /**
  * AdminAuthService

@@ -6,19 +6,19 @@
  */
 
 import { Injectable } from '@nestjs/common';
-import { AIUserService } from './services/user.service';
+import { AIUserService } from 'src/integration/ai-service/services/user.service';
 import {
   UserRegisterRequest,
   ApproveSummaryRequest,
   InitiateAIChatRequest,
   UserFeedbackRequest,
-} from './types/requests.type';
+} from 'src/integration/ai-service/types/requests.type';
 import {
   UserRegisterResponse,
   ApproveSummaryResponse,
   InitiateAIChatResponse,
   UserFeedbackResponse,
-} from './types/responses.type';
+} from 'src/integration/ai-service/types/responses.type';
 
 @Injectable()
 export class AIServiceFacade {

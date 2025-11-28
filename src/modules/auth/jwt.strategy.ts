@@ -24,8 +24,6 @@ type JwtPayload = {
   email?: string;
   iat?: number; // issued at (seconds)
   exp?: number; // expiration (seconds)
-  // aud?: string; // audience (if you set it at sign time)
-  // iss?: string; // issuer   (if you set it at sign time)
 };
 
 @Injectable()
@@ -34,7 +32,6 @@ export class JwtStrategy extends PassportStrategy(Strategy) {
    * Summary: Configure how to extract and verify JWTs.
    * Inputs: ConfigService (for secrets and optional iss/aud).
    * Returns: n/a (calls super with strategy options).
-   * Notes: Prefers Bearer header; falls back to cookie for web flows.
    */
   constructor(private configService: ConfigService) {
     super({
@@ -59,11 +56,6 @@ export class JwtStrategy extends PassportStrategy(Strategy) {
       // 2) Token verification settings
       ignoreExpiration: false, // reject expired tokens
       secretOrKey: configService.get<string>('JWT_SECRET'), // HMAC secret
-
-      // 3) Optional extra checks (enable only if you also set them at sign time)
-      // issuer: configService.get<string>('JWT_ISSUER'),
-      // audience: configService.get<string>('JWT_AUDIENCE'),
-      // clockTolerance: 5, // seconds of clock skew allowance
     });
   }
 
@@ -71,7 +63,6 @@ export class JwtStrategy extends PassportStrategy(Strategy) {
    * Summary: After a JWT is verified, load and return a minimal user object.
    * Inputs: JwtPayload (already verified by Passport).
    * Returns: user snapshot (becomes `req.user`) or throws UnauthorizedException.
-   * Notes: Blocks unknown/inactive users; do not include sensitive fields.
    */
   async validate(payload: JwtPayload) {
     // 1) Fetch user with role; keep selected columns only (performance/safety)
@@ -100,8 +91,8 @@ export class JwtStrategy extends PassportStrategy(Strategy) {
       throw new AccountNotActiveException();
     }
 
-    // 4) (Optional) Block soft-deleted users
-    // if (user.deleted_at) throw new UnauthorizedException('Account removed');
+    // 4) Block soft-deleted users
+    if (user.deleted_at) throw new UnauthorizedException('Account removed');
 
     // 5) Return minimal snapshot (this becomes req.user)
     return user;

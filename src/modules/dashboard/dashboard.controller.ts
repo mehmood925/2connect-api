@@ -188,9 +188,6 @@ export class DashboardController {
    * - Calls the service to decide whether the user is A or B and update the right column.
    * Response:
    * - Returns the updated match record (or a shaped object) from the service.
-   * Notes:
-   * - Uses `@Res({ passthrough: true })` so we return JSON normally.
-   * - DTO should validate presence and length of `match_id` and `feedback`.
    */
   @Post('submit-match-feedback')
   @HttpCode(200)
@@ -223,9 +220,6 @@ export class DashboardController {
    * - Delegates to service which filters only dashboard-relevant event types and time range.
    * Response:
    * - Paginated list with items, page meta, and time window (ISO).
-   * Notes:
-   * - Uses `@Res({ passthrough: true })` so we return JSON normally.
-   * - Prefer a Query DTO with class-validator for `page` and `limit` (optional).
    */
   @Get('recent-agent-activity')
   @HttpCode(200)
@@ -254,7 +248,6 @@ export class DashboardController {
     @Request() req,
     @Query('page') page?: number,
     @Query('limit') limit?: number,
-    //@Res({ passthrough: true }) res: Response,
   ) {
     const userId = req.user.id;
     const currentPage = Number.isFinite(+page!) && +page! > 0 ? +page! : 1;

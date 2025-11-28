@@ -14,7 +14,7 @@ import { NotificationService } from 'src/modules/notifications/notification.serv
 import { saveFcmTokenDto } from 'src/modules/notifications/dto/notification.dto';
 import { RESPONSES } from 'src/common/responses';
 
-@Controller('notification') // All routes here are under /notification
+@Controller('notification')
 export class FcmController {
   // Service used for saving tokens and sending notifications
   constructor(private readonly notificationService: NotificationService) {}
@@ -29,22 +29,18 @@ export class FcmController {
     description: RESPONSES.saveFcmTokenSucccess.message,
     example: RESPONSES.saveFcmTokenSucccess,
   })
-  async saveFcmToken(
-    @Request() req, // Contains decoded JWT (req.user)
-    @Body() dto: saveFcmTokenDto, // { token: string }
-    @Res({ passthrough: true }) res: Response, // Kept for compatibility with global response handling
-  ) {
-    const userId = req.user.id; // Current authenticated user id
-    const response = this.notificationService.saveFcmToken(userId, dto.token); // Persist the token
-    return response; // Standard response object
+  async saveFcmToken(@Request() req, @Body() dto: saveFcmTokenDto) {
+    const userId = req.user.id;
+    const response = this.notificationService.saveFcmToken(userId, dto.token);
+    return response;
   }
 
-  @Post('send-token') // POST /notification/send-token
-  @HttpCode(200) // Responds with HTTP 200 on success
-  async sendToUser(
-    @Body() body: { userId: string; title: string; body: string; data?: Record<string, string> }, // Target token and payload
-  ) {
-    // Dispatch a notification to the provided token
-    return this.notificationService.sendToUser(body.userId, body.title, body.body, body.data || {});
-  }
+  // @Post('send-token') // POST /notification/send-token
+  // @HttpCode(200) // Responds with HTTP 200 on success
+  // async sendToUser(
+  //   @Body() body: { userId: string; title: string; body: string; data?: Record<string, string> }, // Target token and payload
+  // ) {
+  //   // Dispatch a notification to the provided token
+  //   return this.notificationService.sendToUser(body.userId, body.title, body.body, body.data || {});
+  // }
 }

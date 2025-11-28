@@ -1,7 +1,7 @@
 import { Module } from '@nestjs/common';
-import { AdminAuthModule } from './auth/auth.module';
-import { DashboardModule } from './dashboard/dashboard.module';
-import { UserManagementModule } from './user-management/user-management.module';
+import { AdminAuthModule } from 'src/modules/super-admin/auth/auth.module';
+import { DashboardModule } from 'src/modules/super-admin/dashboard/dashboard.module';
+import { UserManagementModule } from 'src/modules/super-admin/user-management/user-management.module';
 
 /**
  * SuperAdminModule

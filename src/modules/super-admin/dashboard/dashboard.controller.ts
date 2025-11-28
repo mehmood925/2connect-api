@@ -5,8 +5,8 @@ import { RoleEnum } from 'src/common/enums';
 import { JwtAuthGuard } from 'src/common/guards/jwt-auth.guard';
 import { RolesGuard } from 'src/common/guards/roles.guard';
 import { RESPONSES } from 'src/common/responses';
-import { DashboardService } from './dashboard.service';
-import { StatsVisibilityDto } from './dto/stats-visibility.dto';
+import { DashboardService } from 'src/modules/super-admin/dashboard/dashboard.service';
+import { StatsVisibilityDto } from 'src/modules/super-admin/dashboard/dto/stats-visibility.dto';
 
 /**
  * DashboardController

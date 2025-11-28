@@ -1,30 +1,29 @@
 // submit-onboarding-section.dto.ts
 import { Type } from 'class-transformer';
 import {
-  ArrayNotEmpty,
   IsUUID,
   ValidateNested,
-  ValidatorConstraint,
+  // ValidatorConstraint,
   IsArray,
   ArrayUnique,
-  ValidatorConstraintInterface,
+  // ValidatorConstraintInterface,
   IsString,
   ArrayMinSize,
   IsOptional,
 } from 'class-validator';
 import { ApiProperty } from '@nestjs/swagger';
 
-@ValidatorConstraint({ name: 'StringNumberOrObject', async: false })
-class StringNumberOrObject implements ValidatorConstraintInterface {
-  validate(value: any): boolean {
-    if (value === null || value === undefined) return false;
-    const t = typeof value;
-    return t === 'string' || t === 'number' || t === 'object'; // objects (incl. arrays) allowed
-  }
-  defaultMessage(): string {
-    return 'answer must be a string, number, or object';
-  }
-}
+//@ValidatorConstraint({ name: 'StringNumberOrObject', async: false })
+// class StringNumberOrObject implements ValidatorConstraintInterface {
+//   validate(value: any): boolean {
+//     if (value === null || value === undefined) return false;
+//     const t = typeof value;
+//     return t === 'string' || t === 'number' || t === 'object'; // objects (incl. arrays) allowed
+//   }
+//   defaultMessage(): string {
+//     return 'answer must be a string, number, or object';
+//   }
+// }
 
 export class MatchItemDto {
   @ApiProperty({ format: 'uuid', example: '8d8b7b26-4c9f-4a1e-8f1b-4d0f0a2b9eaa' })
@@ -65,10 +64,9 @@ export class UserMatchesReadyWebhookDto {
 
   @ApiProperty({ type: [MatchItemDto] })
   @IsArray()
-  // @ArrayNotEmpty()
   @ValidateNested({ each: true })
   @Type(() => MatchItemDto)
-  @ArrayUnique((i: MatchItemDto) => i.target_user_id) // prevent duplicates
+  @ArrayUnique((i: MatchItemDto) => i.target_user_id)
   matches!: MatchItemDto[];
 }
 
@@ -79,10 +77,8 @@ export class MatchesReadyWebhookDto {
 
   @ApiProperty({ type: [MatchesItemDto] })
   @IsArray()
-  // @ArrayNotEmpty()
   @ValidateNested({ each: true })
   @Type(() => MatchesItemDto)
-  // @ArrayUnique((i: MatchesItemDto) => i.user_a_id) // prevent duplicates
   matches!: MatchesItemDto[];
 }
 
@@ -90,10 +86,6 @@ export class SummaryReadyDto {
   @ApiProperty({ format: 'uuid', example: '8d8b7b26-4c9f-4a1e-8f1b-4d0f0a2b9eaa' })
   @IsUUID()
   user_id: string;
-
-  // @ApiProperty({ format: 'uuid', example: '8d8b7b26-4c9f-4a1e-8f1b-4d0f0a2b9eaa' })
-  // @IsUUID()
-  // summary_id: string;
 
   @ApiProperty({ format: 'string', example: 'Sample Summary' })
   @IsString()
@@ -131,5 +123,5 @@ export class AiChatReadyDto {
   conversation_data: AiChatMessageDto[];
 
   @IsOptional()
-  compatibility_score?: number; // optional AI metrics (tokens, cost, etc.)
+  compatibility_score?: number;
 }

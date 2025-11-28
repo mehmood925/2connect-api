@@ -1,4 +1,3 @@
-// submit-onboarding-section.dto.ts
 import { Type } from 'class-transformer';
 import {
   ArrayNotEmpty,

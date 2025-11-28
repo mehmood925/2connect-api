@@ -88,7 +88,6 @@ export class AuthService {
    * Summary: Assert password strength using a simple regex policy.
    * Inputs: password string.
    * Returns: void (throws BadRequestException if weak).
-   * Notes: 8–26 chars, at least 1 letter, 1 number, 1 special, no spaces.
    */
   private assertPasswordStrength(password: string): void {
     const strong = /^(?=.*[A-Za-z])(?=.*\d)(?=.*[^A-Za-z0-9])\S{8,26}$/.test(password);
@@ -103,7 +102,6 @@ export class AuthService {
    * Summary: Create a user account and email verification code in one atomic transaction.
    * Inputs: SignupDto.
    * Returns: { user, email_verification_code, expires_at }.
-   * Notes: Also bumps daily signups analytics and inserts activity log inside the same transaction.
    */
   async register(signupDto: SignupDto) {
     this.logger.log(`----- REGISTER -----`);
@@ -176,7 +174,6 @@ export class AuthService {
    * Summary: Verify user's email using a code, consume the code, and return an access token.
    * Inputs: email string, code string.
    * Returns: { user, access_token }.
-   * Notes: Entire flow is transactional to avoid double-consumption.
    */
   async verifyEmail(email: string, code: string) {
     this.logger.log(`----- VERIFY EMAIL -----`);
@@ -240,7 +237,6 @@ export class AuthService {
    * Summary: Fetch an active, unconsumed, unexpired verification code for a user and type.
    * Inputs: userId, code, type, optional transaction.
    * Returns: VerificationCode (plain object).
-   * Notes: Applies row-level lock when in a transaction to prevent races.
    */
   async validateCode(
     userId: string,
@@ -280,12 +276,6 @@ export class AuthService {
    *  2) Invalidate ALL unconsumed, unexpired codes for this user (same tx).
    *  3) Create a fresh verification code (same tx).
    *  4) Return the code + expiry (you'll likely email/SMS the code separately).
-   *
-   * Notes:
-   *  - Doing (2) and (3) in the same transaction guarantees atomicity: we don't
-   *    risk having multiple "active" codes if concurrent requests arrive.
-   *  - Pass the transaction to every DB call that participates in this flow.
-   *  - Ensure `createCode(...)` accepts an optional `transaction` param.
    */
   async resendVerificationCode(email: string) {
     this.logger.log(`----- RESEND VERIFICATION CODE -----`);
@@ -342,7 +332,6 @@ export class AuthService {
    * Summary: Mark a verification code as consumed.
    * Inputs: verificationCode, optional transaction.
    * Returns: void (no throw to keep behavior unchanged).
-   * Notes: Guarded UPDATE ensures we only consume once and still-valid.
    */
   async consumeCode(verificationCode: VerificationCode, t?: Transaction): Promise<void> {
     // 1) Try to set consumed_at once (no-op if already consumed/expired)
@@ -363,7 +352,6 @@ export class AuthService {
    * Summary: Invalidate all active codes for a user/type in one statement.
    * Inputs: userId, type, optional transaction.
    * Returns: void.
-   * Notes: Safe to call multiple times (idempotent).
    */
   async invalidateOldCodes(
     userId: string,
@@ -389,7 +377,6 @@ export class AuthService {
    * Summary: Create a fresh verification/reset code with a short expiry.
    * Inputs: userId, type, optional transaction.
    * Returns: VerificationCode (plain object).
-   * Notes: Currently a 4-digit code with ~1 minute TTL.
    */
   async createCode(
     userId: string,
@@ -420,7 +407,6 @@ export class AuthService {
    * Summary: Sign in with email/password. If email not verified, issue OTP; otherwise return JWT.
    * Inputs: SigninDto.
    * Returns: { user, email_verification_code?, expires_at?, access_token? }.
-   * Notes: Updates last_login_at and bumps analytics inside the tx.
    */
   async signin(signinDto: SigninDto) {
     this.logger.log(`----- SIGNIN -----`);
@@ -592,7 +578,6 @@ export class AuthService {
    * Summary: Compare a plain password with a stored bcrypt hash.
    * Inputs: password, hash.
    * Returns: boolean.
-   * Notes: Logs and throws 500 if bcrypt.compare fails unexpectedly.
    */
   async validatePassword(password: string, hash: string): Promise<boolean> {
     try {
@@ -607,7 +592,6 @@ export class AuthService {
    * Summary: Sign in (or up) with Google. Verifies token, creates user if needed, returns JWT.
    * Inputs: GoogleSigninDto { token }.
    * Returns: { user, access_token, googleData }.
-   * Notes: Counts signup/login analytics inside a single transaction.
    */
   async googleSignIn(googleSignInDto: GoogleSigninDto) {
     this.logger.log(`----- GOOGLE SIGNIN -----`);
@@ -759,7 +743,6 @@ export class AuthService {
    * Summary: Generate and return a password reset code (privacy-preserving if email not found).
    * Inputs: email string.
    * Returns: { password_reset_code, expires_at }.
-   * Notes: Invalidates any prior active reset codes within the same transaction.
    */
   async forgotPassword(email: string) {
     this.logger.log(`----- FORGOT PASSWORD -----`);
@@ -806,7 +789,6 @@ export class AuthService {
    * Summary: Verify a reset code and return a short-lived token to allow password change.
    * Inputs: email, code.
    * Returns: { reset_password_token }.
-   * Notes: Uses transactional validate+consume to prevent code reuse.
    */
   async verifyResetPasswordCode(email: string, code: string) {
     this.logger.log(`----- VERIFY RESET PASSWORD CODE -----`);
@@ -845,7 +827,6 @@ export class AuthService {
    * Summary: Change password by userId (e.g., after code verification).
    * Inputs: userId, new password.
    * Returns: true.
-   * Notes: Hashing done before tx to keep transaction short.
    */
   async resetPassword(userId: string, password: string) {
     this.logger.log(`----- RESET PASSWORD -----`);
@@ -877,7 +858,6 @@ export class AuthService {
    * Summary: Update password after verifying the current one.
    * Inputs: userId, oldPassword, newPassword.
    * Returns: true.
-   * Notes: Validates old password first, then writes the new hash in a tx.
    */
   async updatePassword(userId: string, oldPassword: string, newPassword: string) {
     this.logger.log(`----- UPDATE PASSWORD -----`);
@@ -917,7 +897,6 @@ export class AuthService {
    * Summary: Create a signed JWT access token for a user.
    * Inputs: user (must include id, email, role?.title).
    * Returns: string JWT.
-   * Notes: Uses configured JWT_EXPIRES_IN from env.
    */
   private generateToken(user: User): string {
     return this.jwtService.sign(
@@ -930,7 +909,6 @@ export class AuthService {
    * Summary: Create a short-lived temporary JWT for password reset flows.
    * Inputs: userId.
    * Returns: string JWT.
-   * Notes: Uses dedicated TEMP_* settings (secret, iss, aud, expires).
    */
   private generateTempResetToken(userId: string): string {
     const secret = this.configService.get<string>('TEMP_JWT_SECRET');

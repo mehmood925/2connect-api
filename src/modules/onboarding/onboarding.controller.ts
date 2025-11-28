@@ -57,7 +57,6 @@ const MAX_BYTES = 5 * 1024 * 1024;
 export class OnBoardingController {
   constructor(private readonly onBoardingService: OnBoardingService) {}
 
-  // GET /onboarding/sections → All onboarding sections
   @Get('sections')
   @HttpCode(200)
   @UseGuards(AuthGuard('jwt'))
@@ -72,7 +71,6 @@ export class OnBoardingController {
     return response;
   }
 
-  // GET /onboarding/questions/:id → Questions for a section
   @Get('questions/:id')
   @HttpCode(200)
   @UseGuards(AuthGuard('jwt'))
@@ -95,7 +93,6 @@ export class OnBoardingController {
     return response;
   }
 
-  // POST /onboarding/upload-resume → Upload resume and return storage info
   @Post('upload-resume')
   @HttpCode(200)
   @UseGuards(AuthGuard('jwt'))
@@ -149,7 +146,6 @@ export class OnBoardingController {
     return response;
   }
 
-  // POST /onboarding/submit-section → Save answers for a section
   @Post('submit-section')
   @HttpCode(200)
   @UseGuards(AuthGuard('jwt'))
@@ -175,7 +171,6 @@ export class OnBoardingController {
     return response;
   }
 
-  // POST /onboarding/reset-data → Remove all onboarding answers
   @Post('reset-data')
   @HttpCode(200)
   @UseGuards(AuthGuard('jwt'))
@@ -191,7 +186,6 @@ export class OnBoardingController {
     return response;
   }
 
-  // POST /onboarding/update-section → Update answers for a section
   @Post('update-section')
   @HttpCode(200)
   @UseGuards(AuthGuard('jwt'))
@@ -212,7 +206,6 @@ export class OnBoardingController {
     return response;
   }
 
-  // GET /onboarding/progress → Overall onboarding progress
   @Get('progress')
   @HttpCode(200)
   @UseGuards(AuthGuard('jwt'))
@@ -228,7 +221,6 @@ export class OnBoardingController {
     return response;
   }
 
-  // GET /onboarding/answers → All saved answers for the user
   @Get('answers')
   @HttpCode(200)
   @UseGuards(AuthGuard('jwt'))
@@ -244,7 +236,6 @@ export class OnBoardingController {
     return response;
   }
 
-  // POST /onboarding/request-ai-summary → Trigger AI draft profile summary
   @Post('request-ai-summary')
   @HttpCode(200)
   @UseGuards(AuthGuard('jwt'))
@@ -260,7 +251,6 @@ export class OnBoardingController {
     return response;
   }
 
-  // POST /onboarding/approve-ai-summary/:id → Approve a draft summary
   @Post('approve-ai-summary/:id')
   @HttpCode(200)
   @UseGuards(AuthGuard('jwt'))

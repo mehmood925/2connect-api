@@ -17,11 +17,11 @@ import { NotificationModule } from 'src/modules/notifications/notification.modul
 import { MessageTemplatesModule } from 'src/modules/message-templates/message-templates.module';
 import { WebhooksModule } from 'src/modules/webhooks/webhooks.module';
 import { DailyAnalyticsModule } from 'src/modules/daily-analytics/daily-analytics.module';
-import { UserActivityLogsModule } from './modules/user-activity-logs/user-activity-logs.module';
-import { MailModule } from './modules/mail/mail.module';
-import { SuperAdminModule } from './modules/super-admin/super-admin.module';
-import { AIServiceModule } from './integration/ai-service/ai-service.module';
-import { SchedulerModule } from './modules/scheduler/scheduler.module';
+import { UserActivityLogsModule } from 'src/modules/user-activity-logs/user-activity-logs.module';
+import { MailModule } from 'src/modules/mail/mail.module';
+import { SuperAdminModule } from 'src/modules/super-admin/super-admin.module';
+import { AIServiceModule } from 'src/integration/ai-service/ai-service.module';
+import { SchedulerModule } from 'src/modules/scheduler/scheduler.module';
 
 @Module({
   imports: [

@@ -37,9 +37,6 @@ import { S3Service } from 'src/common/utils/s3.service';
  * - Delegates business logic and persistence to `ProfileService` and `S3Service`.
  * - Uses Swagger decorators for better API docs and examples.
  *
- * Notes:
- * - Keep controller thin; avoid data shaping/business rules here.
- * - `@Res({ passthrough: true })` is kept to allow headers/cookies if needed.
  */
 
 // Allowed image types for avatar upload
@@ -55,7 +52,6 @@ export class ProfileController {
    * Summary: Return the current user's profile details.
    * Inputs: JWT (req.user.id).
    * Returns: Profile object.
-   * Notes: Requires `AuthGuard('jwt')`.
    */
   @Get('get-profile')
   @HttpCode(200)
@@ -89,7 +85,6 @@ export class ProfileController {
    * Summary: Update profile fields for the current user.
    * Inputs: JWT (req.user.id), UpdateProfileDto.
    * Returns: Success envelope + updated fields (as defined by service).
-   * Notes: DTO handles validation; controller just forwards to service.
    */
   @Patch('update-profile')
   @HttpCode(200)
@@ -114,7 +109,6 @@ export class ProfileController {
    * Summary: Upload an avatar image and return its storage metadata (URL/key).
    * Inputs: JWT (req.user.id), multipart/form-data with `file`.
    * Returns: { url, key, size, contentType }.
-   * Notes: Accepts JPEG/PNG up to 5MB; uses memory storage (MVP-friendly).
    */
   @Post('upload-avatar')
   @HttpCode(200)
@@ -174,7 +168,6 @@ export class ProfileController {
    * Summary: Update avatar metadata (e.g., set new URL or crop info).
    * Inputs: JWT (req.user.id), UpdateAvatarDto.
    * Returns: Success envelope.
-   * Notes: Use when the image is already uploaded and only metadata changes.
    */
   @Patch('update-avatar')
   @HttpCode(200)
@@ -199,7 +192,6 @@ export class ProfileController {
    * Summary: Delete the current user's avatar by URL.
    * Inputs: JWT (req.user.id), url (query string).
    * Returns: Success envelope.
-   * Notes: Service should validate ownership/authorization.
    */
   @Delete('delete-avatar')
   @HttpCode(200)
@@ -224,7 +216,6 @@ export class ProfileController {
    * Summary: Get the latest approved summary for the current user.
    * Inputs: JWT (req.user.id).
    * Returns: Summary object (shape defined by service).
-   * Notes: Read-only; useful for profile overview screens.
    */
   @Get('get-summary')
   @HttpCode(200)

@@ -5,8 +5,8 @@
  */
 
 import { Injectable, InternalServerErrorException, Logger } from '@nestjs/common';
-import { AIServiceHttpClient } from './http.service';
-import { AI_SERVICE_ENDPOINTS } from '../constants/endpoints.constant';
+import { AIServiceHttpClient } from 'src/integration/ai-service/services/http.service';
+import { AI_SERVICE_ENDPOINTS } from 'src/integration/ai-service/constants/endpoints.constant';
 import {
   UserRegisterRequest,
   ApproveSummaryRequest,

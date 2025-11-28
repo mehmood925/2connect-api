@@ -8,12 +8,12 @@ import type { Queue } from 'bull';
 import { Op, fn, col, WhereOptions } from 'sequelize';
 import { Match } from 'src/common/entities/match.entity';
 import { User } from 'src/common/entities/user.entity';
-import { MatchStatusEnum, OnboardingStatusEnum } from 'src/common/enums';
+import { OnboardingStatusEnum } from 'src/common/enums';
 import { VerifyEmailTemplate } from 'src/common/email-templates/email_verificartion_template';
 import { forgotPasswordTemplate } from 'src/common/email-templates/forgot_password_template';
 import { newApprovalTemplate } from 'src/common/email-templates/new_approval_template';
-import { newMatchTemplate } from 'src/common/email-templates/new_match_template'; // assume you export HTML string
-import { newMessageTemplate } from 'src/common/email-templates/new_message_template'; // assume you export HTML string
+import { newMatchTemplate } from 'src/common/email-templates/new_match_template';
+import { newMessageTemplate } from 'src/common/email-templates/new_message_template';
 
 export type WeeklyMatchEmailJobPayload = {
   email: string;
@@ -27,7 +27,7 @@ export class MailService {
   private readonly ses: SESv2Client;
   private readonly fromEmail: string;
   private readonly appName: string;
-  private gmailTransporter?: nodemailer.Transporter;
+  // private gmailTransporter?: nodemailer.Transporter;
 
   constructor(
     private readonly config: ConfigService,
@@ -36,10 +36,8 @@ export class MailService {
     @InjectQueue('weekly-match-email')
     private readonly weeklyMatchEmailQueue: Queue<WeeklyMatchEmailJobPayload>,
   ) {
-    // 1) Base SES client config (kept for future use if you switch back to SES)
     const region = this.config.get<string>('AWS_REGION') || 'ap-south-1';
     const accessKeyId = this.config.get<string>('AWS_ACCESS_KEY_ID');
-
     const clientConfig: SESv2ClientConfig = { region };
 
     // If running locally with explicit credentials
@@ -121,9 +119,8 @@ export class MailService {
    * ---------
    * Central place where the actual email send happens.
    * Today: uses Gmail + Nodemailer.
-   * Future: you can switch this to SES (or any other provider) by only
-   *         changing the logic in this function.
    */
+
   // private async sendEmail(params: {
   //   to: string;
   //   subject: string;
@@ -218,51 +215,22 @@ export class MailService {
       },
     };
 
-    // Log payload (safe parts only)
-    // this.logger.log(`${tag}SES Payload:`, {
-    //   to,
-    //   from: this.fromEmail,
-    //   subject,
-    // });
-    // console.log(`${tag}SES Payload:`, {
-    //   to,
-    //   from: this.fromEmail,
-    //   subject,
-    // });
-
     const cmd = new SendEmailCommand(payload);
 
     try {
       const res = await this.ses.send(cmd);
 
-      // Log the entire response to inspect
-      //this.logger.log(`${tag}SES SendEmail Response:`, res);
-      // console.log(`${tag}SES SendEmail Response FULL →`, JSON.stringify(res, null, 2));
-
-      // Log important fields separately
-      // this.logger.log(`${tag}SES MessageId: ${res.MessageId}`);
-      // console.log(`${tag}SES MessageId:`, res.MessageId);
-
       if (!res.MessageId) {
         this.logger.error(`${tag}SES returned no MessageId — email may NOT have been sent.`);
-        //  console.error(`${tag}SES returned no MessageId — email may NOT have been sent.`);
         return false;
       }
 
       this.logger.log(`${tag}Email successfully handed to SES for delivery.`);
-      // console.log(`${tag}Email successfully handed to SES for delivery.`);
       return true;
     } catch (err) {
       const error = err as Error;
 
       this.logger.error(`${tag}SES email send FAILED: ${error.message}`);
-      // console.error(`${tag}SES email send FAILED — FULL ERROR:`, error);
-
-      // Also log AWS error codes if available
-      // like MessageRejected, AccessDenied, AddressNotVerified, etc.
-      // if ((err as any).$metadata) {
-      //   console.error(`${tag}SES Error Metadata:`, (err as any).$metadata);
-      // }
 
       return false;
     }
@@ -449,9 +417,6 @@ export class MailService {
    * - Find all eligible users who appeared in matches in last 7 days.
    * - For each user, enqueue a job in Redis (Bull queue).
    *
-   * Note:
-   * - This service does NOT send emails directly.
-   * - Worker (processor) will consume jobs and call MailService.
    */
   async enqueueWeeklyMatchSummaryEmails(EMAIL_JOB_EXECUTION_TIME_IN_DAYS: number): Promise<void> {
     this.logger.log('Starting match summary enqueue job');
@@ -464,14 +429,13 @@ export class MailService {
 
     const matchWhere: WhereOptions = {
       created_at: { [Op.gte]: xDaysAgo },
-      // status: { [Op.in]: [MatchStatusEnum.PENDING, MatchStatusEnum.APPROVED] },
     };
 
     const userWhere: WhereOptions = {
       is_active: true,
       email_notifications: true,
       allow_matching: true,
-      onboarding_status: OnboardingStatusEnum.COMPLETED, // optional
+      onboarding_status: OnboardingStatusEnum.COMPLETED,
     };
 
     // 1) Aggregate for user_a_id
@@ -490,8 +454,8 @@ export class MailService {
       group: ['user_a_id', 'userA.id', 'userA.email', 'userA.first_name', 'userA.last_name'],
       raw: true,
     });
-
     this.logger.log({ result_a: resultsA.length });
+
     // 2) Aggregate for user_b_id
     const resultsB = await this.matchModel.findAll({
       attributes: ['user_b_id', [fn('COUNT', col('Match.id')), 'match_count']],

@@ -6,8 +6,8 @@ import { RoleEnum } from 'src/common/enums';
 import { JwtAuthGuard } from 'src/common/guards/jwt-auth.guard';
 import { RolesGuard } from 'src/common/guards/roles.guard';
 import { RESPONSES } from 'src/common/responses';
-import { AdminAuthService } from './auth.service';
-import { AdminLoginDto } from './dto/login.dto';
+import { AdminAuthService } from 'src/modules/super-admin/auth/auth.service';
+import { AdminLoginDto } from 'src/modules/super-admin/auth/dto/login.dto';
 
 /**
  * AdminAuthController

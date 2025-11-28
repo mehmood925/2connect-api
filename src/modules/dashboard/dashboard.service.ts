@@ -441,10 +441,6 @@ export class DashboardService {
    *  - successful_matches: status = 'approved'
    *  - conversations: user_to_user_conversation = true
    *  - perfect_matches: perfect_match = true
-   *
-   * Notes:
-   *  - Single SELECT with SUM(CASE...) for speed.
-   *  - Booleans checked with "IS TRUE" to avoid NULL truthiness issues.
    */
   async quickStats(userId: string) {
     this.logger.log(`----- QUUICK STATS -----`);

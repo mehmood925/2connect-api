@@ -1,4 +1,3 @@
-// src/modules/ai-conversations/ai-conversations.service.ts
 import {
   BadGatewayException,
   BadRequestException,
@@ -64,9 +63,6 @@ export class AiConversationsService {
    * - userId: authenticated user id (initiator)
    * - dto: { match_id: UUID, responder_id: UUID, template?: string }
    *
-   * Notes:
-   * - If `template` is missing, send empty string as required by spec.
-   * - Throws BadGateway on upstream failure for clear 502 semantics.
    */
   async initiateAIChat(userId: string, dto: InitiateAIChatDto) {
     // 0) Env + URL setup (normalize trailing slashes)

@@ -3,7 +3,7 @@ import { InjectModel } from '@nestjs/sequelize';
 import { Op, fn, col } from 'sequelize';
 import { Match } from 'src/common/entities/match.entity';
 import { User } from 'src/common/entities/user.entity';
-import { StatsVisibilityDto } from './dto/stats-visibility.dto';
+import { StatsVisibilityDto } from 'src/modules/super-admin/dashboard/dto/stats-visibility.dto';
 import { UserSummaries } from 'src/common/entities/user-summaries.entity';
 import { AiConversation } from 'src/common/entities/ai-conversation.entity';
 import { RoleEnum } from 'src/common/enums';

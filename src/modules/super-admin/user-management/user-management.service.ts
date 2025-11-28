@@ -20,10 +20,10 @@ import {
   formatAccountStatus,
   formatOnboardingStatus,
 } from 'src/common/utils/formatting.util';
-import { ListUserActivityLogsDto } from './dto/list-user-activity-logs.dto';
-import { ListUsersDto } from './dto/list-users.dto';
-import { SearchUsersDto } from './dto/search-users.dto';
-import { SetUserActivationDto } from './dto/set-user-activation.dto';
+import { ListUserActivityLogsDto } from 'src/modules/super-admin/user-management/dto/list-user-activity-logs.dto';
+import { ListUsersDto } from 'src/modules/super-admin/user-management/dto/list-users.dto';
+import { SearchUsersDto } from 'src/modules/super-admin/user-management/dto/search-users.dto';
+import { SetUserActivationDto } from 'src/modules/super-admin/user-management/dto/set-user-activation.dto';
 
 /**
  * UserManagementService
