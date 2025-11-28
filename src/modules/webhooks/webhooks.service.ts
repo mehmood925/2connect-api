@@ -465,8 +465,8 @@ export class WebhooksService {
             updated_at: now,
           }));
 
-        if (rows.length === 0) return [] as Match[];
         this.logger.log({ rows_length: rows.length });
+        if (rows.length === 0) return [] as Match[];
         const created = await this.matchModel.bulkCreate(rows, {
           returning: true,
           transaction: tx,
