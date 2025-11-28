@@ -570,8 +570,12 @@ export class MailService {
     // 3) Enqueue a job per user
     for (const [, item] of userMap) {
       if (!item.count) continue;
-
-      await this.weeklyMatchEmailQueue.add(
+      this.logger.log({
+        email: item.email,
+        firstName: item.firstName,
+        count: item.count,
+      });
+      const res = await this.weeklyMatchEmailQueue.add(
         'weekly_match_summary', // job name
         {
           email: item.email,
@@ -583,6 +587,7 @@ export class MailService {
           removeOnFail: false,
         },
       );
+      this.logger.log({ response_from_queue: res });
     }
 
     this.logger.log('Weekly match summary enqueue job finished');
