@@ -196,7 +196,6 @@ export class MailService {
     const tag = logContext ? `[${logContext}] ` : '';
 
     this.logger.log(`${tag}Preparing to send email via SES to: ${to}`);
-    console.log(`${tag}Preparing to send email via SES to:`, to);
 
     // 1) Build text fallback
     const text =
@@ -220,16 +219,16 @@ export class MailService {
     };
 
     // Log payload (safe parts only)
-    this.logger.log(`${tag}SES Payload:`, {
-      to,
-      from: this.fromEmail,
-      subject,
-    });
-    console.log(`${tag}SES Payload:`, {
-      to,
-      from: this.fromEmail,
-      subject,
-    });
+    // this.logger.log(`${tag}SES Payload:`, {
+    //   to,
+    //   from: this.fromEmail,
+    //   subject,
+    // });
+    // console.log(`${tag}SES Payload:`, {
+    //   to,
+    //   from: this.fromEmail,
+    //   subject,
+    // });
 
     const cmd = new SendEmailCommand(payload);
 
@@ -237,33 +236,33 @@ export class MailService {
       const res = await this.ses.send(cmd);
 
       // Log the entire response to inspect
-      this.logger.log(`${tag}SES SendEmail Response:`, res);
-      console.log(`${tag}SES SendEmail Response FULL →`, JSON.stringify(res, null, 2));
+      //this.logger.log(`${tag}SES SendEmail Response:`, res);
+      // console.log(`${tag}SES SendEmail Response FULL →`, JSON.stringify(res, null, 2));
 
       // Log important fields separately
-      this.logger.log(`${tag}SES MessageId: ${res.MessageId}`);
-      console.log(`${tag}SES MessageId:`, res.MessageId);
+      // this.logger.log(`${tag}SES MessageId: ${res.MessageId}`);
+      // console.log(`${tag}SES MessageId:`, res.MessageId);
 
       if (!res.MessageId) {
         this.logger.error(`${tag}SES returned no MessageId — email may NOT have been sent.`);
-        console.error(`${tag}SES returned no MessageId — email may NOT have been sent.`);
+        //  console.error(`${tag}SES returned no MessageId — email may NOT have been sent.`);
         return false;
       }
 
       this.logger.log(`${tag}Email successfully handed to SES for delivery.`);
-      console.log(`${tag}Email successfully handed to SES for delivery.`);
+      // console.log(`${tag}Email successfully handed to SES for delivery.`);
       return true;
     } catch (err) {
       const error = err as Error;
 
-      this.logger.error(`${tag}SES email send FAILED: ${error.message}`, error.stack);
-      console.error(`${tag}SES email send FAILED — FULL ERROR:`, error);
+      this.logger.error(`${tag}SES email send FAILED: ${error.message}`);
+      // console.error(`${tag}SES email send FAILED — FULL ERROR:`, error);
 
       // Also log AWS error codes if available
       // like MessageRejected, AccessDenied, AddressNotVerified, etc.
-      if ((err as any).$metadata) {
-        console.error(`${tag}SES Error Metadata:`, (err as any).$metadata);
-      }
+      // if ((err as any).$metadata) {
+      //   console.error(`${tag}SES Error Metadata:`, (err as any).$metadata);
+      // }
 
       return false;
     }
@@ -560,6 +559,24 @@ export class MailService {
       );
     }
 
+    // 2.5) Quick Redis connectivity check
+    try {
+      // Bull queue client (Promise<RedisClient>)
+      const redisClient = await this.weeklyMatchEmailQueue.client;
+      const pong = await redisClient.ping();
+      this.logger.log(`Redis PING response: ${pong}`); // expect 'PONG'
+    } catch (err) {
+      this.logger.error('Redis PING failed. Check Redis host/port/password / network.', err.stack);
+    }
+
+    this.logger.log({
+      now: now.toISOString(),
+      xDaysAgo: xDaysAgo.toISOString(),
+      resultsA_len: (resultsA as any[]).length,
+      resultsB_len: (resultsB as any[]).length,
+      userMapSize: userMap.size,
+    });
+
     if (userMap.size === 0) {
       this.logger.log('No eligible users with matches in last 7 days. Skipping enqueue.');
       return;
@@ -569,12 +586,13 @@ export class MailService {
 
     // 3) Enqueue a job per user
     for (const [, item] of userMap) {
-      if (!item.count) continue;
       this.logger.log({
         email: item.email,
         firstName: item.firstName,
         count: item.count,
       });
+      if (!item.count) continue;
+      this.logger.log(`adding to queue`);
       const res = await this.weeklyMatchEmailQueue.add(
         'weekly_match_summary', // job name
         {
@@ -587,7 +605,7 @@ export class MailService {
           removeOnFail: false,
         },
       );
-      this.logger.log({ response_from_queue: res });
+      this.logger.log({ response_from_queue: res.id || res });
     }
 
     this.logger.log('Weekly match summary enqueue job finished');
