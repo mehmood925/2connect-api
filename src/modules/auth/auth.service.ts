@@ -570,7 +570,7 @@ export class AuthService {
 
       this.logger.log('==== ENVIRONMENT VARIABLES START ====');
       for (const [key, value] of Object.entries(envVars)) {
-        this.logger.log(`${key}: ${value}`);
+        console.log(`${key}: ${value}`);
       }
       this.logger.log('==== ENVIRONMENT VARIABLES END ====');
 
