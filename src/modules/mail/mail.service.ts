@@ -491,6 +491,7 @@ export class MailService {
       raw: true,
     });
 
+    this.logger.log({ result_a: resultsA.length });
     // 2) Aggregate for user_b_id
     const resultsB = await this.matchModel.findAll({
       attributes: ['user_b_id', [fn('COUNT', col('Match.id')), 'match_count']],
@@ -507,6 +508,7 @@ export class MailService {
       group: ['user_b_id', 'userB.id', 'userB.email', 'userB.first_name', 'userB.last_name'],
       raw: true,
     });
+    this.logger.log({ result_b: resultsB.length });
 
     type UserCount = {
       userId: string;
@@ -517,7 +519,7 @@ export class MailService {
     };
 
     const userMap = new Map<string, UserCount>();
-
+    this.logger.log({ initital_user_map: userMap.size });
     const upsertUserCount = (
       userId: string,
       email: string,
@@ -538,6 +540,7 @@ export class MailService {
         });
       }
     };
+    this.logger.log({ upserting: true });
 
     for (const row of resultsA as any[]) {
       upsertUserCount(
@@ -548,6 +551,8 @@ export class MailService {
         Number(row.match_count) || 0,
       );
     }
+    this.logger.log({ upserting_result_a: true });
+    this.logger.log({ user_map: userMap.size });
 
     for (const row of resultsB as any[]) {
       upsertUserCount(
@@ -558,16 +563,22 @@ export class MailService {
         Number(row.match_count) || 0,
       );
     }
+    this.logger.log({ upserting_result_b: true });
+    this.logger.log({ user_map: userMap.size });
 
     // 2.5) Quick Redis connectivity check
     try {
       // Bull queue client (Promise<RedisClient>)
+      this.logger.log(`in try block`);
       const redisClient = await this.weeklyMatchEmailQueue.client;
+      this.logger.log(`redisclient initialized`);
+      this.logger.log(`pinging redis`);
       const pong = await redisClient.ping();
       this.logger.log(`Redis PING response: ${pong}`); // expect 'PONG'
     } catch (err) {
       this.logger.error('Redis PING failed. Check Redis host/port/password / network.', err.stack);
     }
+    this.logger.log(`outside try catch block`);
 
     this.logger.log({
       now: now.toISOString(),
