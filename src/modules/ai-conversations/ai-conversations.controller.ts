@@ -1,4 +1,5 @@
 import { Controller, Post, Body, UseGuards, Request, HttpCode, Get, Query } from '@nestjs/common';
+import { StreamChat } from 'stream-chat';
 import { ApiTags, ApiBearerAuth, ApiBody, ApiResponse } from '@nestjs/swagger';
 import { AuthGuard } from '@nestjs/passport';
 import { AiConversationsService } from 'src/modules/ai-conversations/ai-conversations.service';
@@ -14,6 +15,10 @@ import { RESPONSES } from 'src/common/responses';
 @ApiTags('AI-Conversations')
 @Controller('ai-conversations')
 export class AiConversationsController {
+  private serverClient = StreamChat.getInstance(
+    process.env.VITE_STREAM_API_KEY!,
+    process.env.VITE_STREAM_API_SECRET!,
+  );
   constructor(private readonly aiConversationsService: AiConversationsService) {}
 
   /**
@@ -192,5 +197,17 @@ export class AiConversationsController {
     const initiatorId = req.user.id; // caller from JWT
     const result = await this.aiConversationsService.triggerUserToUser(initiatorId, body);
     return result;
+  }
+
+  @Get('token')
+  @HttpCode(200)
+  @UseGuards(AuthGuard('jwt'))
+  @ApiBearerAuth()
+  async getToken(@Request() req) {
+    const userId = req.user.id;
+    if (process.env.NODE_ENV === 'development')
+      return null;
+    const token = this.serverClient.createToken(userId);
+    return { token };
   }
 }
