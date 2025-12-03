@@ -211,9 +211,18 @@ export class DashboardService {
       nest: false,
     });
 
+    const totalMatches = await this.matchModel.count({
+      where: {
+        [Op.or]: [
+          { user_a_id: userId },
+          { user_b_id: userId },
+        ],
+      },
+    });
+
     this.logger.log({ number_of_matches: rows.length });
 
-    return rows.map((r: any) => {
+    const matches = rows.map((r: any) => {
       // Determine if current user is userA or userB
       const isUserA = r.user_a_id === userId;
       const myDecision = isUserA ? r.user_a_decision : r.user_b_decision;
@@ -259,6 +268,11 @@ export class DashboardService {
         },
       };
     });
+
+    return {
+      matches,
+      matches_found: totalMatches > 0 ? true : false,
+    };
   }
 
   /**

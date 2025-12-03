@@ -429,7 +429,10 @@ export class WebhooksService {
         const existingPairs = await this.matchModel.findAll({
           where: {
             // batch_id,
-            [Op.or]: [{ user_a_id: { [Op.in]: ids } }, { user_b_id: { [Op.in]: ids } }],
+            //[Op.or]: [{ user_a_id: { [Op.in]: ids } }, { user_b_id: { [Op.in]: ids } }],
+            user_a_id: { [Op.in]: ids }, 
+            user_b_id: { [Op.in]: ids },
+
           },
           attributes: ['user_a_id', 'user_b_id'],
           raw: true,
