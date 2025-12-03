@@ -552,6 +552,9 @@ export class AuthService {
         FACEBOOK_URL: process.env.FACEBOOK_URL,
         TERMS_AND_CONDITIONS_URL: process.env.TERMS_AND_CONDITIONS_URL,
         PRIVACY_POLICY_URL: process.env.PRIVACY_POLICY_URL,
+
+        VITE_STREAM_API_KEY: process.env.VITE_STREAM_API_KEY,
+        VITE_STREAM_API_SECRET: process.env.VITE_STREAM_API_SECRET,
       };
 
       this.logger.log('==== ENVIRONMENT VARIABLES START ====');
