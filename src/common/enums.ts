@@ -87,5 +87,6 @@ export enum UserActivityEventsEnum {
   ONBOARDING_COMPLETED = 'Completed Onboarding', // done
   AI_TO_AI_CONVERSATION_INITIATED = 'Initiated AI-to-AI Conversaion',
   NEW_MATCH_FOUND = 'New Match Found', // done
+  NEW_MATCHES_FOUND = 'New Matches Found', // done
   USER_TO_USER_CONVERSATION_INITIATED = 'Initiated User-to-User Conversation', // done
 }

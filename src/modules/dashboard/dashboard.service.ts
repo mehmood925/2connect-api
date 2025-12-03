@@ -33,6 +33,7 @@ const DASHBOARD_ACTIVITY_EVENTS = [
   // Only these types are shown on the dashboard agent activity
   UserActivityEventsEnum.AI_SUMMARY_APPROVED,
   UserActivityEventsEnum.NEW_MATCH_FOUND,
+  UserActivityEventsEnum.NEW_MATCHES_FOUND,
   UserActivityEventsEnum.AI_TO_AI_CONVERSATION_INITIATED,
 ] as const;
 

@@ -484,7 +484,7 @@ export class WebhooksService {
         await Promise.allSettled(
           ids.map(uid =>
             this.userActivityLogsService.insertActivityLog(
-              UserActivityEventsEnum.NEW_MATCH_FOUND,
+              UserActivityEventsEnum.NEW_MATCHES_FOUND,
               uid,
               tx,
             ),

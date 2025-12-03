@@ -12,6 +12,7 @@ import { ResponseInterceptor } from 'src/common/interceptors/response.intercepto
 import { AppModule } from 'src/app.module';
 import { LoggerService } from 'src/common/logger/logger.service';
 import { GlobalExceptionFilter } from 'src/common/filters/global-exception.filter';
+import { json, urlencoded } from 'express';
 
 async function bootstrap() {
   try {
@@ -19,6 +20,13 @@ async function bootstrap() {
     const app = await NestFactory.create(AppModule, {
       bufferLogs: true,
     });
+
+    // Global limit for all requests
+    app.use(json({ limit: '2mb' }));
+    app.use(urlencoded({ extended: true, limit: '2mb' }));
+    
+    // Bigger limit ONLY for AI matches webhook (15mb)
+    app.use('/api/v1/webhooks/matches-ready', json({ limit: '15mb' }));
 
     // CORS: allow cross-origin calls
     app.enableCors({
