@@ -113,7 +113,7 @@ module.exports = {
     logging: getEnvVar('SQL_LOG', true) ? console.log : false,
   },
 
-  test: {
+  uat: {
     ...(useDbUrl
       ? { use_env_variable: 'DATABASE_URL' }
       : {
@@ -125,8 +125,8 @@ module.exports = {
           dialect: "postgres",
         }),
     ...base,
-    // Keep tests quiet
-    logging: false,
+    // Print SQL in dev if SQL_LOG=true (or default true)
+    logging: getEnvVar('SQL_LOG', true) ? console.log : false,
   },
 
   production: {
