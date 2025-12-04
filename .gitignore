@@ -67,3 +67,4 @@ firebase_project_private_key.json
 .github/copilot-instructions.md
 
 .github/workflows/cicd.yaml
+docker-compose.yml
