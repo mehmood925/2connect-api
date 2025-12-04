@@ -106,6 +106,7 @@ module.exports = {
           database: getEnvVar('DB_DATABASE', '2Connect_db'),
           host: getEnvVar('DB_HOST', 'localhost'),
           port: getEnvVar('DB_PORT', 5432),
+          dialect: "postgres",
         }),
     ...base,
     // Print SQL in dev if SQL_LOG=true (or default true)
@@ -121,6 +122,7 @@ module.exports = {
           database: getEnvVar('DB_DATABASE', '2Connect_db_test'),
           host: getEnvVar('DB_HOST', 'localhost'),
           port: getEnvVar('DB_PORT', 5432),
+          dialect: "postgres",
         }),
     ...base,
     // Keep tests quiet
@@ -136,6 +138,7 @@ module.exports = {
           database: getEnvVar('DB_DATABASE', '2Connect_db'),
           host: getEnvVar('DB_HOST', 'localhost'),
           port: getEnvVar('DB_PORT', 5432),
+          dialect: "postgres",
         }),
     ...base,
     logging: false, // silence SQL logs in prod
