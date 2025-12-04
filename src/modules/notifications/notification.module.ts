@@ -34,29 +34,69 @@ export const FIREBASE_APP = 'FIREBASE_APP';
       // Provides a Firebase Admin app instance
       provide: FIREBASE_APP,
       useFactory: (config: ConfigService) => {
-        // Reuse existing app if already initialized
+        // 1) Reuse existing app if already initialized
         if (admin.apps.length) return admin.app();
-
-        // Read service account path from config or env
-        const credPath =
-          config.get<string>('GOOGLE_APPLICATION_CREDENTIALS') ||
-          process.env.GOOGLE_APPLICATION_CREDENTIALS;
-
-        // Initialize with default credentials if no path is set
+    
+        // 2) Read service account path from config or env
+        const credPathFromConfig = config.get<string>('GOOGLE_APPLICATION_CREDENTIALS');
+        console.log({credPathFromConfig})
+        const credPathFromEnv = process.env.GOOGLE_APPLICATION_CREDENTIALS;
+        console.log({credPathFromEnv})
+        const credPath = credPathFromConfig || credPathFromEnv;
+        console.log({credPath})
+    
+        // 3) If no path is set, fall back to default credentials
         if (!credPath) {
+          console.warn(
+            '[FIREBASE_APP] GOOGLE_APPLICATION_CREDENTIALS not set. Using default credentials.',
+          );
           return admin.initializeApp();
         }
-
-        // Resolve path, read and parse the service account JSON
+    
+        // 4) Resolve to absolute path (important in Docker/EC2)
         const resolved = path.resolve(credPath);
-        console.log({ resolved })
-        const file = fs.readFileSync(resolved, 'utf8');
-        const serviceAccount = JSON.parse(file);
-        console.log({ serviceAccount })
-        // Initialize Firebase Admin with explicit service account credentials
-        return admin.initializeApp({
-          credential: admin.credential.cert(serviceAccount),
-        });
+        console.log('[FIREBASE_APP] Resolved Firebase credentials path:', resolved);
+    
+        try {
+          // 5) Check if path exists
+          if (!fs.existsSync(resolved)) {
+            throw new Error(
+              `[FIREBASE_APP] Credentials file does not exist at path: ${resolved}`,
+            );
+          }
+    
+          // 6) Check if it is a file (not a directory) to avoid EISDIR
+          const stat = fs.lstatSync(resolved);
+          if (!stat.isFile()) {
+            throw new Error(
+              `[FIREBASE_APP] Credentials path is not a file (likely a directory): ${resolved}`,
+            );
+          }
+    
+          // 7) Read and parse the service account JSON
+          const file = fs.readFileSync(resolved, 'utf8'); // use resolved here
+          let serviceAccount: admin.ServiceAccount;
+    
+          try {
+            serviceAccount = JSON.parse(file);
+            console.log({serviceAccount})
+          } catch (parseErr: any) {
+            throw new Error(
+              `[FIREBASE_APP] Failed to parse Firebase credentials JSON at ${resolved}: ${parseErr.message}`,
+            );
+          }
+    
+          console.log('[FIREBASE_APP] Successfully loaded Firebase service account JSON');
+    
+          // 8) Initialize Firebase Admin with explicit service account credentials
+          return admin.initializeApp({
+            credential: admin.credential.cert(serviceAccount),
+          });
+        } catch (err) {
+          // 9) Log and rethrow so you see a clear error in UAT logs
+          console.error('[FIREBASE_APP] Error while initializing Firebase Admin:', err);
+          throw err;
+        }
       },
       inject: [ConfigService],
     },
