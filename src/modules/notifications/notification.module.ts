@@ -49,9 +49,10 @@ export const FIREBASE_APP = 'FIREBASE_APP';
 
         // Resolve path, read and parse the service account JSON
         const resolved = path.resolve(credPath);
+        console.log({ resolved })
         const file = fs.readFileSync(resolved, 'utf8');
         const serviceAccount = JSON.parse(file);
-
+        console.log({ serviceAccount })
         // Initialize Firebase Admin with explicit service account credentials
         return admin.initializeApp({
           credential: admin.credential.cert(serviceAccount),
