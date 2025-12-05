@@ -128,7 +128,6 @@ export class ProfileService {
    * Output: { url, key, size, contentType } for uploaded file.
    */
   async uploadAvatar(file: Express.Multer.File, userId?: string) {
-    console.log({ inside_the_upload_function: true });
     this.logger.log(`----- UPLOAD AVATAR -----`);
     this.logger.log({ user_id: userId });
     const keyPrefix = userId
