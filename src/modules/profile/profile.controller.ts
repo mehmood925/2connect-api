@@ -157,9 +157,11 @@ export class ProfileController {
   async uploadAvatar(@UploadedFile() file: Express.Multer.File, @Request() req: any) {
     // 1) Basic presence/size checks (defense-in-depth; multer already limits size)
     if (!file) throw new BadRequestException('File is required');
+    console.log({ file_is_provided: true });
     if (file.size > MAX_BYTES) throw new BadRequestException('File too large (max 5 MB)');
-
+    console.log({ file_is_right_sized: true });
     const userId = req?.user?.id as string | undefined;
+    console.log({ user_id: userId });
     const response = await this.profileService.uploadAvatar(file, userId);
     return response;
   }
