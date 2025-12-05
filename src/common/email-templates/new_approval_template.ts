@@ -1490,7 +1490,7 @@ export const newApprovalTemplate = `<!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0
                                                 >
                                                   2Connect is committed to helping you build strong, valuable, and purposeful relationships.
 Every feature we design aims to support your personal and professional growth.
-If you ever need assistance or want to share feedback, our team is always here for you..
+If you ever need assistance or want to share feedback, our team is always here for you.
                                                 </p>
                                               </td>
                                             </tr>
