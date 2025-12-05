@@ -79,7 +79,6 @@ export const FIREBASE_APP = 'FIREBASE_APP';
     
           try {
             serviceAccount = JSON.parse(file);
-            console.log({serviceAccount})
           } catch (parseErr: any) {
             throw new Error(
               `[FIREBASE_APP] Failed to parse Firebase credentials JSON at ${resolved}: ${parseErr.message}`,

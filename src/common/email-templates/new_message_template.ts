@@ -506,35 +506,6 @@ export const newMessageTemplate = `<!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 
                                                                                     10px;
                                                                                 "
                                                                               >
-                                                                                <a
-                                                                                  href=""
-                                                                                  class="t11"
-                                                                                  style="
-                                                                                    display: block;
-                                                                                    margin: 0;
-                                                                                    margin: 0;
-                                                                                    font-family: Urbanist,
-                                                                                      BlinkMacSystemFont,
-                                                                                      Segoe
-                                                                                        UI,
-                                                                                      Helvetica
-                                                                                        Neue,
-                                                                                      Arial,
-                                                                                      sans-serif;
-                                                                                    line-height: 16px;
-                                                                                    font-weight: 700;
-                                                                                    font-style: normal;
-                                                                                    font-size: 12px;
-                                                                                    text-decoration: none;
-                                                                                    direction: ltr;
-                                                                                    color: #6d717f;
-                                                                                    text-align: center;
-                                                                                    mso-line-height-rule: exactly;
-                                                                                    mso-text-raise: 1px;
-                                                                                  "
-                                                                                  >View
-                                                                                  in
-                                                                                  browser</a
                                                                                 >
                                                                               </td>
                                                                             </tr>
@@ -1517,18 +1488,9 @@ export const newMessageTemplate = `<!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 
                                                     mso-text-raise: 2px;
                                                   "
                                                 >
-                                                  Lorem ipsum dolor sit amet,
-                                                  consectetur adipiscing elit.
-                                                  Sit nisl, viverra potenti sem
-                                                  vel nam eros neque. Nulla
-                                                  viverra sit feugiat volutpat
-                                                  in eros diam quam sed. Lorem
-                                                  ipsum dolor sit amet,
-                                                  consectetur adipiscing elit.
-                                                  Sit nisl, viverra potenti sem
-                                                  vel nam eros neque. Nulla
-                                                  viverra sit feugiat volutpat
-                                                  in eros diam quam sed.
+                                                  2Connect is committed to helping you build strong, valuable, and purposeful relationships.
+Every feature we design aims to support your personal and professional growth.
+If you ever need assistance or want to share feedback, our team is always here for you..
                                                 </p>
                                               </td>
                                             </tr>
