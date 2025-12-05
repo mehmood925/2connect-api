@@ -22,7 +22,7 @@ export class SchedulerService {
    *   N = 3 -> '0 0 0 *'/'3 * *" (every 3rd day at midnight)
    */
   //@Cron(EMAIL_JOB_CRON_EXPRESSION, {
-  @Cron('0 30 * * * *', {
+  @Cron('0 0 1,5,9,13,17,21 * * *', {
     timeZone: 'UTC',
   })
   async matchesFoundEmilCron() {
@@ -41,8 +41,8 @@ export class SchedulerService {
     }
   }
 
-  @Cron('0 0 */1 * * *', {
-    // every 1 hours
+  @Cron('0 0 */4 * * *', {
+    // every 4 hours
     timeZone: 'UTC',
   })
   async matchingCycleCron() {
