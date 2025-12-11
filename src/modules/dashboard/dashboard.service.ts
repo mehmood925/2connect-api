@@ -214,10 +214,7 @@ export class DashboardService {
 
     const totalMatches = await this.matchModel.count({
       where: {
-        [Op.or]: [
-          { user_a_id: userId },
-          { user_b_id: userId },
-        ],
+        [Op.or]: [{ user_a_id: userId }, { user_b_id: userId }],
       },
     });
 

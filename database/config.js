@@ -101,12 +101,12 @@ module.exports = {
     ...(useDbUrl
       ? { use_env_variable: 'DATABASE_URL' }
       : {
-          username: getEnvVar('DB_USERNAME', 'postgres'),
-          password: getEnvVar('DB_PASSWORD', 'postgres'),
-          database: getEnvVar('DB_DATABASE', '2Connect_db'),
+          username: getEnvVar('DB_USERNAME', 'na'),
+          password: getEnvVar('DB_PASSWORD', 'na'),
+          database: getEnvVar('DB_DATABASE', 'na'),
           host: getEnvVar('DB_HOST', 'localhost'),
           port: getEnvVar('DB_PORT', 5432),
-          dialect: "postgres",
+          dialect: 'postgres',
         }),
     ...base,
     // Print SQL in dev if SQL_LOG=true (or default true)
@@ -122,7 +122,7 @@ module.exports = {
           database: getEnvVar('DB_DATABASE', '2Connect_db_test'),
           host: getEnvVar('DB_HOST', 'localhost'),
           port: getEnvVar('DB_PORT', 5432),
-          dialect: "postgres",
+          dialect: 'postgres',
         }),
     ...base,
     // Print SQL in dev if SQL_LOG=true (or default true)
@@ -138,7 +138,7 @@ module.exports = {
           database: getEnvVar('DB_DATABASE', '2Connect_db'),
           host: getEnvVar('DB_HOST', 'localhost'),
           port: getEnvVar('DB_PORT', 5432),
-          dialect: "postgres",
+          dialect: 'postgres',
         }),
     ...base,
     logging: false, // silence SQL logs in prod

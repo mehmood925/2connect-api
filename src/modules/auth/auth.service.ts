@@ -322,8 +322,9 @@ export class AuthService {
 
       // 5) Return the new code (and expiry) to the caller
       return {
-        email_verification_code: verificationCode.code,
-        expires_at: verificationCode.expires_at,
+        email_verification_code:
+          process.env.NODE_ENV === 'production' ? null : verificationCode.code,
+        expires_at: process.env.NODE_ENV === 'production' ? null : verificationCode.expires_at,
       };
     });
   }
@@ -487,81 +488,6 @@ export class AuthService {
       // 6) Verified: bump analytics and return token
       await this.dailyAnalyticsService.bumpToday('logins', { by: 1, transaction: t });
       const access_token = this.generateToken(user);
-
-      const envVars = {
-        NODE_ENV: process.env.NODE_ENV,
-        PORT: process.env.PORT,
-        API_PREFIX: process.env.API_PREFIX,
-        API_VERSION: process.env.API_VERSION,
-
-        // Database
-        DB_HOST: process.env.DB_HOST,
-        DB_PORT: process.env.DB_PORT,
-        DB_USERNAME: process.env.DB_USERNAME,
-        DB_PASSWORD: process.env.DB_PASSWORD,
-        DB_DATABASE: process.env.DB_DATABASE,
-        DB_SSL: process.env.DB_SSL,
-
-        // JWT
-        JWT_SECRET: process.env.JWT_SECRET,
-        JWT_EXPIRES_IN: process.env.JWT_EXPIRES_IN,
-        TEMP_JWT_SECRET: process.env.TEMP_JWT_SECRET,
-        TEMP_JWT_EXPIRES_IN: process.env.TEMP_JWT_EXPIRES_IN,
-        TEMP_JWT_ISS: process.env.TEMP_JWT_ISS,
-        TEMP_JWT_AUD: process.env.TEMP_JWT_AUD,
-
-        // Rate limiting
-        THROTTLE_TTL: process.env.THROTTLE_TTL,
-        THROTTLE_LIMIT: process.env.THROTTLE_LIMIT,
-
-        // AWS
-        AWS_ACCESS_KEY_ID: process.env.AWS_ACCESS_KEY_ID,
-        AWS_SECRET_ACCESS_KEY: process.env.AWS_SECRET_ACCESS_KEY,
-        AWS_REGION: process.env.AWS_REGION,
-        AWS_S3_BUCKET: process.env.AWS_S3_BUCKET,
-        AWS_SSO_PROFILE: process.env.AWS_SSO_PROFILE,
-        AWS_SDK_LOAD_CONFIG: process.env.AWS_SDK_LOAD_CONFIG,
-
-        // Google
-        GOOGLE_CLIENT_ID: process.env.GOOGLE_CLIENT_ID,
-        GOOGLE_APPLICATION_CREDENTIALS: process.env.GOOGLE_APPLICATION_CREDENTIALS,
-
-        // AI Service
-        AI_SERVICE_URL: process.env.AI_SERVICE_URL,
-        AI_SERVICE_WEBHOOK_API_KEY: process.env.AI_SERVICE_WEBHOOK_API_KEY,
-        AI_SERVICE_API_KEY: process.env.AI_SERVICE_API_KEY,
-
-        ADMIN_PASSWORD: process.env.ADMIN_PASSWORD,
-
-        // Email
-        SES_FROM_EMAIL: process.env.SES_FROM_EMAIL,
-        APP_NAME: process.env.APP_NAME,
-        GMAIL_USER: process.env.GMAIL_USER,
-        GMAIL_APP_PASSWORD: process.env.GMAIL_APP_PASSWORD,
-        GMAIL_FROM: process.env.GMAIL_FROM,
-
-        // Others
-        PERSONAS_PER_WEEK: process.env.PERSONAS_PER_WEEK,
-        REDIS_HOST: process.env.REDIS_HOST,
-        REDIS_PORT: process.env.REDIS_PORT,
-        FRONT_END_BASE_URL: process.env.FRONT_END_BASE_URL,
-
-        S3_PUBLIC_URL: process.env.S3_PUBLIC_URL,
-        INSTAGRAM_URL: process.env.INSTAGRAM_URL,
-        TWITTER_URL: process.env.TWITTER_URL,
-        FACEBOOK_URL: process.env.FACEBOOK_URL,
-        TERMS_AND_CONDITIONS_URL: process.env.TERMS_AND_CONDITIONS_URL,
-        PRIVACY_POLICY_URL: process.env.PRIVACY_POLICY_URL,
-
-        VITE_STREAM_API_KEY: process.env.VITE_STREAM_API_KEY,
-        VITE_STREAM_API_SECRET: process.env.VITE_STREAM_API_SECRET,
-      };
-
-      this.logger.log('==== ENVIRONMENT VARIABLES START ====');
-      for (const [key, value] of Object.entries(envVars)) {
-        console.log(`${key}: ${value}`);
-      }
-      this.logger.log('==== ENVIRONMENT VARIABLES END ====');
 
       return {
         user: {

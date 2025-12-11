@@ -63,8 +63,9 @@ export class AuthController {
         is_email_verified: user.is_email_verified,
         role: user.role,
       },
-      email_verification_code,
-      expires_at,
+      email_verification_code:
+        process.env.NODE_ENV === 'production' ? null : email_verification_code,
+      expires_at: process.env.NODE_ENV === 'production' ? null : expires_at,
     };
   }
 

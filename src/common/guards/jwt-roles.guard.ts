@@ -54,7 +54,7 @@ export class JwtRolesGuard extends AuthGuard('jwt') {
       return false;
     }
 
-    return requiredRoles.some(role => user.role.name === role);
+    return requiredRoles.some(role => user.role.title === role);
   }
 
   /**

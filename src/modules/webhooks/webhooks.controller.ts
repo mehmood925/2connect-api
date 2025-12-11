@@ -24,6 +24,7 @@ import {
   UnauthorizedException,
   BadRequestException,
 } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
 import type { Response } from 'express';
 import { WebhooksService } from 'src/modules/webhooks/webhooks.service';
 import {
@@ -36,7 +37,11 @@ import { S3Service } from 'src/common/utils/s3.service';
 
 @Controller('webhooks')
 export class WebhooksController {
-  constructor(private readonly webhooksService: WebhooksService, private readonly s3: S3Service) {}
+  constructor(
+    private readonly configService: ConfigService,
+    private readonly webhooksService: WebhooksService,
+    private readonly s3: S3Service,
+  ) {}
 
   /**
    * POST /webhooks/summary-ready
@@ -52,7 +57,7 @@ export class WebhooksController {
     @Body() body: SummaryReadyDto,
     @Headers('x-api-key') apiKey?: string,
   ) {
-    if (!apiKey || apiKey !== process.env.AI_SERVICE_WEBHOOK_API_KEY) {
+    if (!apiKey || apiKey !== this.configService.get('AI_SERVICE_WEBHOOK_API_KEY', '')) {
       throw new UnauthorizedException('Invalid API key');
     }
 
@@ -74,7 +79,7 @@ export class WebhooksController {
     @Body() body: UserMatchesReadyWebhookDto,
     @Headers('x-api-key') apiKey?: string,
   ) {
-    if (!apiKey || apiKey !== process.env.AI_SERVICE_WEBHOOK_API_KEY) {
+    if (!apiKey || apiKey !== this.configService.get('AI_SERVICE_WEBHOOK_API_KEY', '')) {
       throw new UnauthorizedException('Invalid API key');
     }
 
@@ -96,7 +101,7 @@ export class WebhooksController {
     @Body() body: MatchesReadyWebhookDto,
     @Headers('x-api-key') apiKey?: string,
   ) {
-    if (!apiKey || apiKey !== process.env.AI_SERVICE_WEBHOOK_API_KEY) {
+    if (!apiKey || apiKey !== this.configService.get('AI_SERVICE_WEBHOOK_API_KEY', '')) {
       throw new UnauthorizedException('Invalid API key');
     }
 
@@ -120,7 +125,7 @@ export class WebhooksController {
     @Headers('x-api-key') apiKey?: string,
   ) {
     // 0) simple shared-secret check (public endpoint hardening)
-    if (!apiKey || apiKey !== process.env.AI_SERVICE_WEBHOOK_API_KEY) {
+    if (!apiKey || apiKey !== this.configService.get('AI_SERVICE_WEBHOOK_API_KEY', '')) {
       throw new UnauthorizedException('Invalid API key');
     }
 
@@ -148,7 +153,7 @@ export class WebhooksController {
     @Headers('x-api-key') apiKey?: string,
   ) {
     // 0) simple shared-secret check (public endpoint hardening)
-    if (!apiKey || apiKey !== process.env.AI_SERVICE_WEBHOOK_API_KEY) {
+    if (!apiKey || apiKey !== this.configService.get('AI_SERVICE_WEBHOOK_API_KEY', '')) {
       throw new UnauthorizedException('Invalid API key');
     }
 
@@ -164,7 +169,7 @@ export class WebhooksController {
   @HttpCode(200)
   async listUsersWebhook(@Request() _req: any, @Headers('x-api-key') apiKey?: string) {
     // 0) simple shared-secret check (public endpoint hardening)
-    if (!apiKey || apiKey !== process.env.AI_SERVICE_WEBHOOK_API_KEY) {
+    if (!apiKey || apiKey !== this.configService.get('AI_SERVICE_WEBHOOK_API_KEY', '')) {
       throw new UnauthorizedException('Invalid API key');
     }
 
@@ -183,7 +188,7 @@ export class WebhooksController {
     @Headers('x-api-key') apiKey?: string,
   ) {
     // 0) simple shared-secret check (public endpoint hardening)
-    if (!apiKey || apiKey !== process.env.AI_SERVICE_WEBHOOK_API_KEY) {
+    if (!apiKey || apiKey !== this.configService.get('AI_SERVICE_WEBHOOK_API_KEY', '')) {
       throw new UnauthorizedException('Invalid API key');
     }
     // 1) forward to service (service already validates content and runs tx)

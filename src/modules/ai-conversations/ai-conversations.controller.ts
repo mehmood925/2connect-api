@@ -205,8 +205,7 @@ export class AiConversationsController {
   @ApiBearerAuth()
   async getToken(@Request() req) {
     const userId = req.user.id;
-    if (process.env.NODE_ENV === 'development')
-      return null;
+    if (process.env.NODE_ENV === 'development') return null;
     const token = this.serverClient.createToken(userId);
     return { token };
   }

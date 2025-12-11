@@ -24,21 +24,28 @@ async function bootstrap() {
     // Global limit for all requests
     app.use(json({ limit: '2mb' }));
     app.use(urlencoded({ extended: true, limit: '2mb' }));
-    
+
     // Bigger limit ONLY for AI matches webhook (15mb)
     app.use('/api/v1/webhooks/matches-ready', json({ limit: '15mb' }));
-
-    // CORS: allow cross-origin calls
-    app.enableCors({
-      origin: '*',
-      methods: 'GET,HEAD,PUT,PATCH,POST,DELETE',
-      allowedHeaders: ['Content-Type', 'Accept', 'Authorization'],
-      credentials: true, // allow cookies/authorization headers
-    });
 
     // Resolve Config + custom Logger from DI
     const configService = app.get(ConfigService);
     const logger = app.get(LoggerService);
+
+    // CORS: allow cross-origin calls
+    app.enableCors({
+      origin: [
+        'https://uat.2connect.ai',
+        'https://ai.uat.2connect.ai',
+        'https://admin.uat.2connect.ai',
+        'https://dev.2connect.ai',
+        'https://ai.dev.2connect.ai',
+        'https://admin.dev.2connect.ai',
+      ],
+      methods: 'GET,HEAD,PUT,PATCH,POST,DELETE',
+      allowedHeaders: ['Content-Type', 'Accept', 'Authorization'],
+      credentials: true, // allow cookies/authorization headers
+    });
 
     // Use our structured logger across Nest (replaces default console logger)
     app.useLogger(logger);
@@ -70,25 +77,27 @@ async function bootstrap() {
     // Parse cookies (set a secret if you sign cookies)
     app.use(cookieParser(/* configService.get('COOKIE_SECRET') */));
 
-    // Swagger (OpenAPI) setup — keep simple; consider disabling in production
-    const swaggerConfig = new DocumentBuilder()
-      .setTitle('2Connect API')
-      .setDescription('2Connect Backend API Documentation')
-      .setVersion('1.0')
-      .addCookieAuth('access_token') // enables cookie auth in Swagger UI
-      .addBearerAuth() // enables Authorization: Bearer ... in Swagger UI
-      .build();
+    const nodeEnv = configService.get<string>('NODE_ENV') || 'development';
 
-    const document = SwaggerModule.createDocument(app, swaggerConfig);
+    // ✅ Enable Swagger ONLY if not production
+    if (nodeEnv !== 'production') {
+      const swaggerConfig = new DocumentBuilder()
+        .setTitle('2Connect API')
+        .setDescription('2Connect Backend API Documentation')
+        .setVersion('1.0')
+        .addCookieAuth('access_token') // enables cookie auth in Swagger UI
+        .addBearerAuth() // enables Authorization: Bearer ... in Swagger UI
+        .build();
 
-    // Serve docs at /api/docs
-    SwaggerModule.setup('api/docs', app, document, {
-      swaggerOptions: {
-        defaultModelsExpandDepth: -1, // hide schemas panel by default
-        defaultModelExpandDepth: 0, // don't auto-expand models
-      },
-    });
+      const document = SwaggerModule.createDocument(app, swaggerConfig);
 
+      SwaggerModule.setup('api/docs', app, document, {
+        swaggerOptions: {
+          defaultModelsExpandDepth: -1, // hide schemas panel by default
+          defaultModelExpandDepth: 0, // don't auto-expand models
+        },
+      });
+    }
     // Port (default 3000)
     const port = parseInt(configService.get('PORT', '3000'), 10);
 

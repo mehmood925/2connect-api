@@ -33,7 +33,7 @@ export default registerAs('database', () => ({
    * Username used to authenticate with the database.
    * Default: 'postgres'
    */
-  username: process.env.DB_USERNAME || 'postgres',
+  username: process.env.DB_USERNAME || 'na',
 
   /**
    * Database Password
@@ -41,15 +41,15 @@ export default registerAs('database', () => ({
    * Password for the database user.
    * Default: 'postgres'
    */
-  password: process.env.DB_PASSWORD || 'postgres',
+  password: process.env.DB_PASSWORD || 'na',
 
   /**
    * Database Name
    * -------------
    * The specific database schema the app will connect to.
    */
-  database: process.env.DB_DATABASE || '2Connect_db',
-  dialect: "postgres",
+  database: process.env.DB_DATABASE || 'na',
+  dialect: 'postgres',
 
   /**
    * SSL Mode
