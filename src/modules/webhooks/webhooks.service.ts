@@ -286,10 +286,15 @@ export class WebhooksService {
       }
     }
 
-    // 4) notify after successful commit (data-only push)
-    const resp = await this.sendMatchesFcm(user_id, matches.length);
-
-    return resp;
+    // // 4) notify after successful commit (data-only push)
+    // const resp = await this.sendMatchesFcm(user_id, matches.length);
+    // 4) notify after successful commit (Socket.IO)
+    this.realtimeEvents.emitToUser(String(user_id), 'user.matches.ready', {
+      type: 'USER_MATCHES_READY',
+      userId: String(user_id),
+      count: String(matches.length),
+    });
+    return true;
   }
 
   /**

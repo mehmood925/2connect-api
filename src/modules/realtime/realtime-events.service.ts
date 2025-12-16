@@ -1,4 +1,3 @@
-// src/realtime/realtime-events.service.ts
 import { Injectable } from '@nestjs/common';
 import { RealtimeGateway } from './realtime.gateway';
 

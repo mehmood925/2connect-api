@@ -1,4 +1,3 @@
-// src/realtime/realtime.gateway.ts
 import {
   WebSocketGateway,
   WebSocketServer,
@@ -22,9 +21,10 @@ type JwtPayload = {
   //   credentials: true,
   // },
   cors: {
-    origin: true, // ✅ allow all origins
+    origin: true,
     credentials: true,
   },
+  
 })
 export class RealtimeGateway implements OnGatewayConnection, OnGatewayDisconnect {
   @WebSocketServer()
@@ -44,7 +44,6 @@ export class RealtimeGateway implements OnGatewayConnection, OnGatewayDisconnect
       const token = tokenFromAuth || tokenFromQuery;
       // Option B (if you use cookies): read from client.handshake.headers.cookie
       // (skip here for simplicity)
-      console.log({ token });
       if (!token) {
         client.disconnect(true);
         return;
@@ -57,8 +56,7 @@ export class RealtimeGateway implements OnGatewayConnection, OnGatewayDisconnect
         client.disconnect(true);
         return;
       }
-      console.log({ userId });
-      //  const userId=987
+
       // Attach for later use (optional)
       client.data.userId = userId;
 
