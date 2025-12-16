@@ -38,12 +38,14 @@ import {
   UserActivityEventsEnum,
 } from 'src/common/enums';
 import { UserActivityLogsService } from 'src/modules/user-activity-logs/user-activity-logs.service';
+import { RealtimeEventsService } from 'src/modules/realtime/realtime-events.service';
 
 @Injectable()
 export class WebhooksService {
   private readonly logger = new Logger(WebhooksService.name);
   constructor(
     private readonly sequelize: Sequelize,
+    private readonly realtimeEvents: RealtimeEventsService,
 
     @InjectModel(Message)
     private messageModel: typeof Message,
@@ -87,10 +89,13 @@ export class WebhooksService {
     this.logger.log('++++++ SUMMARY READY WEBHOOK ++++++++++');
     this.logger.log({ timestamp: new Date(Date.now()) });
     this.logger.log({ body });
+
     const { user_id, summary } = body || ({} as SummaryReadyDto);
+
     if (!user_id || !summary) {
       throw new BadRequestException('user_id, summary_id and summary are required');
     }
+
     // 1–2) persist inside a transaction
     const { version, summaryStr, summaryId } = await this.sequelize.transaction(
       async (tx: Transaction) => {
@@ -108,35 +113,30 @@ export class WebhooksService {
         const summaryRecord = await this.userSummaryModel.create(
           {
             user_id,
-            summary: serialized, // store as JSON string; change to JSONB column when available
+            summary: serialized,
             status: 'draft',
             version: nextVersion,
           },
           { transaction: tx },
         );
-        const summaryId = (summaryRecord as any)?.id; // Sequelize instance has id
+
+        const summaryId = (summaryRecord as any)?.id;
         this.logger.log({ summary_id: summaryId });
+
         return { version: nextVersion, summaryStr: serialized, summaryId };
       },
     );
-
-    // 3) notify after successful commit
-    const data: Record<string, string> = {
+    //const ouser_id = 987
+    // 3) notify after successful commit (Socket.IO)
+    this.realtimeEvents.emitToUser(String(user_id), 'summary.ready', {
       type: 'SUMMARY_READY',
       userId: String(user_id),
       version: String(version),
-      summaryId,
-      summary: summaryStr,
-    };
+      summaryId: String(summaryId),
+      summary: summaryStr, // you can remove this if payload is too big
+    });
 
-    const response = await this.notificationService.sendToUser(
-      String(user_id),
-      'Your AI summary is ready',
-      'Tap to review and approve.',
-      data,
-    );
-
-    return response;
+    return { success: true };
   }
 
   /**

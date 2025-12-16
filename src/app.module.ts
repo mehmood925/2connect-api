@@ -22,6 +22,7 @@ import { MailModule } from 'src/modules/mail/mail.module';
 import { SuperAdminModule } from 'src/modules/super-admin/super-admin.module';
 import { AIServiceModule } from 'src/integration/ai-service/ai-service.module';
 import { SchedulerModule } from 'src/modules/scheduler/scheduler.module';
+import { RealtimeModule } from './modules/realtime/realtime.module';
 
 @Module({
   imports: [
@@ -56,6 +57,7 @@ import { SchedulerModule } from 'src/modules/scheduler/scheduler.module';
     MailModule,
     SuperAdminModule,
     SchedulerModule,
+    RealtimeModule,
   ],
   providers: [],
 })
