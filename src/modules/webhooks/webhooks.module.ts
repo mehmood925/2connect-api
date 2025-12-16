@@ -20,6 +20,7 @@ import { UserDocument } from 'src/common/entities/user-document.entity';
 import { OnboardingSection } from 'src/common/entities/onboarding-section.entity';
 import { OnboardingQuestion } from 'src/common/entities/onboarding-question.entity';
 import { UserOnboardingAnswer } from 'src/common/entities/user-onboarding-answer.entity';
+import { RealtimeModule } from 'src/modules/realtime/realtime.module';
 
 @Module({
   imports: [
@@ -38,6 +39,7 @@ import { UserOnboardingAnswer } from 'src/common/entities/user-onboarding-answer
       OnboardingQuestion,
       UserOnboardingAnswer,
     ]),
+    RealtimeModule,
   ],
   controllers: [WebhooksController],
   providers: [
