@@ -41,7 +41,7 @@ const QUESTIONS = [
   {
     section: 'identity',
     code: 'gender',
-    prompt: 'How do you identify? (Optional — helps your AI agent address you correctly.)',
+    prompt: 'How do you identify? (Helps your AI agent address you correctly.)',
     narration: null,
     description: null,
     input_type: 'single_select',
