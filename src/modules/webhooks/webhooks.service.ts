@@ -743,6 +743,20 @@ export class WebhooksService {
     return { count, rows };
   }
 
+  async isTheValueAnObject(
+    value?: string | null,
+  ): Promise<boolean> {
+    if (!value) return false;
+
+    // Fast check: JSON must start with { or [
+    const firstChar = value.trim().charAt(0);
+    if (firstChar !== '{' && firstChar !== '[') {
+      return false; // plain string
+    } else {
+      return true;
+    }
+  }
+
   async getUserDataWebhook(userId: string) {
     this.logger.log('++++++ GET USER DATA WEBHOOK ++++++++++');
     this.logger.log({ timestamp: new Date(Date.now()) });
@@ -754,12 +768,14 @@ export class WebhooksService {
     const questions: any[] = [];
 
     // build payload from enriched answers
-    for (const sec of answerData as any[]) {
-      for (const q of sec.questions as any[]) {
-        if (q.answer?.resume) resumeLink = q.answer?.resume;
-        questions.push({ prompt: q.prompt, answer: q.answer }); // fixed "amnswer" -> "answer"
+  //  for (const sec of answerData as any[]) {
+      for (const q of answerData as any[]) {
+        const isObject:Boolean = await this.isTheValueAnObject(q.user_response);
+        if (isObject) resumeLink = JSON.parse(q.user_response)?.resume;
+        //else resumeLink = q.user_response;
+        questions.push({ prompt: q.onboarding_question.prompt, answer: q.user_response }); // fixed "amnswer" -> "answer"
       }
-    }
+    //}
     return {
       user_id: userId,
       resume_link: resumeLink?.url ?? resumeLink,

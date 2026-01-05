@@ -80,8 +80,8 @@ export enum UserActivityEventsEnum {
   REQUESTED_VERIFICATION_CODE = 'Requested Verification Code', // done
   UPDATE_PROFILE = 'Updated Profile', // done
   ONBOARDING_RESET = 'Reset Onboarding', // done
-  ONBOARDING_SUBMISSION = 'Submitted Onboarding Section', // done
-  ONBOARDING_UPDATE = 'Updated Onboarding Section', // done
+  ONBOARDING_SUBMISSION = 'Submitted Onboarding Question', // done
+  ONBOARDING_UPDATE = 'Updated Onboarding Question', // done
   AI_SUMMARY_REQUESTED = 'Requested AI Summary', // done
   AI_SUMMARY_APPROVED = 'Updated The Persona', // done
   ONBOARDING_COMPLETED = 'Completed Onboarding', // done

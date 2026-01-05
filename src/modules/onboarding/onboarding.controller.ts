@@ -41,7 +41,7 @@ import * as multer from 'multer';
 import type { Express, Response } from 'express';
 import { OnBoardingService } from 'src/modules/onboarding/onboarding.service';
 import { RESPONSES } from 'src/common/responses';
-import { SubmitOnboardingSectionDto } from 'src/modules/onboarding/dto/onboarding.dto';
+import { SubmitOnboardingQuestionDto } from 'src/modules/onboarding/dto/onboarding.dto';
 
 // Allowed file types for resume upload
 const ALLOWED_MIME = new Set([
@@ -57,39 +57,33 @@ const MAX_BYTES = 5 * 1024 * 1024;
 export class OnBoardingController {
   constructor(private readonly onBoardingService: OnBoardingService) {}
 
-  @Get('sections')
-  @HttpCode(200)
-  @UseGuards(AuthGuard('jwt'))
-  @ApiBearerAuth()
-  @ApiResponse({
-    status: RESPONSES.onboardingSections.code,
-    description: RESPONSES.onboardingSections.message,
-    example: RESPONSES.onboardingSections,
-  })
-  async getOnboardingSectionsData(@Request() req, @Res({ passthrough: true }) res: Response) {
-    const response = await this.onBoardingService.getOnboardingSectionsData();
-    return response;
-  }
+  // @Get('sections')
+  // @HttpCode(200)
+  // @UseGuards(AuthGuard('jwt'))
+  // @ApiBearerAuth()
+  // @ApiResponse({
+  //   status: RESPONSES.onboardingSections.code,
+  //   description: RESPONSES.onboardingSections.message,
+  //   example: RESPONSES.onboardingSections,
+  // })
+  // async getOnboardingSectionsData(@Request() req, @Res({ passthrough: true }) res: Response) {
+  //   const response = await this.onBoardingService.getOnboardingSectionsData();
+  //   return response;
+  // }
 
-  @Get('questions/:id')
+  @Get('question')
   @HttpCode(200)
   @UseGuards(AuthGuard('jwt'))
   @ApiBearerAuth()
-  @ApiParam({
-    name: 'id',
-    description: 'Onboarding section ID',
-    required: true,
-    schema: { type: 'string', format: 'uuid' },
-    example: 'ea520469-be47-48dd-9718-5ae43d5a39bf',
-  })
   @ApiResponse({
     status: RESPONSES.onboardingQuestions.code,
     description: RESPONSES.onboardingQuestions.message,
     example: RESPONSES.onboardingQuestions,
   })
-  async getOnboardingQuestionsData(@Request() req, @Res({ passthrough: true }) res: Response) {
-    const sectionId = req.params.id;
-    const response = await this.onBoardingService.getOnboardingQuestionsData(sectionId);
+  async getOnboardingQuestion(@Request() req, @Res({ passthrough: true }) res: Response) {
+    const userId = req?.user?.id as string;
+    //const sectionId = req.params.id;
+    const response = await this.onBoardingService.getOnboardingQuestion(userId);
     return response;
   }
 
@@ -146,11 +140,11 @@ export class OnBoardingController {
     return response;
   }
 
-  @Post('submit-section')
+  @Post('submit-question')
   @HttpCode(200)
   @UseGuards(AuthGuard('jwt'))
   @ApiBearerAuth()
-  @ApiBody({ type: SubmitOnboardingSectionDto })
+  @ApiBody({ type: SubmitOnboardingQuestionDto })
   @ApiResponse({
     status: RESPONSES.submitOnboardingSectionSuccess.code,
     description: RESPONSES.submitOnboardingSectionSuccess.message,
@@ -161,13 +155,13 @@ export class OnBoardingController {
     description: RESPONSES.submitOnboardingSectionAlreadySubmitted.message,
     example: RESPONSES.submitOnboardingSectionAlreadySubmitted,
   })
-  async submitOnboardingSection(
+  async submitOnboardingQuestion(
     @Request() req,
-    @Body() dto: SubmitOnboardingSectionDto,
+    @Body() dto: SubmitOnboardingQuestionDto,
     @Res({ passthrough: true }) res: Response,
   ) {
     const userId = req.user.id;
-    const response = await this.onBoardingService.submitOnboardingSection(userId, dto);
+    const response = await this.onBoardingService.submitOnboardingQuestion(userId, dto);
     return response;
   }
 
@@ -186,23 +180,23 @@ export class OnBoardingController {
     return response;
   }
 
-  @Post('update-section')
+  @Post('update-question')
   @HttpCode(200)
   @UseGuards(AuthGuard('jwt'))
   @ApiBearerAuth()
-  @ApiBody({ type: SubmitOnboardingSectionDto })
+  @ApiBody({ type: SubmitOnboardingQuestionDto })
   @ApiResponse({
     status: RESPONSES.updateOnboardingSectionSuccess.code,
     description: RESPONSES.updateOnboardingSectionSuccess.message,
     example: RESPONSES.updateOnboardingSectionSuccess,
   })
-  async updateOnboardingSection(
+  async updateOnboardingQuestion(
     @Request() req,
-    @Body() dto: SubmitOnboardingSectionDto,
+    @Body() dto: SubmitOnboardingQuestionDto,
     @Res({ passthrough: true }) res: Response,
   ) {
     const userId = req.user.id;
-    const response = await this.onBoardingService.updateOnboardingSection(userId, dto);
+    const response = await this.onBoardingService.updateOnboardingQuestion(userId, dto);
     return response;
   }
 
@@ -264,6 +258,13 @@ export class OnBoardingController {
     const userId = req.user.id;
     const summaryId = req.params.id;
     const response = await this.onBoardingService.approveAiSummary(userId, summaryId);
+    return response;
+  }
+
+  @Post('script')
+  @HttpCode(200)
+  async script(@Request() req, @Res({ passthrough: true }) res: Response) {
+    const response = await this.onBoardingService.script({});
     return response;
   }
 }

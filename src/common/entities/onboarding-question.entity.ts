@@ -10,7 +10,7 @@ import {
   HasMany,
 } from 'sequelize-typescript';
 import { OnboardingSection } from 'src/common/entities/onboarding-section.entity';
-// import { UserOnboardingAnswer } from 'src/common/entities/user-onboarding-answer.entity';
+import { UserOnboardingAnswer } from 'src/common/entities/user-onboarding-answer.entity';
 
 @Table({
   tableName: 'onboarding_questions',
@@ -113,11 +113,11 @@ export class OnboardingQuestion extends Model {
   })
   declare nested_question: Record<string, any>;
 
-  // @HasMany(() => UserOnboardingAnswer, {
-  //   foreignKey: 'section_id',
-  //   as: 'user_answers',
-  // })
-  // declare user_answers: UserOnboardingAnswer[];
+  @HasMany(() => UserOnboardingAnswer, {
+    foreignKey: 'question_id',
+    as: 'user_answers',
+  })
+  declare user_answers: UserOnboardingAnswer[];
 
   @CreatedAt
   @Column({
