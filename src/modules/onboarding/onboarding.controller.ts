@@ -162,8 +162,16 @@ export class OnBoardingController {
   ) {
     const userId = req.user.id;
     const submitResponse = await this.onBoardingService.submitOnboardingQuestion(userId, dto);
+    const userResponse = await this.onBoardingService.getUserResponseByQuestionId(userId, dto.question_id);
     const nextQuestion = await this.onBoardingService.getOnboardingQuestion(userId);
-    return {submitResponse, nextQuestion};
+    return {
+      submitResponse: {
+        onboarding_status: submitResponse.onboarding_status,
+        user_response: submitResponse.user_response,
+        answer_id: userResponse,
+      }, 
+      nextQuestion
+    };
   }
 
   @Post('reset-data')

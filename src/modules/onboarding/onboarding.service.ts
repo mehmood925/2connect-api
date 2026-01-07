@@ -465,9 +465,30 @@ export class OnBoardingService {
       }
 
       return (progress.meta.totalQuestions - progress.meta.answeredQuestions === 1)
-        ? { onboarding_status: 'completed' as const }
-        : { onboarding_status: 'in_progress' as const };
+        ? { onboarding_status: 'completed' as const, user_response: dto.user_response, }
+        : { onboarding_status: 'in_progress' as const, user_response: dto.user_response, };
   });
+
+}
+
+async getUserResponseByQuestionId(userId: string, questionId: string) {
+  this.logger.log(`----- GET USER RESPONSE BY QUESTION ID -----`);
+  this.logger.log({ user_id: userId });
+  
+  // All writes in a single transaction
+  return this.sequelize.transaction(async (t: Transaction) => {
+    const existingRecord = await this.userOnboardingAnswerModel.findOne({
+      where: { 
+        user_id: userId, 
+        question_id: questionId 
+      },
+      attributes: ['id'],
+      transaction: t,
+    });
+    if (!existingRecord) throw new BadRequestException('question not found');
+
+    return existingRecord.id;
+});
 
 }
 
