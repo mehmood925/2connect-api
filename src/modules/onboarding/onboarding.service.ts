@@ -113,8 +113,9 @@ export class OnBoardingService {
         ],
         transaction: t,
       });
+      let question: any;
       if (!existingRecord) {
-        const question = await this.onboardingQuestionModel.findOne({
+        question = await this.onboardingQuestionModel.findOne({
           where: { is_active: true },
           //attributes: ['id', 'prompt', 'code', 'description', 'narration', 'suggestion_chips', 'display_order'],
           order: [
@@ -127,18 +128,19 @@ export class OnBoardingService {
         return question;
       } 
      //existingRecord = existingRecord.get({ plain: true });
-      console.log({existingRecord: existingRecord})
+      console.log({existingRecord: existingRecord.display_order})
       const checkQuestion:any = await this.onboardingQuestionModel.findOne({
         where: { id: existingRecord.question_id },
         raw: true,
         nest: true, 
         transaction: t,
       });
-        console.log({checkQuestion})
+      //console.log({checkQuestion})
       if (checkQuestion.code === 'primary_goal' && checkQuestion.has_nested_question === true) {
-       const nestedQuestions = checkQuestion.nested_question.branches[`${existingRecord.user_response}`];
-       console.log({nestedQuestions})
-       const question = await this.onboardingQuestionModel.findOne({
+       console.log({primaryGOal: true})
+        const nestedQuestions = checkQuestion.nested_question.branches[`${existingRecord.user_response}`];
+      // console.log({nestedQuestions})
+       question = await this.onboardingQuestionModel.findOne({
         where: { is_active: true, code:  nestedQuestions[0].code },
         order: [
           ['display_order', 'ASC'],
@@ -149,8 +151,29 @@ export class OnBoardingService {
       });
       return question; 
       }
-      const question = await this.onboardingQuestionModel.findOne({
+      console.log(" i am here")
+      question = await this.onboardingQuestionModel.findOne({
         where: { is_active: true, display_order:  { [Op.gt]: existingRecord.display_order} },
+        order: [
+          ['display_order', 'ASC'],
+        ],
+        raw: true,
+        nest: true,
+        transaction: t,
+      });
+      if (!question) return null;
+      console.log({question})
+      console.log({currentRecord: question.display_order})
+      console.log({ees: question.display_order - existingRecord.display_order})
+      console.log({ee: (question.display_order - existingRecord.display_order <= 0.011 && question.display_order - existingRecord.display_order >= 0.001)})
+      if (question.display_order - existingRecord.display_order <= 0.011 && question.display_order - existingRecord.display_order >= 0.001) {
+        return question;
+      } else if (question.display_order - existingRecord.display_order === 1) {
+        return question;
+      }
+      console.log("tyytytytytytyty")
+      question = await this.onboardingQuestionModel.findOne({
+        where: { is_active: true, display_order:  { [Op.gte]: Math.ceil(existingRecord.display_order)} },
         order: [
           ['display_order', 'ASC'],
         ],
@@ -409,7 +432,11 @@ export class OnBoardingService {
       );
       
       const progress:any = await this.getOnboardingProgress(userId);
-      if (progress.progress >= 100) {
+      console.log({total: progress.meta.totalQuestions})
+      console.log({answered: progress.meta.answeredQuestions})
+      console.log({resut: progress.meta.totalQuestions - progress.meta.answeredQuestions})
+      if ((progress.meta.totalQuestions - progress.meta.answeredQuestions) === 1) {
+        console.log("in here")
         await this.userActivityLogsService.insertActivityLog(
           UserActivityEventsEnum.ONBOARDING_COMPLETED,
           userId,
@@ -417,7 +444,7 @@ export class OnBoardingService {
         );
         userUpdatePayload.onboarding_status = "completed"
       }
-      
+      console.log({userUpdatePayload})
 
     //   const progress = (userSections / Math.max(1, totalSections)) * 100;
     //   this.logger.log({ progress });
@@ -437,7 +464,7 @@ export class OnBoardingService {
         await this.userModel.update(userUpdatePayload, { where: { id: userId }, transaction: t });
       }
 
-      return progress >= 100
+      return (progress.meta.totalQuestions - progress.meta.answeredQuestions === 1)
         ? { onboarding_status: 'completed' as const }
         : { onboarding_status: 'in_progress' as const };
   });
@@ -716,23 +743,23 @@ async getOnboardingProgress(userId: string) {
     this.logger.log({ user_id: userId });
     const rows = await this.userOnboardingAnswerModel.findAll({
       where: { user_id: userId },
-      attributes: ['id', 'question_id', 'prompt', 'user_response', 'created_at'],
+      //attributes: ['id', 'question_id', 'prompt', 'user_response', 'created_at'],
       include: [
         {
           model: OnboardingQuestion,
           as: 'onboarding_question',
-          attributes: [
-           'id',
-          //'section_id',
-          'prompt',
-          'description',
-          'code',
-          'is_required',
-          'display_order',
-          'section_id',
-          'input_type',
-          'comma_separated',
-          ],
+          // attributes: [
+          //  'id',
+          // //'section_id',
+          // 'prompt',
+          // 'description',
+          // 'code',
+          // 'is_required',
+          // 'display_order',
+          // 'section_id',
+          // 'input_type',
+          // 'comma_separated',
+          // ],
          where: { is_active: true },
         },
       ],
@@ -804,8 +831,43 @@ async getOnboardingProgress(userId: string) {
       //   }).sort((x, y) => (x.section_display_order ?? 0) - (y.section_display_order ?? 0));
       
       //   result.sort((a, b) => a.section_display_order - b.section_display_order);
-    return rows//result;
+      
+    return this.transformOnboardingAnswers(rows);
   }
+
+  /**
+ * Transform onboarding answer rows into
+ * question-centric response with user answer merged
+ */
+ transformOnboardingAnswers(rows: any[]) {
+  return rows.map((row) => {
+    const q = row.onboarding_question;
+
+    return {
+      // Question fields (spread exactly as stored)
+      id: q.id,
+      section_id: q.section_id,
+      answer_id: row.id,
+      code: q.code,
+      prompt: q.prompt,
+      narration: q.narration,
+      description: q.description,
+      input_type: q.input_type,
+      comma_separated: q.comma_separated,
+      options: q.options,
+      suggestion_chips: q.suggestion_chips,
+      is_required: q.is_required,
+      display_order: q.display_order,
+      is_active: q.is_active,
+      has_nested_question: q.has_nested_question,
+      nested_question: q.nested_question,
+      ai_text: row.prompt,
+      user_response: row.user_response,
+      created_at: q.created_at,
+      updated_at: q.updated_at,
+    };
+  });
+}
 
   async isTheValueAnObject(
     value?: string | null,

@@ -161,8 +161,9 @@ export class OnBoardingController {
     @Res({ passthrough: true }) res: Response,
   ) {
     const userId = req.user.id;
-    const response = await this.onBoardingService.submitOnboardingQuestion(userId, dto);
-    return response;
+    const submitResponse = await this.onBoardingService.submitOnboardingQuestion(userId, dto);
+    const nextQuestion = await this.onBoardingService.getOnboardingQuestion(userId);
+    return {submitResponse, nextQuestion};
   }
 
   @Post('reset-data')
