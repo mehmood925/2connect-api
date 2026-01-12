@@ -105,9 +105,12 @@ export class OnBoardingService {
     this.logger.log({ user_id: userId });
     
     return this.sequelize.transaction(async (t: Transaction) => {
-      // fetch the primary_goal answer and check if all questions exists in answer model. if not, return next question for that.
-      // else, continue the following.
-      const existingPGRecord:any = await this.userOnboardingAnswerModel.findOne({
+      let lastSubmittedResponse:any
+      let nextPossibleQuestion:any
+      let userSubmittedResponse:any
+     
+      // check if primary goal is among the user answers
+      const existingPrimaryGoalResponse:any = await this.userOnboardingAnswerModel.findOne({
         where: { 
           user_id: userId, 
         },
@@ -122,56 +125,65 @@ export class OnBoardingService {
         raw: true,
         nest: true,
       });
-      console.log({existingPGRecord})     
-      if (existingPGRecord) {
-       const nestedPRQuestions = existingPGRecord.onboarding_question.nested_question.branches[`${existingPGRecord.user_response}`];
-        console.log({nestedPRQuestions})
-        let existingNestedRecord:any = null;
-        existingNestedRecord = await this.userOnboardingAnswerModel.findAll({
+      console.log({existingPrimaryGoalResponse})     
+      if (existingPrimaryGoalResponse) {
+        
+        // if primary goal found among answers, 
+        // extract the nested questions based on user response of primary goal.
+        const nestedQuestionsForPrimaryGoalResponse = existingPrimaryGoalResponse.onboarding_question.nested_question.branches[`${existingPrimaryGoalResponse.user_response}`];
+        console.log({nestedQuestionsForPrimaryGoalResponse})
+        
+        // check the nested questions if these are among user responses
+        const existingNestedRecordResponses:any = await this.userOnboardingAnswerModel.findAll({
           where: { 
             user_id: userId, 
-            code: { [Op.in]: nestedPRQuestions.map(q => q.code) },
+            code: { [Op.in]: nestedQuestionsForPrimaryGoalResponse.map(q => q.code) },
           },
           order: [
             ['display_order', 'ASC'],
           ],
           transaction: t,
         });
-        console.log({existingNestedRecord: existingNestedRecord.length})
+        console.log({existingNestedRecord: existingNestedRecordResponses.length})
         
-        let allAnswered = false;
+        // now we figure out which questions in the originally extracted nested questions
+        // are already among user responses, so that we can present the next one in line OR
+        // the next possible question if all are answered
+        let allNestedQuestionsAnswered = false;
         let code:any
-        if (existingNestedRecord.length === 0) {
-          code = nestedPRQuestions[0].code;
-        } else if (existingNestedRecord.length === nestedPRQuestions.length) {
-          allAnswered = true;
+        if (existingNestedRecordResponses.length === 0) {
+          code = nestedQuestionsForPrimaryGoalResponse[0].code;
+        } else if (existingNestedRecordResponses.length === nestedQuestionsForPrimaryGoalResponse.length) {
+          allNestedQuestionsAnswered = true;
         } else {
-          code = nestedPRQuestions[existingNestedRecord.length].code;
+          code = nestedQuestionsForPrimaryGoalResponse[existingNestedRecordResponses.length].code;
         }
-        console.log({allAnswered})
+        console.log({allNestedQuestionsAnswered})
         console.log({code})
-
-        if (allAnswered) {
-            // make sure the question should not include in answers. it should be fresh. 
-            const question:any = await this.onboardingQuestionModel.findOne({
-              where: { is_active: true, display_order:  existingPGRecord.display_order + 1},
+        if (allNestedQuestionsAnswered) {
+            // if all nested questions are among user responses,
+            // we need to get the next question which is not part of primary_goal family.
+            // But make sure the question should not be among user responses. it should be fresh. 
+            nextPossibleQuestion = await this.onboardingQuestionModel.findOne({
+              where: { is_active: true, display_order:  existingPrimaryGoalResponse.display_order + 1},
               raw: true,
               nest: true,
               transaction: t
             });
-            const record:any = await this.userOnboardingAnswerModel.findOne({
+            userSubmittedResponse = await this.userOnboardingAnswerModel.findOne({
               where: { 
                 user_id: userId, 
-                code: question?.code,
+                code: nextPossibleQuestion?.code,
               },
               transaction: t,
               raw: true,
               nest: true,
             });
-            console.log({record})
-            if (record) {
-              // it means that this question is already answered. now, get the latest question answered based on display_order and give the next one from it.
-              const existingRecord:any = await this.userOnboardingAnswerModel.findOne({
+            console.log({userSubmittedResponse})
+            if (userSubmittedResponse) {
+              // it means that this question is already answered. 
+              // now, get the latest question answered based on display_order and give the next one from it.
+              lastSubmittedResponse = await this.userOnboardingAnswerModel.findOne({
                 where: { 
                   user_id: userId, 
                 },
@@ -180,9 +192,9 @@ export class OnBoardingService {
                 ],
                 transaction: t,
               });
-              const record:any = await this.onboardingQuestionModel.findOne({
+              nextPossibleQuestion = await this.onboardingQuestionModel.findOne({
                 where: { 
-                  display_order:  { [Op.gt]: existingRecord.display_order}
+                  display_order:  { [Op.gt]: lastSubmittedResponse.display_order}
                 },
                 order: [
                   ['display_order', 'ASC'],
@@ -191,20 +203,20 @@ export class OnBoardingService {
                 raw: true,
                 nest: true,
               });
-              return record;
+              return nextPossibleQuestion;
             }
-            return question;
+            return nextPossibleQuestion;
         } 
-          const question = await this.onboardingQuestionModel.findOne({
+        nextPossibleQuestion = await this.onboardingQuestionModel.findOne({
             where: { is_active: true, code, },
             raw: true,
             nest: true,
             transaction: t,
           });
-          return question;
+        return nextPossibleQuestion;
          
       } else {
-      const existingRecord:any = await this.userOnboardingAnswerModel.findOne({
+        lastSubmittedResponse = await this.userOnboardingAnswerModel.findOne({
         where: { 
           user_id: userId, 
         },
@@ -213,9 +225,9 @@ export class OnBoardingService {
         ],
         transaction: t,
       });
-      let question: any;
-      if (!existingRecord) {
-        question = await this.onboardingQuestionModel.findOne({
+      //let question: any;
+      if (!lastSubmittedResponse) {
+        nextPossibleQuestion = await this.onboardingQuestionModel.findOne({
           where: { is_active: true },
           //attributes: ['id', 'prompt', 'code', 'description', 'narration', 'suggestion_chips', 'display_order'],
           order: [
@@ -225,23 +237,35 @@ export class OnBoardingService {
           nest: true,
           transaction: t,
         });
-        return question;
+        return nextPossibleQuestion;
       } 
      //existingRecord = existingRecord.get({ plain: true });
-      console.log({existingRecord: existingRecord.display_order})
-      const checkQuestion:any = await this.onboardingQuestionModel.findOne({
-        where: { id: existingRecord.question_id },
-        raw: true,
-        nest: true, 
-        transaction: t,
-      });
+      console.log({existingRecord: lastSubmittedResponse.display_order})
+      // const checkQuestion:any = await this.onboardingQuestionModel.findOne({
+      //   where: { id: lastSubmittedResponse.question_id },
+      //   raw: true,
+      //   nest: true, 
+      //   transaction: t,
+      // });
       //console.log({checkQuestion})
-      if (checkQuestion.code === 'primary_goal' && checkQuestion.has_nested_question === true) {
-       console.log({primaryGOal: true})
-        const nestedQuestions = checkQuestion.nested_question.branches[`${existingRecord.user_response}`];
-      // console.log({nestedQuestions})
-       question = await this.onboardingQuestionModel.findOne({
-        where: { is_active: true, code:  nestedQuestions[0].code },
+      // if (checkQuestion.code === 'primary_goal' && checkQuestion.has_nested_question === true) {
+      //  console.log({primaryGOal: true})
+      //   const nestedQuestions = checkQuestion.nested_question.branches[`${lastSubmittedResponse.user_response}`];
+      // // console.log({nestedQuestions})
+      //  nextPossibleQuestion = await this.onboardingQuestionModel.findOne({
+      //   where: { is_active: true, code:  nestedQuestions[0].code },
+      //   order: [
+      //     ['display_order', 'ASC'],
+      //   ],
+      //   raw: true,
+      //   nest: true,
+      //   transaction: t,
+      // });
+      // return nextPossibleQuestion; 
+      // }
+      //console.log(" i am here")
+      nextPossibleQuestion = await this.onboardingQuestionModel.findOne({
+        where: { is_active: true, display_order:  { [Op.gt]: lastSubmittedResponse.display_order} },
         order: [
           ['display_order', 'ASC'],
         ],
@@ -249,31 +273,19 @@ export class OnBoardingService {
         nest: true,
         transaction: t,
       });
-      return question; 
-      }
-      console.log(" i am here")
-      question = await this.onboardingQuestionModel.findOne({
-        where: { is_active: true, display_order:  { [Op.gt]: existingRecord.display_order} },
-        order: [
-          ['display_order', 'ASC'],
-        ],
-        raw: true,
-        nest: true,
-        transaction: t,
-      });
-      if (!question) return null;
-      console.log({question})
-      console.log({currentRecord: question.display_order})
-      console.log({ees: question.display_order - existingRecord.display_order})
-      console.log({ee: (question.display_order - existingRecord.display_order <= 0.011 && question.display_order - existingRecord.display_order >= 0.001)})
-      if (question.display_order - existingRecord.display_order <= 0.011 && question.display_order - existingRecord.display_order >= 0.001) {
-        return question;
-      } else if (question.display_order - existingRecord.display_order === 1) {
-        return question;
+      if (!nextPossibleQuestion) return null;
+      console.log({nextPossibleQuestion})
+      console.log({currentRecord: nextPossibleQuestion.display_order})
+      console.log({ees: nextPossibleQuestion.display_order - lastSubmittedResponse.display_order})
+      console.log({ee: (nextPossibleQuestion.display_order - lastSubmittedResponse.display_order <= 0.011 && nextPossibleQuestion.display_order - lastSubmittedResponse.display_order >= 0.001)})
+      if (nextPossibleQuestion.display_order - lastSubmittedResponse.display_order <= 0.011 && nextPossibleQuestion.display_order - lastSubmittedResponse.display_order >= 0.001) {
+        return nextPossibleQuestion;
+      } else if (nextPossibleQuestion.display_order - lastSubmittedResponse.display_order === 1) {
+        return nextPossibleQuestion;
       }
       console.log("tyytytytytytyty")
-      question = await this.onboardingQuestionModel.findOne({
-        where: { is_active: true, display_order:  { [Op.gte]: Math.ceil(existingRecord.display_order)} },
+      nextPossibleQuestion = await this.onboardingQuestionModel.findOne({
+        where: { is_active: true, display_order:  { [Op.gte]: Math.ceil(lastSubmittedResponse.display_order)} },
         order: [
           ['display_order', 'ASC'],
         ],
@@ -281,7 +293,7 @@ export class OnBoardingService {
         nest: true,
         transaction: t,
       });
-      return question;
+      return nextPossibleQuestion;
     }
   });
   
