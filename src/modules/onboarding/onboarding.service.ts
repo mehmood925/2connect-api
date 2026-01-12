@@ -666,7 +666,7 @@ async getUserResponseByQuestionId(userId: string, questionId: string) {
         }, }, transaction: t });
         
         await this.userModel.update(
-          { onboarding_status: OnboardingStatusEnum.NOT_STARTED },
+          { onboarding_status: OnboardingStatusEnum.IN_PROGRESS },
           { where: { id: userId }, transaction: t },
         );
         
