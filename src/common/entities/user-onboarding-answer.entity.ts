@@ -73,6 +73,12 @@ export class UserOnboardingAnswer extends Model {
   declare prompt: String;
 
   @Column({
+    type: DataType.STRING,
+    allowNull: true,
+  })
+  declare code: String;
+
+  @Column({
     type: DataType.INTEGER,
     allowNull: true,
   })

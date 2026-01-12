@@ -34,6 +34,7 @@ import { dobFromAge } from 'src/common/utils/dob.util';
 import { UserActivityLogsService } from 'src/modules/user-activity-logs/user-activity-logs.service';
 import { DailyAnalyticsService } from 'src/modules/daily-analytics/daily-analytics.service';
 import { OnboardingStatusEnum, SummaryStatusEnum, UserActivityEventsEnum } from 'src/common/enums';
+import { forEachLeadingCommentRange } from 'typescript';
 
 type NestedQuestionsJson = {
   kind: 'branches';
@@ -100,10 +101,109 @@ export class OnBoardingService {
   // Steps: SELECT section + include questions (both must be active) ordered by display_order.
   // ------------------------------------------------------------
   async getOnboardingQuestion(userId: string) {
-    this.logger.log(`----- GET ONBOARDING QUESTIONS DATA -----`);
+    this.logger.log(`----- GET ONBOARDING QUESTION -----`);
     this.logger.log({ user_id: userId });
     
     return this.sequelize.transaction(async (t: Transaction) => {
+      // fetch the primary_goal answer and check if all questions exists in answer model. if not, return next question for that.
+      // else, continue the following.
+      const existingPGRecord:any = await this.userOnboardingAnswerModel.findOne({
+        where: { 
+          user_id: userId, 
+        },
+        include: [
+          {
+            model: OnboardingQuestion,
+            as: 'onboarding_question',
+           where: { code: 'primary_goal' },
+          },
+        ],
+        transaction: t,
+        raw: true,
+        nest: true,
+      });
+      console.log({existingPGRecord})     
+      if (existingPGRecord) {
+       const nestedPRQuestions = existingPGRecord.onboarding_question.nested_question.branches[`${existingPGRecord.user_response}`];
+        console.log({nestedPRQuestions})
+        let existingNestedRecord:any = null;
+        existingNestedRecord = await this.userOnboardingAnswerModel.findAll({
+          where: { 
+            user_id: userId, 
+            code: { [Op.in]: nestedPRQuestions.map(q => q.code) },
+          },
+          order: [
+            ['display_order', 'ASC'],
+          ],
+          transaction: t,
+        });
+        console.log({existingNestedRecord: existingNestedRecord.length})
+        
+        let allAnswered = false;
+        let code:any
+        if (existingNestedRecord.length === 0) {
+          code = nestedPRQuestions[0].code;
+        } else if (existingNestedRecord.length === nestedPRQuestions.length) {
+          allAnswered = true;
+        } else {
+          code = nestedPRQuestions[existingNestedRecord.length].code;
+        }
+        console.log({allAnswered})
+        console.log({code})
+
+        if (allAnswered) {
+            // make sure the question should not include in answers. it should be fresh. 
+            const question:any = await this.onboardingQuestionModel.findOne({
+              where: { is_active: true, display_order:  existingPGRecord.display_order + 1},
+              raw: true,
+              nest: true,
+              transaction: t
+            });
+            const record:any = await this.userOnboardingAnswerModel.findOne({
+              where: { 
+                user_id: userId, 
+                code: question?.code,
+              },
+              transaction: t,
+              raw: true,
+              nest: true,
+            });
+            console.log({record})
+            if (record) {
+              // it means that this question is already answered. now, get the latest question answered based on display_order and give the next one from it.
+              const existingRecord:any = await this.userOnboardingAnswerModel.findOne({
+                where: { 
+                  user_id: userId, 
+                },
+                order: [
+                  ['display_order', 'DESC'],
+                ],
+                transaction: t,
+              });
+              const record:any = await this.onboardingQuestionModel.findOne({
+                where: { 
+                  display_order:  { [Op.gt]: existingRecord.display_order}
+                },
+                order: [
+                  ['display_order', 'ASC'],
+                ],
+                transaction: t,
+                raw: true,
+                nest: true,
+              });
+              return record;
+            }
+            return question;
+        } 
+          const question = await this.onboardingQuestionModel.findOne({
+            where: { is_active: true, code, },
+            raw: true,
+            nest: true,
+            transaction: t,
+          });
+          return question;
+         
+      } else {
       const existingRecord:any = await this.userOnboardingAnswerModel.findOne({
         where: { 
           user_id: userId, 
@@ -182,6 +282,7 @@ export class OnBoardingService {
         transaction: t,
       });
       return question;
+    }
   });
   
   }
@@ -420,6 +521,7 @@ export class OnBoardingService {
           prompt: dto.ai_text,
           user_response: dto.user_response,
           display_order: question.display_order,
+          code: question.code,
         },
         { transaction: t },
       );
@@ -551,8 +653,27 @@ async getUserResponseByQuestionId(userId: string, questionId: string) {
       }
 
       // objective
-      if (question.code === 'primary_goal') userUpdatePayload.objective = dto.user_response;
+      if (question.code === 'primary_goal') {
+        userUpdatePayload.objective = dto.user_response;
+       // force whole number
+        const sortOrder = Math.floor(Number(question.display_order));
+
+        // safe upper bound
+        const nextOrder = sortOrder + 1;
+        await this.userOnboardingAnswerModel.destroy({ where: { user_id: userId, display_order: {
+          [Op.gt]: sortOrder,
+          [Op.lt]: nextOrder,
+        }, }, transaction: t });
+        
+        await this.userModel.update(
+          { onboarding_status: OnboardingStatusEnum.NOT_STARTED },
+          { where: { id: userId }, transaction: t },
+        );
+        
+        // delete all user responses for the primary goal nested questions
+      }
       console.log({userUpdatePayload})
+
 
       
       // Log activity first (still inside TX)
@@ -573,7 +694,7 @@ async getUserResponseByQuestionId(userId: string, questionId: string) {
       }
     });
 
-    return true;
+    return { user_response: dto.user_response};
   }
 
   // ------------------------------------------------------------
@@ -784,7 +905,7 @@ async getOnboardingProgress(userId: string) {
          where: { is_active: true },
         },
       ],
-      order: [['created_at', 'ASC']],
+      order: [['display_order', 'ASC']],
       raw: true,
       nest: true,
     });

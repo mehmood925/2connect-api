@@ -205,8 +205,16 @@ export class OnBoardingController {
     @Res({ passthrough: true }) res: Response,
   ) {
     const userId = req.user.id;
-    const response = await this.onBoardingService.updateOnboardingQuestion(userId, dto);
-    return response;
+    const submitResponse = await this.onBoardingService.updateOnboardingQuestion(userId, dto);
+    const userResponse = await this.onBoardingService.getUserResponseByQuestionId(userId, dto.question_id);
+    const nextQuestion = await this.onBoardingService.getOnboardingQuestion(userId);
+    return {
+      submitResponse: {
+        user_response: submitResponse.user_response,
+        answer_id: userResponse,
+      }, 
+      nextQuestion
+    };
   }
 
   @Get('progress')
