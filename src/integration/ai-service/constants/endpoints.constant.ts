@@ -12,6 +12,7 @@ export const AI_SERVICE_ENDPOINTS = {
     FEEDBACK: '/user/feedback',
     MATCH_CYCLE: '/user/run-scheduled-matchmaking',
   },
+  MODIFY_QUESTION: '/modify-question',
   WEBHOOKS: {
     SUMMARY_READY: '/webhooks/summary-ready',
     USER_MATCHES_READY: '/webhooks/user-matches-ready',

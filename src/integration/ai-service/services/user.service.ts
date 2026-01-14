@@ -12,6 +12,7 @@ import {
   ApproveSummaryRequest,
   InitiateAIChatRequest,
   UserFeedbackRequest,
+  ModifyQuestionTextRequest,
 } from '../types/requests.type';
 import {
   UserRegisterResponse,
@@ -19,6 +20,7 @@ import {
   InitiateAIChatResponse,
   UserFeedbackResponse,
   TriggerMatchCycleResponse,
+  GenerateQuestionTextResponse,
 } from '../types/responses.type';
 
 @Injectable()
@@ -175,6 +177,35 @@ export class AIUserService {
     } catch (error: any) {
       this.logger.error(`Failed to start match cycle: ${error.message}`, error.stack);
       throw new InternalServerErrorException(`Failed to start match cycle: ${error.message}`);
+    }
+  }
+
+  /**
+   * Modify Question Text
+   * --------------------
+   */
+  async modifyQuestionText(
+    request: ModifyQuestionTextRequest,
+  ): Promise<GenerateQuestionTextResponse> {
+    try {
+      const response = await this.httpClient.post<GenerateQuestionTextResponse>(
+        AI_SERVICE_ENDPOINTS.MODIFY_QUESTION,
+        request,
+      );
+      console.log({ code: response.Code });
+      console.log({ result: response.Result });
+      if (response.Code === 200 && response.Result) {
+        this.logger.log(
+          `Question Text Modified Successfully: ${request.prompt} by ${response.ai_text}`,
+        );
+      }
+      this.logger.log({ response_from_modify_question_text_ai_response: response });
+      return response;
+    } catch (error: any) {
+      this.logger.error(`Failed to modify question text: ${error.message}`, error.stack);
+      throw new InternalServerErrorException(
+        `Failed to modify question text from AI service: ${error.message}`,
+      );
     }
   }
 }

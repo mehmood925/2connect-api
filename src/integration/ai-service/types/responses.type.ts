@@ -54,6 +54,16 @@ export interface TriggerMatchCycleResponse extends AIServiceResponse<boolean> {
 }
 
 /**
+ * AI Generated Question Text Response
+ * Used for onboarding / question generation
+ */
+export interface GenerateQuestionTextResponse extends AIServiceResponse<boolean> {
+  question_id: string; // Question UUID
+  ai_text: string; // AI generated markdown / text
+  suggestion_chips?: string; // Optional follow-up hint or chip text
+}
+
+/**
  * Generic Success Response
  */
 export interface SuccessResponse extends AIServiceResponse<boolean> {

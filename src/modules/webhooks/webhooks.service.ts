@@ -743,9 +743,7 @@ export class WebhooksService {
     return { count, rows };
   }
 
-  async isTheValueAnObject(
-    value?: string | null,
-  ): Promise<boolean> {
+  async isTheValueAnObject(value?: string | null): Promise<boolean> {
     if (!value) return false;
 
     // Fast check: JSON must start with { or [
@@ -768,13 +766,13 @@ export class WebhooksService {
     const questions: any[] = [];
 
     // build payload from enriched answers
-  //  for (const sec of answerData as any[]) {
-      for (const q of answerData as any[]) {
-        const isObject:Boolean = await this.isTheValueAnObject(q.user_response);
-        if (isObject) resumeLink = JSON.parse(q.user_response)?.resume;
-        //else resumeLink = q.user_response;
-        questions.push({ prompt: q.onboarding_question.prompt, answer: q.user_response }); // fixed "amnswer" -> "answer"
-      }
+    //  for (const sec of answerData as any[]) {
+    for (const q of answerData as any[]) {
+      const isObject: Boolean = await this.isTheValueAnObject(q.user_response);
+      if (isObject) resumeLink = JSON.parse(q.user_response)?.resume;
+      //else resumeLink = q.user_response;
+      questions.push({ prompt: q.onboarding_question.prompt, answer: q.user_response }); // fixed "amnswer" -> "answer"
+    }
     //}
     return {
       user_id: userId,

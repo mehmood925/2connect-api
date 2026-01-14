@@ -24,7 +24,6 @@ type JwtPayload = {
     origin: true,
     credentials: true,
   },
-  
 })
 export class RealtimeGateway implements OnGatewayConnection, OnGatewayDisconnect {
   @WebSocketServer()

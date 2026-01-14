@@ -12,12 +12,14 @@ import {
   ApproveSummaryRequest,
   InitiateAIChatRequest,
   UserFeedbackRequest,
+  ModifyQuestionTextRequest,
 } from 'src/integration/ai-service/types/requests.type';
 import {
   UserRegisterResponse,
   ApproveSummaryResponse,
   InitiateAIChatResponse,
   UserFeedbackResponse,
+  GenerateQuestionTextResponse,
 } from 'src/integration/ai-service/types/responses.type';
 
 @Injectable()
@@ -57,5 +59,14 @@ export class AIServiceFacade {
    */
   async triggerMatchCycle() {
     return this.userService.triggerMatchCycle();
+  }
+
+  /**
+   * Modify Question Text
+   */
+  async modifyQuestionText(
+    request: ModifyQuestionTextRequest,
+  ): Promise<GenerateQuestionTextResponse> {
+    return this.userService.modifyQuestionText(request);
   }
 }

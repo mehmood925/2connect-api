@@ -47,3 +47,34 @@ export interface UserFeedbackRequest {
   id: string;
   feedback: string;
 }
+
+// Option object used in questions
+export interface QuestionOption {
+  label: string;
+  value: string;
+}
+
+// Previous answered question structure
+export interface PreviousUserResponse {
+  question_id: string; // UUID of previous question
+  ai_text: string; // AI generated text
+  prompt: string; // Question prompt
+  description?: string; // Optional description
+  narration?: string; // Optional narration
+  suggestion_chips?: string; // Optional suggestion chips
+  options?: QuestionOption[]; // Options shown to user
+  user_response: string; // User selected value
+}
+
+// Main request payload interface
+export interface ModifyQuestionTextRequest {
+  previous_user_response: PreviousUserResponse[]; // History of answers
+
+  question_id: string; // Current question ID
+  code: string; // Question code (e.g. gender)
+  prompt: string; // Current question prompt
+  description?: string; // Optional description
+  narration?: string; // Optional narration
+  suggestion_chips?: string; // Optional chips
+  options?: QuestionOption[]; // Current question options
+}

@@ -189,8 +189,7 @@ const QUESTIONS = [
   {
     section: 'core_objectives',
     code: 'primary_goal',
-    prompt:
-      'If your AI agent could accomplish one thing for you, what would it be?',
+    prompt: 'If your AI agent could accomplish one thing for you, what would it be?',
     narration: null,
     description: null,
     input_type: 'single_select',
@@ -355,8 +354,7 @@ const QUESTIONS = [
     input_type: 'text',
     comma_separated: false,
     options: null,
-    suggestion_chips:
-      'Share your best traction metrics (users, revenue, growth!)',
+    suggestion_chips: 'Share your best traction metrics (users, revenue, growth!)',
     guide_text: '',
     is_required: true,
     display_order: 813,
@@ -460,7 +458,8 @@ const QUESTIONS = [
     section: 'core_objectives',
     code: 'ideal_customer_profile',
     prompt: `Who's your dream customer? Paint the picture!`,
-    narration: 'The clearer your ICP, the better your AI agent can source real opportunities — not noise.',
+    narration:
+      'The clearer your ICP, the better your AI agent can source real opportunities — not noise.',
     description: null,
     input_type: 'text',
     comma_separated: false,
@@ -482,8 +481,7 @@ const QUESTIONS = [
     input_type: 'text',
     comma_separated: false,
     options: null,
-    suggestion_chips:
-      'How do you spot someone with budget, authority, and urgency?',
+    suggestion_chips: 'How do you spot someone with budget, authority, and urgency?',
     guide_text: '',
     is_required: true,
     display_order: 832,
@@ -528,7 +526,8 @@ const QUESTIONS = [
   {
     section: 'core_objectives',
     code: 'mentorship_areas',
-    prompt: 'Where can you offer meaningful guidance? (The things you’ve mastered that others would benefit from.)',
+    prompt:
+      'Where can you offer meaningful guidance? (The things you’ve mastered that others would benefit from.)',
     narration: `Your experience can shortcut someone else's struggle! Let's define where you can help most.`,
     description: null,
     input_type: 'text',
@@ -562,7 +561,8 @@ const QUESTIONS = [
   {
     section: 'core_objectives',
     code: 'partnership_type',
-    prompt: 'What kind of collaboration would be a strong win for you? (Integration, Marketing, Sponsorship, Distribution, etc.)',
+    prompt:
+      'What kind of collaboration would be a strong win for you? (Integration, Marketing, Sponsorship, Distribution, etc.)',
     narration: `Let's get crystal clear on partnerships that actually move the needle!`,
     description: null,
     input_type: 'text',
