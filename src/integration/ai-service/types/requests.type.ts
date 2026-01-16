@@ -78,3 +78,22 @@ export interface ModifyQuestionTextRequest {
   suggestion_chips?: string; // Optional chips
   options?: QuestionOption[]; // Current question options
 }
+
+/**
+ * Single option for a question
+ */
+export interface QuestionOption {
+  label: string;
+  value: string;
+}
+
+/**
+ * Payload sent when user answers a question
+ */
+export interface predictAnswerPayload {
+  options?: QuestionOption[];
+  // options shown to the user (optional, useful for validation)
+
+  user_response: string;
+  // actual response submitted by user
+}

@@ -91,6 +91,14 @@ export class OnBoardingController {
   ) {
     const userId = req.user.id;
     const submitResponse = await this.onBoardingService.submitOnboardingQuestion(userId, dto);
+    if (submitResponse.fallback) {
+      return {
+        submitResponse: {
+          user_response: submitResponse.user_response,
+        },
+        nextQuestion: submitResponse.nextQuestion,
+      };
+    }
     const userResponse = await this.onBoardingService.getUserResponseByQuestionId(
       userId,
       dto.question_id,
@@ -124,7 +132,18 @@ export class OnBoardingController {
     @Res({ passthrough: true }) res: Response,
   ) {
     const userId = req.user.id;
-    const submitResponse = await this.onBoardingService.updateOnboardingQuestion(userId, dto);
+    const submitUpdateddResponse: any = await this.onBoardingService.updateOnboardingQuestion(
+      userId,
+      dto,
+    );
+    if (submitUpdateddResponse.fallback) {
+      return {
+        submitResponse: {
+          user_response: submitUpdateddResponse.user_response,
+        },
+        nextQuestion: submitUpdateddResponse.nextQuestion,
+      };
+    }
     const userResponse = await this.onBoardingService.getUserResponseByQuestionId(
       userId,
       dto.question_id,
@@ -132,7 +151,7 @@ export class OnBoardingController {
     const nextQuestion = await this.onBoardingService.getNextOnboardingQuestion(userId);
     return {
       submitResponse: {
-        user_response: submitResponse.user_response,
+        user_response: submitUpdateddResponse.user_response,
         answer_id: userResponse,
       },
       nextQuestion,

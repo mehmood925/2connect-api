@@ -13,6 +13,7 @@ import {
   InitiateAIChatRequest,
   UserFeedbackRequest,
   ModifyQuestionTextRequest,
+  predictAnswerPayload,
 } from 'src/integration/ai-service/types/requests.type';
 import {
   UserRegisterResponse,
@@ -20,6 +21,7 @@ import {
   InitiateAIChatResponse,
   UserFeedbackResponse,
   GenerateQuestionTextResponse,
+  PredictAnswerResponseFromAI,
 } from 'src/integration/ai-service/types/responses.type';
 
 @Injectable()
@@ -68,5 +70,12 @@ export class AIServiceFacade {
     request: ModifyQuestionTextRequest,
   ): Promise<GenerateQuestionTextResponse> {
     return this.userService.modifyQuestionText(request);
+  }
+
+  /**
+   * Predict Answer
+   */
+  async predictAnswer(request: predictAnswerPayload): Promise<PredictAnswerResponseFromAI> {
+    return this.userService.predictAnswer(request);
   }
 }

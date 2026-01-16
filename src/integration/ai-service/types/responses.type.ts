@@ -64,6 +64,20 @@ export interface GenerateQuestionTextResponse extends AIServiceResponse<boolean>
 }
 
 /**
+ * AI response after validating or predicting user answer
+ */
+export interface PredictAnswerResponseFromAI extends AIServiceResponse<boolean> {
+  predicted_answer: string | null;
+  // AI guessed or suggested answer (can be null)
+
+  valid_answer: boolean | null;
+  // whether user answer is valid (can be null)
+
+  fallback_text: string | null;
+  // text to show user if answer is invalid or unclear
+}
+
+/**
  * Generic Success Response
  */
 export interface SuccessResponse extends AIServiceResponse<boolean> {

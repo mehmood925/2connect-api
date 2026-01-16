@@ -13,6 +13,7 @@ import {
   InitiateAIChatRequest,
   UserFeedbackRequest,
   ModifyQuestionTextRequest,
+  predictAnswerPayload,
 } from '../types/requests.type';
 import {
   UserRegisterResponse,
@@ -21,6 +22,7 @@ import {
   UserFeedbackResponse,
   TriggerMatchCycleResponse,
   GenerateQuestionTextResponse,
+  PredictAnswerResponseFromAI,
 } from '../types/responses.type';
 
 @Injectable()
@@ -205,6 +207,33 @@ export class AIUserService {
       this.logger.error(`Failed to modify question text: ${error.message}`, error.stack);
       throw new InternalServerErrorException(
         `Failed to modify question text from AI service: ${error.message}`,
+      );
+    }
+  }
+
+  /**
+   * Predict Answer
+   * --------------------
+   */
+  async predictAnswer(request: predictAnswerPayload): Promise<PredictAnswerResponseFromAI> {
+    try {
+      const response = await this.httpClient.post<PredictAnswerResponseFromAI>(
+        AI_SERVICE_ENDPOINTS.PREDICT_ANSWER,
+        request,
+      );
+      console.log({ code: response.Code });
+      console.log({ result: response.Result });
+      if (response.Code === 200 && response.Result) {
+        this.logger.log(
+          `Answer Prediction call made successfullt: ${request.user_response} => ${response.valid_answer}`,
+        );
+      }
+      this.logger.log({ response_from_predict_answer_ai_response: response });
+      return response;
+    } catch (error: any) {
+      this.logger.error(`Failed to predict answer: ${error.message}`, error.stack);
+      throw new InternalServerErrorException(
+        `Failed to predict answer from AI service: ${error.message}`,
       );
     }
   }
