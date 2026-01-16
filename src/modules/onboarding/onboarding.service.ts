@@ -1040,36 +1040,36 @@ export class OnBoardingService {
         questions,
       };
       this.logger.log({ params_for_ai_endpoint: params });
-      // const resp = await axios.post(
-      //   `${aiServiceUrl}/user/register`,
-      //   params, // <- body
-      //   {
-      //     headers: {
-      //       'X-Api-Key': process.env.AI_SERVICE_API_KEY!, // header name per spec
-      //       // 'Content-Type' is auto-set for objects, no need to set
-      //     },
-      //     timeout: 10_000, // optional: avoid hanging forever
-      //   },
-      // );
-      //this.logger.log({ response_from_ai_service_request_ai_summary: resp.data });
-      // await this.sequelize.transaction(async (t: Transaction) => {
-      //   // daily analytics entry
-      //   await this.dailyAnalyticsService.bumpToday('summaries_created', { by: 1, transaction: t });
-      //   // activity log
-      //   await this.userActivityLogsService.insertActivityLog(
-      //     UserActivityEventsEnum.AI_SUMMARY_REQUESTED,
-      //     userId,
-      //     t,
-      //   );
+      const resp = await axios.post(
+        `${aiServiceUrl}/user/register`,
+        params, // <- body
+        {
+          headers: {
+            'X-Api-Key': process.env.AI_SERVICE_API_KEY!, // header name per spec
+            // 'Content-Type' is auto-set for objects, no need to set
+          },
+          timeout: 10_000, // optional: avoid hanging forever
+        },
+      );
+      this.logger.log({ response_from_ai_service_request_ai_summary: resp.data });
+      await this.sequelize.transaction(async (t: Transaction) => {
+        // daily analytics entry
+        await this.dailyAnalyticsService.bumpToday('summaries_created', { by: 1, transaction: t });
+        // activity log
+        await this.userActivityLogsService.insertActivityLog(
+          UserActivityEventsEnum.AI_SUMMARY_REQUESTED,
+          userId,
+          t,
+        );
 
-      //   //update summary webhook to false
-      //   if (latest) {
-      //     await this.userSummaryModel.update(
-      //       { webhook: false },
-      //       { where: { id: latest.id }, transaction: t },
-      //     );
-      //   }
-      // });
+        //update summary webhook to false
+        if (latest) {
+          await this.userSummaryModel.update(
+            { webhook: false },
+            { where: { id: latest.id }, transaction: t },
+          );
+        }
+      });
 
       return params; //resp.data;
     } catch (error: any) {
