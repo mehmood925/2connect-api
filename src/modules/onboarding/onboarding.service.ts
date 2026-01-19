@@ -1182,20 +1182,6 @@ export class OnBoardingService {
     }
   }
 
-  /**
-   * Backfill old onboarding answers (JSONB array stored in `answer`) into:
-   * - question_id (STRING)
-   * - user_response (TEXT)
-   *
-   * Old shape (one row per section):
-   *   user_id, section_id, answer: [{question_id, answer:{value}}, ...]
-   *
-   * New shape (one row per question):
-   *   user_id, section_id, question_id, user_response, answer (single object per row)
-   *
-   * Safe rerun rule:
-   * - only reads rows where question_id is NULL (old rows)
-   */
   async script(options: any) {
     const batchSize = options?.batchSize ?? 20000;
     const deleteOldRows = options?.deleteOldRows ?? true;
@@ -1209,93 +1195,99 @@ export class OnBoardingService {
     let createdNewRows = 0;
     let skippedOldRows = 0;
 
-    // 1) Load old rows only (section submitted rows)
     const oldRows = await this.userOnboardingAnswerModel.findAll({
       where: {
         section_id: { [Op.ne]: null },
+        question_id: { [Op.is]: null },
       },
       order: [['created_at', 'ASC']],
     });
 
     for (const oldRow of oldRows) {
       await this.sequelize.transaction(async (t: Transaction) => {
-        // IMPORTANT: lock row to avoid double processing if script runs twice in parallel
-        // const lockedRow:any = await this.userOnboardingAnswerModel.findOne({
-        //   where: { id: oldRow.id },
-        //   transaction: t,
-        //   lock: t.LOCK.UPDATE,
-        // });
-
-        // // might have been processed by another worker
-        // if (!lockedRow || lockedRow.question_id) {
-        //   skippedOldRows++;
-        //   return;
-        // }
-
         const rawAnswer = oldRow.answer;
 
-        // Your stored shape is an array
-        const arr: any[] = Array.isArray(rawAnswer)
-          ? rawAnswer
-          : typeof rawAnswer === 'string'
-          ? JSON.parse(rawAnswer)
-          : [];
+        let arr: any[] = [];
+        try {
+          arr = Array.isArray(rawAnswer)
+            ? rawAnswer
+            : typeof rawAnswer === 'string'
+            ? JSON.parse(rawAnswer)
+            : [];
+        } catch (e) {
+          arr = [];
+        }
 
         if (!Array.isArray(arr) || arr.length === 0) {
           skippedOldRows++;
           return;
         }
 
-        // 2) Extract question_ids from the array
-        const questionIds = arr.map(x => x?.question_id).filter(Boolean);
+        const questionIds: string[] = arr
+          .map(x => x?.question_id)
+          .filter(Boolean)
+          .map((x: any) => String(x));
 
-        // 3) Optional: validate these question_ids exist
-        // let allowedQuestionIdSet: Set<string> | null = null;
-        // if (validateQuestionIds && questionIds.length) {
-        //   const rows = await this.onboardingQuestionModel.findAll({
-        //     where: { id: { [Op.in]: questionIds } },
-        //     attributes: ['id'],
-        //     transaction: t,
-        //     raw: true,
-        //   });
-        //   allowedQuestionIdSet = new Set(rows.map((r) => String(r.id)));
-        // }
+        if (!questionIds.length) {
+          skippedOldRows++;
+          return;
+        }
 
-        // 4) Build insert payload: one new row per answer item
-        const inserts: any = arr
+        const questionRows = await this.onboardingQuestionModel.findAll({
+          where: { id: { [Op.in]: questionIds } },
+          attributes: ['id', 'prompt', 'display_order', 'code'],
+          transaction: t,
+          raw: true,
+        });
+
+        const qMap = new Map<
+          string,
+          { prompt: string | null; display_order: number | null; code: string | null }
+        >();
+
+        for (const q of questionRows) {
+          qMap.set(String(q.id), {
+            prompt: q.prompt ?? null,
+            display_order:
+              q.display_order === undefined || q.display_order === null
+                ? null
+                : Number(q.display_order),
+            code: q.code ?? null,
+          });
+        }
+
+        const allowedQuestionIdSet = validateQuestionIds ? new Set(Array.from(qMap.keys())) : null;
+
+        const inserts = arr
           .map(item => {
-            const qid = item?.question_id;
-            const value = item?.answer?.value;
-
+            const qid = item?.question_id ? String(item.question_id) : null;
             if (!qid) return null;
 
-            // // validate question_id if enabled
-            // if (allowedQuestionIdSet && !allowedQuestionIdSet.has(String(qid))) {
-            //   return null;
-            // }
+            if (allowedQuestionIdSet && !allowedQuestionIdSet.has(qid)) {
+              return null;
+            }
 
-            // normalize user_response
+            const qMeta = qMap.get(qid);
+
+            const value = item?.answer?.value;
+
             let userResponse: string | null = null;
             if (value === undefined || value === null) {
               userResponse = null;
             } else if (typeof value === 'object') {
-              userResponse = JSON.stringify(value); // object -> string
+              userResponse = JSON.stringify(value);
             } else {
-              userResponse = String(value); // primitive -> string
+              userResponse = String(value);
             }
 
             return {
               user_id: oldRow.user_id,
               section_id: oldRow.section_id,
-
-              // new columns
-              question_id: String(qid),
+              question_id: qid,
               user_response: userResponse,
-
-              /**
-               * keep answer column populated per-row, safest if your DB has NOT NULL on answer
-               * store ONLY the single item.answer (not the whole array)
-               */
+              prompt: qMeta?.prompt ?? null,
+              display_order: qMeta?.display_order ?? null,
+              code: qMeta?.code ?? null,
               answer: null,
             };
           })
@@ -1306,18 +1298,18 @@ export class OnBoardingService {
           return;
         }
 
-        // 5) Write
-        await this.userOnboardingAnswerModel.bulkCreate(inserts, {
-          transaction: t,
-          validate: false,
-        });
-
-        // 6) cleanup old row
-        if (deleteOldRows) {
-          await this.userOnboardingAnswerModel.destroy({
-            where: { id: oldRow.id },
+        if (!dryRun) {
+          await this.userOnboardingAnswerModel.bulkCreate(inserts as any[], {
             transaction: t,
+            validate: false,
           });
+
+          if (deleteOldRows) {
+            await this.userOnboardingAnswerModel.destroy({
+              where: { id: oldRow.id },
+              transaction: t,
+            });
+          }
         }
 
         processedOldRows++;
@@ -1328,6 +1320,7 @@ export class OnBoardingService {
           user_id: oldRow.user_id,
           section_id: oldRow.section_id,
           created_new_rows: inserts.length,
+          dryRun,
         });
       });
     }
