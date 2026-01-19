@@ -34,6 +34,7 @@ import { UserActivityLogsService } from 'src/modules/user-activity-logs/user-act
 import { DailyAnalyticsService } from 'src/modules/daily-analytics/daily-analytics.service';
 import { OnboardingStatusEnum, SummaryStatusEnum, UserActivityEventsEnum } from 'src/common/enums';
 import { AIServiceFacade } from 'src/integration/ai-service/ai-service.facade';
+import { onboarding_questions } from 'src/common/constants';
 
 @Injectable()
 export class OnBoardingService {
@@ -1202,9 +1203,17 @@ export class OnBoardingService {
       },
       order: [['created_at', 'ASC']],
     });
-
-    for (const oldRow of oldRows) {
-      await this.sequelize.transaction(async (t: Transaction) => {
+    
+    await this.sequelize.transaction(async (t: Transaction) => {
+    
+      for (let q of onboarding_questions) {
+        await this.onboardingQuestionModel.update(
+          { display_order: q.display_order },
+          { where: { code: q.code }, transaction: t },
+        );
+      }
+    
+      for (const oldRow of oldRows) {
         const rawAnswer = oldRow.answer;
 
         let arr: any[] = [];
@@ -1322,10 +1331,11 @@ export class OnBoardingService {
           created_new_rows: inserts.length,
           dryRun,
         });
-      });
-    }
+      }
+    });
 
     this.logger.log('----- BACKFILL user_onboarding_answer DONE -----');
+
     return {
       processedOldRows,
       createdNewRows,
