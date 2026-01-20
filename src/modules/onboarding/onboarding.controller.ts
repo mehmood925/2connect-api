@@ -95,6 +95,7 @@ export class OnBoardingController {
       return {
         submitResponse: {
           user_response: submitResponse.user_response,
+          user_input_response: submitResponse.user_input_response,
         },
         nextQuestion: submitResponse.nextQuestion,
       };
@@ -108,6 +109,7 @@ export class OnBoardingController {
       submitResponse: {
         onboarding_status: submitResponse.onboarding_status,
         user_response: submitResponse.user_response,
+        user_input_response: submitResponse.user_input_response,
         answer_id: userResponse,
       },
       nextQuestion,
@@ -140,6 +142,7 @@ export class OnBoardingController {
       return {
         submitResponse: {
           user_response: submitUpdateddResponse.user_response,
+          user_input_response: submitUpdateddResponse.user_input_response,
         },
         nextQuestion: submitUpdateddResponse.nextQuestion,
       };
@@ -152,6 +155,7 @@ export class OnBoardingController {
     return {
       submitResponse: {
         user_response: submitUpdateddResponse.user_response,
+        user_input_response: submitUpdateddResponse.user_input_response,
         answer_id: userResponse,
       },
       nextQuestion,

@@ -70,6 +70,12 @@ export class UserOnboardingAnswer extends Model {
     type: DataType.STRING,
     allowNull: true,
   })
+  declare user_input_response: String;
+
+  @Column({
+    type: DataType.STRING,
+    allowNull: true,
+  })
   declare prompt: String;
 
   @Column({

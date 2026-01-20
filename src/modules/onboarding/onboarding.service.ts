@@ -425,6 +425,8 @@ export class OnBoardingService {
     this.logger.log(`----- SUBMIT ONBOARDING QUESTION -----`);
     this.logger.log({ user_id: userId });
     let userResponse: any;
+    let userInputResponse = dto.user_response;
+
     // All writes in a single transaction
     return this.sequelize.transaction(async (t: Transaction) => {
       const existingResponse = await this.userOnboardingAnswerModel.findOne({
@@ -468,7 +470,12 @@ export class OnBoardingService {
           let nextQuestion = await this.getNextOnboardingQuestion(userId);
           nextQuestion.ai_text =
             'It looks like that the age you just provided does not sound right. We would appreciate if you could provide us a valid age. It will help us get the best results for you.';
-          return { user_response: userResponse ?? dto.user_response, fallback: true, nextQuestion };
+          return {
+            user_response: userResponse ?? dto.user_response,
+            user_input_response: userInputResponse,
+            fallback: true,
+            nextQuestion,
+          };
         }
       }
 
@@ -503,6 +510,7 @@ export class OnBoardingService {
             nextQuestion.ai_text = aiResponse.fallback_text;
             return {
               user_response: userResponse ?? dto.user_response,
+              user_input_response: userInputResponse,
               fallback: true,
               nextQuestion,
             };
@@ -521,6 +529,7 @@ export class OnBoardingService {
           question_id: dto.question_id,
           prompt: dto.ai_text,
           user_response: userResponse ?? dto.user_response,
+          user_input_response: userInputResponse,
           display_order: onboardingQuestion.display_order,
           code: onboardingQuestion.code,
         },
@@ -556,11 +565,13 @@ export class OnBoardingService {
         ? {
             onboarding_status: 'completed' as const,
             user_response: userResponse ?? dto.user_response,
+            user_input_response: userInputResponse,
             fallback: false,
           }
         : {
             onboarding_status: 'in_progress' as const,
             user_response: userResponse ?? dto.user_response,
+            user_input_response: userInputResponse,
             fallback: false,
           };
     });
@@ -594,6 +605,8 @@ export class OnBoardingService {
     this.logger.log(`----- UPDATE ONBOARDING QUESTION -----`);
     this.logger.log({ user_id: userId });
     let userResponse: any;
+    let userInputResponse = dto.user_response;
+
     return await this.sequelize.transaction(async (t: Transaction) => {
       // Must exist to update
       const existingResponse = await this.userOnboardingAnswerModel.findOne({
@@ -646,13 +659,19 @@ export class OnBoardingService {
             nextPossibleQuestion.ai_text = aiResponse.fallback_text;
             return {
               user_response: userResponse ?? dto.user_response,
+              user_input_response: userInputResponse,
               fallback: true,
               nextQuestion: nextPossibleQuestion,
             };
           }
           nextQuestion.ai_text =
             'It looks like that the age you just provided does not sound right. We would appreciate if you could provide us a valid age. It will help us get the best results for you.';
-          return { user_response: userResponse ?? dto.user_response, fallback: true, nextQuestion };
+          return {
+            user_response: userResponse ?? dto.user_response,
+            user_input_response: userInputResponse,
+            fallback: true,
+            nextQuestion,
+          };
         }
       }
 
@@ -696,6 +715,7 @@ export class OnBoardingService {
               fallback: true,
               nextQuestion: nextPossibleQuestion,
               user_response: userResponse ?? dto.user_response,
+              user_input_response: userInputResponse,
             };
           }
         }
@@ -734,7 +754,10 @@ export class OnBoardingService {
 
       // Apply updates
       await this.userOnboardingAnswerModel.update(
-        { user_response: userResponse ?? dto.user_response },
+        {
+          user_response: userResponse ?? dto.user_response,
+          user_input_response: userInputResponse,
+        },
         { where: { id: existingResponse.id }, transaction: t },
       );
 
@@ -744,7 +767,10 @@ export class OnBoardingService {
         }
         await this.userModel.update(userUpdatePayload, { where: { id: userId }, transaction: t });
       }
-      return { user_response: userResponse ?? dto.user_response };
+      return {
+        user_response: userResponse ?? dto.user_response,
+        user_input_response: userInputResponse,
+      };
     });
   }
 
@@ -982,6 +1008,7 @@ export class OnBoardingService {
         nested_question: q.nested_question,
         ai_text: row.prompt,
         user_response: row.user_response,
+        user_input_response: row.user_input_response,
         created_at: q.created_at,
         updated_at: q.updated_at,
       };
@@ -1203,16 +1230,15 @@ export class OnBoardingService {
       },
       order: [['created_at', 'ASC']],
     });
-    
+
     await this.sequelize.transaction(async (t: Transaction) => {
-    
       for (let q of onboarding_questions) {
         await this.onboardingQuestionModel.update(
           { display_order: q.display_order },
           { where: { code: q.code }, transaction: t },
         );
       }
-    
+
       for (const oldRow of oldRows) {
         const rawAnswer = oldRow.answer;
 
@@ -1294,6 +1320,7 @@ export class OnBoardingService {
               section_id: oldRow.section_id,
               question_id: qid,
               user_response: userResponse,
+              user_input_response: userResponse,
               prompt: qMeta?.prompt ?? null,
               display_order: qMeta?.display_order ?? null,
               code: qMeta?.code ?? null,
