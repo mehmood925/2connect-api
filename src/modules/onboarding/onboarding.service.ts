@@ -436,7 +436,7 @@ export class OnBoardingService {
         },
         transaction: t,
       });
-      if (existingResponse) throw new BadRequestException('question is already submitted');
+      if (existingResponse) throw new BadRequestException('This question is already submitted');
 
       // Bootstrap onboarding status if needed
       const user = await this.userModel.findOne({
