@@ -1010,6 +1010,7 @@ export class OnBoardingService {
         ai_text: row.prompt,
         user_response: row.user_response,
         user_input_response: row.user_input_response,
+        is_answer_accepted: true,
         created_at: q.created_at,
         updated_at: q.updated_at,
       };
