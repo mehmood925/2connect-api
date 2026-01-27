@@ -770,6 +770,7 @@ export class OnBoardingService {
       return {
         user_response: userResponse ?? dto.user_response,
         user_input_response: userInputResponse,
+        fallback: false,
       };
     });
   }

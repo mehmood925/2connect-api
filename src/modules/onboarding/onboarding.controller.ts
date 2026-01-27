@@ -96,6 +96,7 @@ export class OnBoardingController {
         submitResponse: {
           user_response: submitResponse.user_response,
           user_input_response: submitResponse.user_input_response,
+          is_answer_accepted: false,
         },
         nextQuestion: submitResponse.nextQuestion,
       };
@@ -111,6 +112,7 @@ export class OnBoardingController {
         user_response: submitResponse.user_response,
         user_input_response: submitResponse.user_input_response,
         answer_id: userResponse,
+        is_answer_accepted: true,
       },
       nextQuestion,
     };
@@ -143,6 +145,7 @@ export class OnBoardingController {
         submitResponse: {
           user_response: submitUpdateddResponse.user_response,
           user_input_response: submitUpdateddResponse.user_input_response,
+          is_answer_accepted: false,
         },
         nextQuestion: submitUpdateddResponse.nextQuestion,
       };
@@ -157,6 +160,7 @@ export class OnBoardingController {
         user_response: submitUpdateddResponse.user_response,
         user_input_response: submitUpdateddResponse.user_input_response,
         answer_id: userResponse,
+        is_answer_accepted: true,
       },
       nextQuestion,
     };
