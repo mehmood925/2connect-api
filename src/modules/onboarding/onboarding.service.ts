@@ -429,14 +429,16 @@ export class OnBoardingService {
 
     // All writes in a single transaction
     return this.sequelize.transaction(async (t: Transaction) => {
-      const existingResponse = await this.userOnboardingAnswerModel.findOne({
+      const existingResponse:any = await this.userOnboardingAnswerModel.findOne({
         where: {
           user_id: userId,
           question_id: dto.question_id,
         },
+        attributes: ['id'],
         transaction: t,
       });
-      if (existingResponse) throw new BadRequestException('This question is already submitted');
+      console.log({existingResponse})
+      // if (existingResponse) throw new BadRequestException('This question is already submitted');
 
       // Bootstrap onboarding status if needed
       const user = await this.userModel.findOne({
@@ -445,12 +447,14 @@ export class OnBoardingService {
         transaction: t,
         raw: true,
       });
-
+      console.log({user})
       const userUpdatePayload: any = {};
+      console.log({userUpdatePayload})
 
       if (user?.onboarding_status === 'not_started') {
         userUpdatePayload.onboarding_status = 'in_progress';
       }
+      console.log({userUpdatePayload})
 
       const onboardingQuestion: any = await this.onboardingQuestionModel.findOne({
         where: { id: dto.question_id },
@@ -458,16 +462,58 @@ export class OnBoardingService {
         transaction: t,
         raw: true,
       });
+      console.log({onboardingQuestion})
 
       // gender
       if (onboardingQuestion.code === 'gender')
         userUpdatePayload.gender = userResponse ?? dto.user_response.toLowerCase();
+      console.log({userUpdatePayload})
 
       // Age → DOB
       if (onboardingQuestion.code === 'age') {
         userUpdatePayload.date_of_birth = dobFromAge(dto.user_response);
+      console.log({userUpdatePayload})
+        
         if (!userUpdatePayload.date_of_birth) {
+          console.log("date is not returned as it was invlid date")
           let nextQuestion = await this.getNextOnboardingQuestion(userId);
+          console.log({nextQuestion})
+          if (!nextQuestion) {
+          console.log("next question could not be fetched")
+          // recall this question again
+            let nextPossibleQuestion: any = await this.onboardingQuestionModel.findOne({
+              where: { is_active: true, id: onboardingQuestion.id },
+              order: [['display_order', 'ASC']],
+              raw: true,
+              nest: true,
+              transaction: t,
+            });
+            console.log({nextPossibleQuestion})
+            const modifyQuestionPayload: any = {
+              previous_user_response: [],
+              question_id: nextPossibleQuestion.id,
+              code: nextPossibleQuestion.code,
+              prompt: nextPossibleQuestion.prompt,
+              description: nextPossibleQuestion.description,
+              narration: nextPossibleQuestion.narration,
+              suggestion_chips: nextPossibleQuestion.suggestion_chips ?? '',
+              options: nextPossibleQuestion.options,
+            };
+            console.log({modifyQuestionPayload})
+
+            const aiResponse: any = await this.aiService.modifyQuestionText(modifyQuestionPayload);
+            console.log({aiResponse})
+            nextPossibleQuestion.ai_text = aiResponse.ai_text;
+            nextPossibleQuestion.suggestion_chips = aiResponse.suggestion_chips;
+            nextPossibleQuestion.ai_text = aiResponse.fallback_text;
+            console.log({nextPossibleQuestion})
+            return {
+              user_response: userResponse ?? dto.user_response,
+              user_input_response: userInputResponse,
+              fallback: true,
+              nextQuestion: nextPossibleQuestion,
+            };
+          }
           nextQuestion.ai_text =
             'It looks like that the age you just provided does not sound right. We would appreciate if you could provide us a valid age. It will help us get the best results for you.';
           return {
@@ -481,32 +527,50 @@ export class OnBoardingService {
 
       // Bio
       if (onboardingQuestion.code === 'resume_linkedin_bio') {
+        console.log("this is resume_linkedin_bio")
         const isObject: Boolean = await this.isTheValueAnObject(userResponse ?? dto.user_response);
         if (isObject) {
           const bio = JSON.parse(userResponse ?? dto.user_response)?.bio ?? null;
           const linkedIn = JSON.parse(userResponse ?? dto.user_response)?.linkedIn ?? null;
           if (bio) userUpdatePayload.bio = bio;
           if (linkedIn) userUpdatePayload.linkedin_profile = linkedIn;
+          console.log({userUpdatePayload})
+        
         }
       } else {
+        console.log("this is normal question submission")
+
         if (
           onboardingQuestion.options &&
           onboardingQuestion.input_type === 'single_select' &&
           Array.isArray(onboardingQuestion.options) &&
           onboardingQuestion.options.length > 0
         ) {
+        console.log("this is single select submission, so need to predict the answer")
+
           const paramsForPrediction = {
             options: onboardingQuestion.options,
             user_response: dto.user_response,
           };
+          console.log({paramsForPrediction})
+
           const aiResponse: any = await this.aiService.predictAnswer(paramsForPrediction);
+          console.log({aiResponse})
+          
           if (aiResponse.valid_answer) {
+          console.log("answer accepted by ai")
+
             userResponse =
               onboardingQuestion.code === 'gender'
                 ? aiResponse.predicted_answer.toLowerCase()
                 : aiResponse.predicted_answer;
           } else {
+            console.log("answer was not accepted by ai")
+
+            // need to verify this section
             let nextQuestion = await this.getNextOnboardingQuestion(userId);
+            console.log({nextQuestion})
+           
             nextQuestion.ai_text = aiResponse.fallback_text;
             return {
               user_response: userResponse ?? dto.user_response,
@@ -522,6 +586,55 @@ export class OnBoardingService {
       if (onboardingQuestion.code === 'primary_goal')
         userUpdatePayload.objective = userResponse ?? dto.user_response;
 
+      let progress: any
+      if (existingResponse) {
+        console.log("quesiton exists, so updating the question")
+
+        if (onboardingQuestion.code === 'primary_goal') {
+          console.log("this is primary_goal question updation so, removing all nested questions if exist")
+          const sortOrder = Math.floor(Number(onboardingQuestion.display_order));
+          console.log({sortOrder})
+  
+          // safe upper bound
+          const nextOrder = sortOrder + 1;
+          console.log({nextOrder})
+          await this.userOnboardingAnswerModel.destroy({
+            where: {
+              user_id: userId,
+              display_order: {
+                [Op.gt]: sortOrder,
+                [Op.lt]: nextOrder,
+              },
+            },
+            transaction: t,
+          });
+  
+        }
+       // console.log({})
+       // no needf to update the onboarding status here
+        // await this.userModel.update(
+        //   { onboarding_status: OnboardingStatusEnum.IN_PROGRESS },
+        //   { where: { id: userId }, transaction: t },
+        // );
+        console.log({userUpdatePayload})
+         // Apply updates
+      await this.userOnboardingAnswerModel.update(
+        {
+          user_response: userResponse ?? dto.user_response,
+          user_input_response: userInputResponse,
+        },
+        { where: { id: existingResponse.id }, transaction: t },
+      );
+
+          // Log activity first (still inside TX)
+      await this.userActivityLogsService.insertActivityLog(
+        UserActivityEventsEnum.ONBOARDING_UPDATE,
+        userId,
+        t,
+      );
+
+      } else {
+        console.log("submitting the fresh question")
       // Create the answer row
       await this.userOnboardingAnswerModel.create(
         {
@@ -535,29 +648,34 @@ export class OnBoardingService {
         },
         { transaction: t },
       );
+    
       // Activity log: onboarding submission
       await this.userActivityLogsService.insertActivityLog(
         UserActivityEventsEnum.ONBOARDING_SUBMISSION,
         userId,
         t,
       );
+    }
+    
+    progress = await this.getOnboardingProgress(userId);
+    console.log({progress})
+    if ((progress.meta.totalQuestions - progress.meta.answeredQuestions === 1) && (existingResponse)) {
+      await this.userActivityLogsService.insertActivityLog(
+        UserActivityEventsEnum.ONBOARDING_COMPLETED,
+        userId,
+        t,
+      );
+      userUpdatePayload.onboarding_status = 'completed';
+    console.log({userUpdatePayload})
 
-      const progress: any = await this.getOnboardingProgress(userId);
-      if (progress.meta.totalQuestions - progress.meta.answeredQuestions === 1) {
-        await this.userActivityLogsService.insertActivityLog(
-          UserActivityEventsEnum.ONBOARDING_COMPLETED,
-          userId,
-          t,
-        );
-        userUpdatePayload.onboarding_status = 'completed';
-      }
+    }
 
       // Persist user updates in a single UPDATE if any fields collected
       if (Object.keys(userUpdatePayload).length > 0) {
         if (userUpdatePayload.gender) {
           userUpdatePayload.gender = userResponse ?? dto.user_response;
         }
-
+        console.log("updating the user object")
         await this.userModel.update(userUpdatePayload, { where: { id: userId }, transaction: t });
       }
 
