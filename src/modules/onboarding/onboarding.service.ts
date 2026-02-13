@@ -70,40 +70,40 @@ export class OnBoardingService {
   /**
    * Normalize suggestion_chips value
    */
-  normalizeSuggestionChips(value: any) {
-    if (!value) return undefined;
+  // normalizeSuggestionChips(value: any) {
+  //   if (!value) return undefined;
 
-    // Remove wrapping quotes if stringified
-    if (typeof value === 'string') {
-      return value.replace(/^"(.*)"$/, '$1');
-    }
+  //   // Remove wrapping quotes if stringified
+  //   if (typeof value === 'string') {
+  //     return value.replace(/^"(.*)"$/, '$1');
+  //   }
 
-    // If JSON object stored as string, ignore for MVP
-    return undefined;
-  }
+  //   // If JSON object stored as string, ignore for MVP
+  //   return undefined;
+  // }
 
   /**
    * Transform raw onboarding answers into API response format
    */
-  formatOnboardingAnswers(rawAnswers: any[]) {
-    if (!Array.isArray(rawAnswers)) return [];
+  // formatOnboardingAnswers(rawAnswers: any[]) {
+  //   if (!Array.isArray(rawAnswers)) return [];
 
-    return rawAnswers.map(item => ({
-      question_id: item.id, // use question id
-      ai_text: item.ai_text ?? '', // fallback safe
-      prompt: item.prompt,
-      description: item.description ?? '',
-      narration: item.narration ?? '',
-      suggestion_chips: item.suggestion_chips ?? '',
-      options: Array.isArray(item.options)
-        ? item.options.map((opt: any) => ({
-            label: opt.label,
-            value: opt.value,
-          }))
-        : null,
-      user_response: item.user_response,
-    }));
-  }
+  //   return rawAnswers.map(item => ({
+  //     question_id: item.id, // use question id
+  //     ai_text: item.ai_text ?? '', // fallback safe
+  //     prompt: item.prompt,
+  //     description: item.description ?? '',
+  //     narration: item.narration ?? '',
+  //     suggestion_chips: item.suggestion_chips ?? '',
+  //     options: Array.isArray(item.options)
+  //       ? item.options.map((opt: any) => ({
+  //           label: opt.label,
+  //           value: opt.value,
+  //         }))
+  //       : null,
+  //     user_response: item.user_response,
+  //   }));
+  // }
   // ------------------------------------------------------------
   // getNextOnboardingQuestion
   async getNextOnboardingQuestion(userId: string) {
@@ -111,257 +111,24 @@ export class OnBoardingService {
     this.logger.log({ user_id: userId });
 
     return this.sequelize.transaction(async (t: Transaction) => {
-      let lastSubmittedResponse: any;
-      let nextPossibleQuestion: any;
-      let userSubmittedResponse: any;
-
-      const userResponses = await this.getOnboardingAnswersData(userId);
-      const formattedUserResponses = this.formatOnboardingAnswers(userResponses);
-
-      // check if primary goal is among the user answers
-      const existingPrimaryGoalResponse: any = await this.userOnboardingAnswerModel.findOne({
-        where: {
-          user_id: userId,
+      const onboardingHistory = await this.getOnboardingAnswersData(userId);
+      console.log({ onboardingHistory });
+      const nextPossibleQuestionPayload = {
+        user_id: userId,
+        onboarding_history: onboardingHistory,
+      };
+      // const getQuestionResponse = await this.aiService.getOnboardingQuestion(nextPossibleQuestionPayload);
+      const getQuestionResponse = {
+        next_question: {
+          question_code: 'gender',
+          question_text:
+            'hello! please specify your gender. Note that this is a dummy response and will be static untill AI endpoints are ready!',
         },
-        include: [
-          {
-            model: OnboardingQuestion,
-            as: 'onboarding_question',
-            where: { code: 'primary_goal' },
-          },
-        ],
-        transaction: t,
-        raw: true,
-        nest: true,
-      });
-      if (existingPrimaryGoalResponse) {
-        // if primary goal found among answers,
-        // extract the nested questions based on user response of primary goal.
-        const nestedQuestionsForPrimaryGoalResponse =
-          existingPrimaryGoalResponse.onboarding_question.nested_question.branches[
-            `${existingPrimaryGoalResponse.user_response}`
-          ];
-
-        // check the nested questions if these are among user responses
-        const existingNestedRecordResponses: any = await this.userOnboardingAnswerModel.findAll({
-          where: {
-            user_id: userId,
-            code: { [Op.in]: nestedQuestionsForPrimaryGoalResponse.map(q => q.code) },
-          },
-          order: [['display_order', 'ASC']],
-          transaction: t,
-        });
-
-        // now we figure out which questions in the originally extracted nested questions
-        // are already among user responses, so that we can present the next one in line OR
-        // the next possible question if all are answered
-        let allNestedQuestionsAnswered = false;
-        let code: any;
-        if (existingNestedRecordResponses.length === 0) {
-          code = nestedQuestionsForPrimaryGoalResponse[0].code;
-        } else if (
-          existingNestedRecordResponses.length === nestedQuestionsForPrimaryGoalResponse.length
-        ) {
-          allNestedQuestionsAnswered = true;
-        } else {
-          code = nestedQuestionsForPrimaryGoalResponse[existingNestedRecordResponses.length].code;
-        }
-        if (allNestedQuestionsAnswered) {
-          // if all nested questions are among user responses,
-          // we need to get the next question which is not part of primary_goal family.
-          // But make sure the question should not be among user responses. it should be fresh.
-          nextPossibleQuestion = await this.onboardingQuestionModel.findOne({
-            where: {
-              is_active: true,
-              display_order: existingPrimaryGoalResponse.display_order + 1,
-            },
-            raw: true,
-            nest: true,
-            transaction: t,
-          });
-
-          userSubmittedResponse = await this.userOnboardingAnswerModel.findOne({
-            where: {
-              user_id: userId,
-              code: nextPossibleQuestion?.code,
-            },
-            transaction: t,
-            raw: true,
-            nest: true,
-          });
-          if (userSubmittedResponse) {
-            // it means that this question is already answered.
-            // now, get the latest question answered based on display_order and give the next one from it.
-            lastSubmittedResponse = await this.userOnboardingAnswerModel.findOne({
-              where: {
-                user_id: userId,
-              },
-              order: [['display_order', 'DESC']],
-              transaction: t,
-            });
-            nextPossibleQuestion = await this.onboardingQuestionModel.findOne({
-              where: {
-                display_order: { [Op.gt]: lastSubmittedResponse.display_order },
-              },
-              order: [['display_order', 'ASC']],
-              transaction: t,
-              raw: true,
-              nest: true,
-            });
-            if (!nextPossibleQuestion) {
-              return null;
-            }
-            const modifyQuestionPayload: any = {
-              previous_user_response: formattedUserResponses,
-              question_id: nextPossibleQuestion.id,
-              code: nextPossibleQuestion.code,
-              prompt: nextPossibleQuestion.prompt,
-              description: nextPossibleQuestion.description,
-              narration: nextPossibleQuestion.narration,
-              suggestion_chips: nextPossibleQuestion.suggestion_chips ?? '',
-              options: nextPossibleQuestion.options,
-            };
-            const aiResponse: any = await this.aiService.modifyQuestionText(modifyQuestionPayload);
-            nextPossibleQuestion.ai_text = aiResponse.ai_text;
-            nextPossibleQuestion.suggestion_chips = aiResponse.suggestion_chips;
-            return nextPossibleQuestion;
-          }
-          const modifyQuestionPayload: any = {
-            previous_user_response: formattedUserResponses,
-            question_id: nextPossibleQuestion.id,
-            code: nextPossibleQuestion.code,
-            prompt: nextPossibleQuestion.prompt,
-            description: nextPossibleQuestion.description,
-            narration: nextPossibleQuestion.narration,
-            suggestion_chips: nextPossibleQuestion.suggestion_chips ?? '',
-            options: nextPossibleQuestion.options,
-          };
-          const aiResponse: any = await this.aiService.modifyQuestionText(modifyQuestionPayload);
-          nextPossibleQuestion.ai_text = aiResponse.ai_text;
-          nextPossibleQuestion.suggestion_chips = aiResponse.suggestion_chips;
-          return nextPossibleQuestion;
-        }
-        nextPossibleQuestion = await this.onboardingQuestionModel.findOne({
-          where: { is_active: true, code },
-          raw: true,
-          nest: true,
-          transaction: t,
-        });
-        const modifyQuestionPayload: any = {
-          previous_user_response: formattedUserResponses,
-          question_id: nextPossibleQuestion.id,
-          code: nextPossibleQuestion.code,
-          prompt: nextPossibleQuestion.prompt,
-          description: nextPossibleQuestion.description,
-          narration: nextPossibleQuestion.narration,
-          suggestion_chips: nextPossibleQuestion.suggestion_chips ?? '',
-          options: nextPossibleQuestion.options,
-        };
-        const aiResponse: any = await this.aiService.modifyQuestionText(modifyQuestionPayload);
-        nextPossibleQuestion.ai_text = aiResponse.ai_text;
-        nextPossibleQuestion.suggestion_chips = aiResponse.suggestion_chips;
-        return nextPossibleQuestion;
-      } else {
-        lastSubmittedResponse = await this.userOnboardingAnswerModel.findOne({
-          where: {
-            user_id: userId,
-          },
-          order: [['display_order', 'DESC']],
-          transaction: t,
-        });
-        if (!lastSubmittedResponse) {
-          nextPossibleQuestion = await this.onboardingQuestionModel.findOne({
-            where: { is_active: true },
-            order: [['display_order', 'ASC']],
-            raw: true,
-            nest: true,
-            transaction: t,
-          });
-          const modifyQuestionPayload: any = {
-            previous_user_response: formattedUserResponses,
-            question_id: nextPossibleQuestion.id,
-            code: nextPossibleQuestion.code,
-            prompt: nextPossibleQuestion.prompt,
-            description: nextPossibleQuestion.description,
-            narration: nextPossibleQuestion.narration,
-            suggestion_chips: nextPossibleQuestion.suggestion_chips ?? '',
-            options: nextPossibleQuestion.options,
-          };
-          const aiResponse: any = await this.aiService.modifyQuestionText(modifyQuestionPayload);
-          nextPossibleQuestion.ai_text = aiResponse.ai_text;
-          nextPossibleQuestion.suggestion_chips = aiResponse.suggestion_chips;
-          return nextPossibleQuestion;
-        }
-        nextPossibleQuestion = await this.onboardingQuestionModel.findOne({
-          where: {
-            is_active: true,
-            display_order: { [Op.gt]: lastSubmittedResponse.display_order },
-          },
-          order: [['display_order', 'ASC']],
-          raw: true,
-          nest: true,
-          transaction: t,
-        });
-        if (!nextPossibleQuestion) return null;
-        if (
-          nextPossibleQuestion.display_order - lastSubmittedResponse.display_order <= 0.011 &&
-          nextPossibleQuestion.display_order - lastSubmittedResponse.display_order >= 0.001
-        ) {
-          const modifyQuestionPayload: any = {
-            previous_user_response: formattedUserResponses,
-            question_id: nextPossibleQuestion.id,
-            code: nextPossibleQuestion.code,
-            prompt: nextPossibleQuestion.prompt,
-            description: nextPossibleQuestion.description,
-            narration: nextPossibleQuestion.narration,
-            suggestion_chips: nextPossibleQuestion.suggestion_chips ?? '',
-            options: nextPossibleQuestion.options,
-          };
-          const aiResponse: any = await this.aiService.modifyQuestionText(modifyQuestionPayload);
-          nextPossibleQuestion.ai_text = aiResponse.ai_text;
-          nextPossibleQuestion.suggestion_chips = aiResponse.suggestion_chips;
-          return nextPossibleQuestion;
-        } else if (nextPossibleQuestion.display_order - lastSubmittedResponse.display_order === 1) {
-          const modifyQuestionPayload: any = {
-            previous_user_response: formattedUserResponses,
-            question_id: nextPossibleQuestion.id,
-            code: nextPossibleQuestion.code,
-            prompt: nextPossibleQuestion.prompt,
-            description: nextPossibleQuestion.description,
-            narration: nextPossibleQuestion.narration,
-            suggestion_chips: nextPossibleQuestion.suggestion_chips ?? '',
-            options: nextPossibleQuestion.options,
-          };
-          const aiResponse: any = await this.aiService.modifyQuestionText(modifyQuestionPayload);
-          nextPossibleQuestion.ai_text = aiResponse.ai_text;
-          nextPossibleQuestion.suggestion_chips = aiResponse.suggestion_chips;
-          return nextPossibleQuestion;
-        }
-        nextPossibleQuestion = await this.onboardingQuestionModel.findOne({
-          where: {
-            is_active: true,
-            display_order: { [Op.gte]: Math.ceil(lastSubmittedResponse.display_order) },
-          },
-          order: [['display_order', 'ASC']],
-          raw: true,
-          nest: true,
-          transaction: t,
-        });
-        const modifyQuestionPayload: any = {
-          previous_user_response: formattedUserResponses,
-          question_id: nextPossibleQuestion.id,
-          code: nextPossibleQuestion.code,
-          prompt: nextPossibleQuestion.prompt,
-          description: nextPossibleQuestion.description,
-          narration: nextPossibleQuestion.narration,
-          suggestion_chips: nextPossibleQuestion.suggestion_chips ?? '',
-          options: nextPossibleQuestion.options,
-        };
-        const aiResponse: any = await this.aiService.modifyQuestionText(modifyQuestionPayload);
-        nextPossibleQuestion.ai_text = aiResponse.ai_text;
-        nextPossibleQuestion.suggestion_chips = aiResponse.suggestion_chips;
-        return nextPossibleQuestion;
-      }
+        //next_question: null,
+        progress: 33.33,
+        //progress: 100,
+      };
+      return getQuestionResponse;
     });
   }
 
@@ -424,278 +191,156 @@ export class OnBoardingService {
   async submitOnboardingQuestion(userId: string, dto: SubmitOnboardingQuestionDto) {
     this.logger.log(`----- SUBMIT ONBOARDING QUESTION -----`);
     this.logger.log({ user_id: userId });
-    let userResponse: any;
-    let userInputResponse = dto.user_response;
-
+    const onboardingHistory = await this.getOnboardingAnswersData(userId);
+    console.log({ onboardingHistory });
     // All writes in a single transaction
     return this.sequelize.transaction(async (t: Transaction) => {
-      const existingResponse:any = await this.userOnboardingAnswerModel.findOne({
-        where: {
-          user_id: userId,
-          question_id: dto.question_id,
-        },
-        attributes: ['id'],
-        transaction: t,
-      });
-      console.log({existingResponse})
-      // if (existingResponse) throw new BadRequestException('This question is already submitted');
-
-      // Bootstrap onboarding status if needed
       const user = await this.userModel.findOne({
         where: { id: userId },
         attributes: ['id', 'onboarding_status'],
         transaction: t,
         raw: true,
       });
-      console.log({user})
+      console.log({ user });
+
       const userUpdatePayload: any = {};
-      console.log({userUpdatePayload})
+      console.log({ userUpdatePayload });
 
-      if (user?.onboarding_status === 'not_started') {
-        userUpdatePayload.onboarding_status = 'in_progress';
-      }
-      console.log({userUpdatePayload})
-
-      const onboardingQuestion: any = await this.onboardingQuestionModel.findOne({
-        where: { id: dto.question_id },
-        attributes: ['id', 'code', 'display_order', 'options', 'input_type'],
-        transaction: t,
-        raw: true,
-      });
-      console.log({onboardingQuestion})
-
-      // gender
-      if (onboardingQuestion.code === 'gender')
-        userUpdatePayload.gender = userResponse ?? dto.user_response.toLowerCase();
-      console.log({userUpdatePayload})
-
-      // Age → DOB
-      if (onboardingQuestion.code === 'age') {
-        userUpdatePayload.date_of_birth = dobFromAge(dto.user_response);
-      console.log({userUpdatePayload})
-        
-        if (!userUpdatePayload.date_of_birth) {
-          console.log("date is not returned as it was invlid date")
-          let nextQuestion = await this.getNextOnboardingQuestion(userId);
-          console.log({nextQuestion})
-          if (!nextQuestion) {
-          console.log("next question could not be fetched")
-          // recall this question again
-            let nextPossibleQuestion: any = await this.onboardingQuestionModel.findOne({
-              where: { is_active: true, id: onboardingQuestion.id },
-              order: [['display_order', 'ASC']],
-              raw: true,
-              nest: true,
-              transaction: t,
-            });
-            console.log({nextPossibleQuestion})
-            const modifyQuestionPayload: any = {
-              previous_user_response: [],
-              question_id: nextPossibleQuestion.id,
-              code: nextPossibleQuestion.code,
-              prompt: nextPossibleQuestion.prompt,
-              description: nextPossibleQuestion.description,
-              narration: nextPossibleQuestion.narration,
-              suggestion_chips: nextPossibleQuestion.suggestion_chips ?? '',
-              options: nextPossibleQuestion.options,
-            };
-            console.log({modifyQuestionPayload})
-
-            const aiResponse: any = await this.aiService.modifyQuestionText(modifyQuestionPayload);
-            console.log({aiResponse})
-            nextPossibleQuestion.ai_text = aiResponse.ai_text;
-            nextPossibleQuestion.suggestion_chips = aiResponse.suggestion_chips;
-            nextPossibleQuestion.ai_text = aiResponse.fallback_text;
-            console.log({nextPossibleQuestion})
-            return {
-              user_response: userResponse ?? dto.user_response,
-              user_input_response: userInputResponse,
-              fallback: true,
-              nextQuestion: nextPossibleQuestion,
-            };
-          }
-          nextQuestion.ai_text =
-            'It looks like that the age you just provided does not sound right. We would appreciate if you could provide us a valid age. It will help us get the best results for you.';
-          return {
-            user_response: userResponse ?? dto.user_response,
-            user_input_response: userInputResponse,
-            fallback: true,
-            nextQuestion,
-          };
-        }
-      }
-
-      // Bio
-      if (onboardingQuestion.code === 'resume_linkedin_bio') {
-        console.log("this is resume_linkedin_bio")
-        const isObject: Boolean = await this.isTheValueAnObject(userResponse ?? dto.user_response);
-        if (isObject) {
-          const bio = JSON.parse(userResponse ?? dto.user_response)?.bio ?? null;
-          const linkedIn = JSON.parse(userResponse ?? dto.user_response)?.linkedIn ?? null;
-          if (bio) userUpdatePayload.bio = bio;
-          if (linkedIn) userUpdatePayload.linkedin_profile = linkedIn;
-          console.log({userUpdatePayload})
-        
-        }
-      } else {
-        console.log("this is normal question submission")
-
-        if (
-          onboardingQuestion.options &&
-          onboardingQuestion.input_type === 'single_select' &&
-          Array.isArray(onboardingQuestion.options) &&
-          onboardingQuestion.options.length > 0
-        ) {
-        console.log("this is single select submission, so need to predict the answer")
-
-          const paramsForPrediction = {
-            options: onboardingQuestion.options,
-            user_response: dto.user_response,
-          };
-          console.log({paramsForPrediction})
-
-          const aiResponse: any = await this.aiService.predictAnswer(paramsForPrediction);
-          console.log({aiResponse})
-          
-          if (aiResponse.valid_answer) {
-          console.log("answer accepted by ai")
-
-            userResponse =
-              onboardingQuestion.code === 'gender'
-                ? aiResponse.predicted_answer.toLowerCase()
-                : aiResponse.predicted_answer;
-          } else {
-            console.log("answer was not accepted by ai")
-
-            // need to verify this section
-            let nextQuestion = await this.getNextOnboardingQuestion(userId);
-            console.log({nextQuestion})
-           
-            nextQuestion.ai_text = aiResponse.fallback_text;
-            return {
-              user_response: userResponse ?? dto.user_response,
-              user_input_response: userInputResponse,
-              fallback: true,
-              nextQuestion,
-            };
-          }
-        }
-      }
-
-      // objective
-      if (onboardingQuestion.code === 'primary_goal')
-        userUpdatePayload.objective = userResponse ?? dto.user_response;
-
-      let progress: any
-      if (existingResponse) {
-        console.log("quesiton exists, so updating the question")
-
-        if (onboardingQuestion.code === 'primary_goal') {
-          console.log("this is primary_goal question updation so, removing all nested questions if exist")
-          const sortOrder = Math.floor(Number(onboardingQuestion.display_order));
-          console.log({sortOrder})
-  
-          // safe upper bound
-          const nextOrder = sortOrder + 1;
-          console.log({nextOrder})
-          await this.userOnboardingAnswerModel.destroy({
-            where: {
-              user_id: userId,
-              display_order: {
-                [Op.gt]: sortOrder,
-                [Op.lt]: nextOrder,
-              },
-            },
-            transaction: t,
-          });
-  
-        }
-       // console.log({})
-       // no needf to update the onboarding status here
-        // await this.userModel.update(
-        //   { onboarding_status: OnboardingStatusEnum.IN_PROGRESS },
-        //   { where: { id: userId }, transaction: t },
-        // );
-        console.log({userUpdatePayload})
-         // Apply updates
-      await this.userOnboardingAnswerModel.update(
-        {
-          user_response: userResponse ?? dto.user_response,
-          user_input_response: userInputResponse,
-        },
-        { where: { id: existingResponse.id }, transaction: t },
-      );
-
-          // Log activity first (still inside TX)
-      await this.userActivityLogsService.insertActivityLog(
-        UserActivityEventsEnum.ONBOARDING_UPDATE,
-        userId,
-        t,
-      );
-
-      } else {
-        console.log("submitting the fresh question")
-      // Create the answer row
-      await this.userOnboardingAnswerModel.create(
-        {
+      const existingResponse: any = await this.userOnboardingAnswerModel.findOne({
+        where: {
           user_id: userId,
-          question_id: dto.question_id,
-          prompt: dto.ai_text,
-          user_response: userResponse ?? dto.user_response,
-          user_input_response: userInputResponse,
-          display_order: onboardingQuestion.display_order,
-          code: onboardingQuestion.code,
+          code: dto.question_code,
         },
-        { transaction: t },
-      );
-    
-      // Activity log: onboarding submission
-      await this.userActivityLogsService.insertActivityLog(
-        UserActivityEventsEnum.ONBOARDING_SUBMISSION,
-        userId,
-        t,
-      );
-    }
-    
-    progress = await this.getOnboardingProgress(userId);
-    console.log({progress})
-    if ((progress.meta.totalQuestions - progress.meta.answeredQuestions === 1) && (existingResponse)) {
-      await this.userActivityLogsService.insertActivityLog(
-        UserActivityEventsEnum.ONBOARDING_COMPLETED,
-        userId,
-        t,
-      );
-      userUpdatePayload.onboarding_status = 'completed';
-    console.log({userUpdatePayload})
+        attributes: ['id'],
+        transaction: t,
+      });
+      console.log({ existingResponse });
+      console.log({ userUpdatePayload });
 
-    }
+      let submitQuestionResponse: any;
+      let submitQuestionPayload = {
+        user_id: userId,
+        onboarding_history: onboardingHistory,
+        current_question_payload: dto,
+        update: false,
+      };
+      if (existingResponse) {
+        console.log('quesiton exists, so updating the question');
+        submitQuestionPayload.update = true;
+        // submitQuestionResponse = await this.aiService.submitOnboardingQuestion(submitQuestionPayload);
+        submitQuestionResponse = {
+          //next_question: null,
+          next_question: {
+            question_code: 'gender',
+            question_text:
+              'hello! please specify your gender. Note that this is a dummy response and will be static untill AI endpoints are ready!',
+          },
+          conflicts: [
+            {
+              question_code: '',
+              updated_answer: '',
+            },
+          ],
+          // conflicts: [
+          // ],
+          is_answer_accepted: true,
+          progress: 33.33,
+          //progress: 100,
+        };
+
+        await this.userOnboardingAnswerModel.update(
+          {
+            user_response: dto.user_response,
+          },
+          { where: { id: existingResponse.id }, transaction: t },
+        );
+      } else {
+        console.log('submitting the fresh question');
+        if (user?.onboarding_status === 'not_started') {
+          userUpdatePayload.onboarding_status = 'in_progress';
+        }
+        // submitQuestionResponse = await this.aiService.submitOnboardingQuestion(submitQuestionPayload);
+        submitQuestionResponse = {
+          //next_question: null,
+          next_question: {
+            question_code: 'gender',
+            question_text:
+              'hello! please specify your gender. Note that this is a dummy response and will be static untill AI endpoints are ready!',
+          },
+          // conflicts: [
+          // ],
+          conflicts: [
+            {
+              question_code: '',
+              updated_answer: '',
+            },
+          ],
+          is_answer_accepted: true,
+          progress: 33.33,
+          // progress: 100,
+        };
+        console.log('writing');
+
+        await this.userOnboardingAnswerModel.create(
+          {
+            user_id: userId,
+            prompt: dto.question_text,
+            user_response: dto.user_response,
+            code: dto.question_code,
+          },
+          { transaction: t },
+        );
+        console.log('done');
+      }
+
+      if (submitQuestionResponse.conflicts.length > 0) {
+        // handle conflicts
+        for (let conflict of submitQuestionResponse.conflicts) {
+          // await this.userOnboardingAnswerModel.update(
+          //   {
+          //     user_response: conflict.updated_answer,
+          //   },
+          //   { where: { code: conflict.question_code }, transaction: t },
+          // );
+        }
+      }
+
+      if (submitQuestionResponse.progress === 100) {
+        await this.userActivityLogsService.insertActivityLog(
+          UserActivityEventsEnum.ONBOARDING_COMPLETED,
+          userId,
+          t,
+        );
+        userUpdatePayload.onboarding_status = 'completed';
+        console.log({ userUpdatePayload });
+      }
 
       // Persist user updates in a single UPDATE if any fields collected
       if (Object.keys(userUpdatePayload).length > 0) {
-        if (userUpdatePayload.gender) {
-          userUpdatePayload.gender = userResponse ?? dto.user_response;
-        }
-        console.log("updating the user object")
+        console.log('updating the user object');
         await this.userModel.update(userUpdatePayload, { where: { id: userId }, transaction: t });
       }
 
-      return progress.meta.totalQuestions - progress.meta.answeredQuestions === 1
-        ? {
-            onboarding_status: 'completed' as const,
-            user_response: userResponse ?? dto.user_response,
-            user_input_response: userInputResponse,
-            fallback: false,
-          }
-        : {
-            onboarding_status: 'in_progress' as const,
-            user_response: userResponse ?? dto.user_response,
-            user_input_response: userInputResponse,
-            fallback: false,
-          };
+      const returnObject = {
+        submitResponse: {
+          onboarding_status:
+            submitQuestionResponse.progress === 100
+              ? ('completed' as const)
+              : ('in_progress' as const),
+          user_response: dto.user_response,
+          is_answer_accepted: submitQuestionResponse.is_answer_accepted,
+        },
+        nextQuestion: {
+          question_code: submitQuestionResponse?.next_question?.question_code ?? null,
+          question_text: submitQuestionResponse?.next_question?.question_text ?? null,
+        },
+        progress: submitQuestionResponse.progress,
+      };
+      return returnObject;
     });
   }
 
-  async getUserResponseByQuestionId(userId: string, questionId: string) {
+  async getUserResponseByQuestionId(userId: string, code: string) {
     this.logger.log(`----- GET USER RESPONSE BY QUESTION ID -----`);
     this.logger.log({ user_id: userId });
 
@@ -704,7 +349,7 @@ export class OnBoardingService {
       const existingRecord = await this.userOnboardingAnswerModel.findOne({
         where: {
           user_id: userId,
-          question_id: questionId,
+          code,
         },
         attributes: ['id'],
         transaction: t,
@@ -719,179 +364,179 @@ export class OnBoardingService {
    * updateOnboardingQuestion
    * ------------------------------------------------------------
    */
-  async updateOnboardingQuestion(userId: string, dto: SubmitOnboardingQuestionDto) {
-    this.logger.log(`----- UPDATE ONBOARDING QUESTION -----`);
-    this.logger.log({ user_id: userId });
-    let userResponse: any;
-    let userInputResponse = dto.user_response;
+  // async updateOnboardingQuestion(userId: string, dto: SubmitOnboardingQuestionDto) {
+  //   this.logger.log(`----- UPDATE ONBOARDING QUESTION -----`);
+  //   this.logger.log({ user_id: userId });
+  //   let userResponse: any;
+  //   let userInputResponse = dto.user_response;
 
-    return await this.sequelize.transaction(async (t: Transaction) => {
-      // Must exist to update
-      const existingResponse = await this.userOnboardingAnswerModel.findOne({
-        where: { user_id: userId, question_id: dto.question_id },
-        transaction: t,
-      });
-      if (!existingResponse) throw new BadRequestException('question is not submitted');
+  //   return await this.sequelize.transaction(async (t: Transaction) => {
+  //     // Must exist to update
+  //     const existingResponse = await this.userOnboardingAnswerModel.findOne({
+  //       where: { user_id: userId, question_id: dto.question_id },
+  //       transaction: t,
+  //     });
+  //     if (!existingResponse) throw new BadRequestException('question is not submitted');
 
-      // User updates (DOB, bio, linkedin, gender) in a single UPDATE if present
-      const userUpdatePayload: any = {};
+  //     // User updates (DOB, bio, linkedin, gender) in a single UPDATE if present
+  //     const userUpdatePayload: any = {};
 
-      const onboardingQuestion: any = await this.onboardingQuestionModel.findOne({
-        where: { id: dto.question_id },
-        attributes: ['id', 'code', 'display_order', 'options', 'input_type'],
-        transaction: t,
-        raw: true,
-      });
+  //     const onboardingQuestion: any = await this.onboardingQuestionModel.findOne({
+  //       where: { id: dto.question_id },
+  //       attributes: ['id', 'code', 'display_order', 'options', 'input_type'],
+  //       transaction: t,
+  //       raw: true,
+  //     });
 
-      // gender
-      if (onboardingQuestion.code === 'gender')
-        userUpdatePayload.gender = dto.user_response.toLowerCase();
+  //     // gender
+  //     if (onboardingQuestion.code === 'gender')
+  //       userUpdatePayload.gender = dto.user_response.toLowerCase();
 
-      // Age → DOB
-      if (onboardingQuestion.code === 'age') {
-        userUpdatePayload.date_of_birth = dobFromAge(dto.user_response);
-        if (!userUpdatePayload.date_of_birth) {
-          let nextQuestion = await this.getNextOnboardingQuestion(userId);
-          if (!nextQuestion) {
-            // recall this question again
-            let nextPossibleQuestion: any = await this.onboardingQuestionModel.findOne({
-              where: { is_active: true, id: onboardingQuestion.id },
-              order: [['display_order', 'ASC']],
-              raw: true,
-              nest: true,
-              transaction: t,
-            });
-            const modifyQuestionPayload: any = {
-              previous_user_response: [],
-              question_id: nextPossibleQuestion.id,
-              code: nextPossibleQuestion.code,
-              prompt: nextPossibleQuestion.prompt,
-              description: nextPossibleQuestion.description,
-              narration: nextPossibleQuestion.narration,
-              suggestion_chips: nextPossibleQuestion.suggestion_chips ?? '',
-              options: nextPossibleQuestion.options,
-            };
-            const aiResponse: any = await this.aiService.modifyQuestionText(modifyQuestionPayload);
-            nextPossibleQuestion.ai_text = aiResponse.ai_text;
-            nextPossibleQuestion.suggestion_chips = aiResponse.suggestion_chips;
-            nextPossibleQuestion.ai_text = aiResponse.fallback_text;
-            return {
-              user_response: userResponse ?? dto.user_response,
-              user_input_response: userInputResponse,
-              fallback: true,
-              nextQuestion: nextPossibleQuestion,
-            };
-          }
-          nextQuestion.ai_text =
-            'It looks like that the age you just provided does not sound right. We would appreciate if you could provide us a valid age. It will help us get the best results for you.';
-          return {
-            user_response: userResponse ?? dto.user_response,
-            user_input_response: userInputResponse,
-            fallback: true,
-            nextQuestion,
-          };
-        }
-      }
+  //     // Age → DOB
+  //     if (onboardingQuestion.code === 'age') {
+  //       userUpdatePayload.date_of_birth = dobFromAge(dto.user_response);
+  //       if (!userUpdatePayload.date_of_birth) {
+  //         let nextQuestion = await this.getNextOnboardingQuestion(userId);
+  //         if (!nextQuestion) {
+  //           // recall this question again
+  //           let nextPossibleQuestion: any = await this.onboardingQuestionModel.findOne({
+  //             where: { is_active: true, id: onboardingQuestion.id },
+  //             order: [['display_order', 'ASC']],
+  //             raw: true,
+  //             nest: true,
+  //             transaction: t,
+  //           });
+  //           const modifyQuestionPayload: any = {
+  //             previous_user_response: [],
+  //             question_id: nextPossibleQuestion.id,
+  //             code: nextPossibleQuestion.code,
+  //             prompt: nextPossibleQuestion.prompt,
+  //             description: nextPossibleQuestion.description,
+  //             narration: nextPossibleQuestion.narration,
+  //             suggestion_chips: nextPossibleQuestion.suggestion_chips ?? '',
+  //             options: nextPossibleQuestion.options,
+  //           };
+  //           const aiResponse: any = await this.aiService.modifyQuestionText(modifyQuestionPayload);
+  //           nextPossibleQuestion.ai_text = aiResponse.ai_text;
+  //           nextPossibleQuestion.suggestion_chips = aiResponse.suggestion_chips;
+  //           nextPossibleQuestion.ai_text = aiResponse.fallback_text;
+  //           return {
+  //             user_response: userResponse ?? dto.user_response,
+  //             user_input_response: userInputResponse,
+  //             fallback: true,
+  //             nextQuestion: nextPossibleQuestion,
+  //           };
+  //         }
+  //         nextQuestion.ai_text =
+  //           'It looks like that the age you just provided does not sound right. We would appreciate if you could provide us a valid age. It will help us get the best results for you.';
+  //         return {
+  //           user_response: userResponse ?? dto.user_response,
+  //           user_input_response: userInputResponse,
+  //           fallback: true,
+  //           nextQuestion,
+  //         };
+  //       }
+  //     }
 
-      // Bio
+  //     // Bio
 
-      if (onboardingQuestion.code === 'resume_linkedin_bio') {
-        const isObject: Boolean = await this.isTheValueAnObject(userResponse ?? dto.user_response);
-        if (isObject) {
-          const bio = JSON.parse(userResponse ?? dto.user_response)?.bio ?? null;
-          const linkedIn = JSON.parse(userResponse ?? dto.user_response)?.linkedIn ?? null;
-          if (bio) userUpdatePayload.bio = bio;
-          if (linkedIn) userUpdatePayload.linkedin_profile = linkedIn;
-        }
-      } else {
-        if (
-          onboardingQuestion.options &&
-          onboardingQuestion.input_type === 'single_select' &&
-          Array.isArray(onboardingQuestion.options) &&
-          onboardingQuestion.options.length > 0
-        ) {
-          const paramsForPrediction = {
-            options: onboardingQuestion.options,
-            user_response: dto.user_response,
-          };
-          const aiResponse: any = await this.aiService.predictAnswer(paramsForPrediction);
-          if (aiResponse.valid_answer) {
-            userResponse =
-              onboardingQuestion.code === 'gender'
-                ? aiResponse.predicted_answer.toLowerCase()
-                : aiResponse.predicted_answer;
-          } else {
-            let nextPossibleQuestion: any = await this.onboardingQuestionModel.findOne({
-              where: { is_active: true, id: onboardingQuestion.id },
-              order: [['display_order', 'ASC']],
-              raw: true,
-              nest: true,
-              transaction: t,
-            });
-            nextPossibleQuestion.ai_text = aiResponse.fallback_text;
-            return {
-              fallback: true,
-              nextQuestion: nextPossibleQuestion,
-              user_response: userResponse ?? dto.user_response,
-              user_input_response: userInputResponse,
-            };
-          }
-        }
-      }
+  //     if (onboardingQuestion.code === 'resume_linkedin_bio') {
+  //       const isObject: Boolean = await this.isTheValueAnObject(userResponse ?? dto.user_response);
+  //       if (isObject) {
+  //         const bio = JSON.parse(userResponse ?? dto.user_response)?.bio ?? null;
+  //         const linkedIn = JSON.parse(userResponse ?? dto.user_response)?.linkedIn ?? null;
+  //         if (bio) userUpdatePayload.bio = bio;
+  //         if (linkedIn) userUpdatePayload.linkedin_profile = linkedIn;
+  //       }
+  //     } else {
+  //       if (
+  //         onboardingQuestion.options &&
+  //         onboardingQuestion.input_type === 'single_select' &&
+  //         Array.isArray(onboardingQuestion.options) &&
+  //         onboardingQuestion.options.length > 0
+  //       ) {
+  //         const paramsForPrediction = {
+  //           options: onboardingQuestion.options,
+  //           user_response: dto.user_response,
+  //         };
+  //         const aiResponse: any = await this.aiService.predictAnswer(paramsForPrediction);
+  //         if (aiResponse.valid_answer) {
+  //           userResponse =
+  //             onboardingQuestion.code === 'gender'
+  //               ? aiResponse.predicted_answer.toLowerCase()
+  //               : aiResponse.predicted_answer;
+  //         } else {
+  //           let nextPossibleQuestion: any = await this.onboardingQuestionModel.findOne({
+  //             where: { is_active: true, id: onboardingQuestion.id },
+  //             order: [['display_order', 'ASC']],
+  //             raw: true,
+  //             nest: true,
+  //             transaction: t,
+  //           });
+  //           nextPossibleQuestion.ai_text = aiResponse.fallback_text;
+  //           return {
+  //             fallback: true,
+  //             nextQuestion: nextPossibleQuestion,
+  //             user_response: userResponse ?? dto.user_response,
+  //             user_input_response: userInputResponse,
+  //           };
+  //         }
+  //       }
+  //     }
 
-      // objective
-      if (onboardingQuestion.code === 'primary_goal') {
-        userUpdatePayload.objective = userResponse ?? dto.user_response;
-        // force whole number
-        const sortOrder = Math.floor(Number(onboardingQuestion.display_order));
+  //     // objective
+  //     if (onboardingQuestion.code === 'primary_goal') {
+  //       userUpdatePayload.objective = userResponse ?? dto.user_response;
+  //       // force whole number
+  //       const sortOrder = Math.floor(Number(onboardingQuestion.display_order));
 
-        // safe upper bound
-        const nextOrder = sortOrder + 1;
-        await this.userOnboardingAnswerModel.destroy({
-          where: {
-            user_id: userId,
-            display_order: {
-              [Op.gt]: sortOrder,
-              [Op.lt]: nextOrder,
-            },
-          },
-          transaction: t,
-        });
+  //       // safe upper bound
+  //       const nextOrder = sortOrder + 1;
+  //       await this.userOnboardingAnswerModel.destroy({
+  //         where: {
+  //           user_id: userId,
+  //           display_order: {
+  //             [Op.gt]: sortOrder,
+  //             [Op.lt]: nextOrder,
+  //           },
+  //         },
+  //         transaction: t,
+  //       });
 
-        await this.userModel.update(
-          { onboarding_status: OnboardingStatusEnum.IN_PROGRESS },
-          { where: { id: userId }, transaction: t },
-        );
-      }
-      // Log activity first (still inside TX)
-      await this.userActivityLogsService.insertActivityLog(
-        UserActivityEventsEnum.ONBOARDING_UPDATE,
-        userId,
-        t,
-      );
+  //       await this.userModel.update(
+  //         { onboarding_status: OnboardingStatusEnum.IN_PROGRESS },
+  //         { where: { id: userId }, transaction: t },
+  //       );
+  //     }
+  //     // Log activity first (still inside TX)
+  //     await this.userActivityLogsService.insertActivityLog(
+  //       UserActivityEventsEnum.ONBOARDING_UPDATE,
+  //       userId,
+  //       t,
+  //     );
 
-      // Apply updates
-      await this.userOnboardingAnswerModel.update(
-        {
-          user_response: userResponse ?? dto.user_response,
-          user_input_response: userInputResponse,
-        },
-        { where: { id: existingResponse.id }, transaction: t },
-      );
+  //     // Apply updates
+  //     await this.userOnboardingAnswerModel.update(
+  //       {
+  //         user_response: userResponse ?? dto.user_response,
+  //         user_input_response: userInputResponse,
+  //       },
+  //       { where: { id: existingResponse.id }, transaction: t },
+  //     );
 
-      if (Object.keys(userUpdatePayload).length > 0) {
-        if (userUpdatePayload.gender) {
-          userUpdatePayload.gender = userResponse ?? dto.user_response;
-        }
-        await this.userModel.update(userUpdatePayload, { where: { id: userId }, transaction: t });
-      }
-      return {
-        user_response: userResponse ?? dto.user_response,
-        user_input_response: userInputResponse,
-        fallback: false,
-      };
-    });
-  }
+  //     if (Object.keys(userUpdatePayload).length > 0) {
+  //       if (userUpdatePayload.gender) {
+  //         userUpdatePayload.gender = userResponse ?? dto.user_response;
+  //       }
+  //       await this.userModel.update(userUpdatePayload, { where: { id: userId }, transaction: t });
+  //     }
+  //     return {
+  //       user_response: userResponse ?? dto.user_response,
+  //       user_input_response: userInputResponse,
+  //       fallback: false,
+  //     };
+  //   });
+  // }
 
   // ------------------------------------------------------------
   // resetOnboardingData
@@ -902,17 +547,24 @@ export class OnBoardingService {
     this.logger.log(`----- RESET ONBOARDING DATA -----`);
     this.logger.log({ user_id: userId });
     await this.sequelize.transaction(async (t: Transaction) => {
-      await this.userOnboardingAnswerModel.destroy({ where: { user_id: userId }, transaction: t });
-      await this.userModel.update(
-        { onboarding_status: OnboardingStatusEnum.NOT_STARTED },
-        { where: { id: userId }, transaction: t },
-      );
-      // activity log
-      await this.userActivityLogsService.insertActivityLog(
-        UserActivityEventsEnum.ONBOARDING_RESET,
-        userId,
-        t,
-      );
+      // const resetResponse = await this.aiService.getOnboardingQuestion({user_id: userId });
+      const resetResponse = { code: 200 };
+      if (resetResponse.code === 200) {
+        await this.userOnboardingAnswerModel.destroy({
+          where: { user_id: userId },
+          transaction: t,
+        });
+        await this.userModel.update(
+          { onboarding_status: OnboardingStatusEnum.NOT_STARTED },
+          { where: { id: userId }, transaction: t },
+        );
+        // activity log
+        await this.userActivityLogsService.insertActivityLog(
+          UserActivityEventsEnum.ONBOARDING_RESET,
+          userId,
+          t,
+        );
+      }
     });
 
     return true;
@@ -923,124 +575,16 @@ export class OnBoardingService {
   async getOnboardingProgress(userId: string) {
     this.logger.log('----- GET ONBOARDING PROGRESS -----');
     this.logger.log({ user_id: userId });
-
-    /**
-     * Helper: safe percent calculation.
-     */
-    const toPercent = (answered: number, total: number) => {
-      if (!total || total <= 0) return 0;
-      const p = (answered / total) * 100;
-      // Keep it clean, optional: round to 2 decimals
-      return Math.min(100, Math.max(0, Number(p.toFixed(2))));
+    const onboardingHistory = await this.getOnboardingAnswersData(userId);
+    console.log({ onboardingHistory });
+    const getProgressPayload = {
+      user_id: userId,
+      onboarding_history: onboardingHistory,
     };
-
-    /**
-     * 1) Fetch sections and their questions.
-     *    Tip: If you only want active/required questions, add proper where clauses.
-     */
-    const sections = await this.onboardingSectionModel.findAll({
-      attributes: ['id', 'code', 'title'],
-      include: [
-        {
-          model: OnboardingQuestion,
-          as: 'questions',
-          required: false,
-          attributes: ['id', 'code', 'is_required', 'nested_question'],
-        },
-      ],
-      order: [['display_order', 'ASC']],
-    });
-
-    /**
-     * 2) Count "base" questions (all sections except core_objectives)
-     *    and also find the primary_goal question.
-     */
-    let totalQuestions = 0;
-    let primaryGoalQuestion: any | null = null;
-
-    for (const sec of sections) {
-      const questions = Array.isArray(sec.questions) ? sec.questions : [];
-
-      if (sec.code !== 'core_objectives') {
-        // If you want only required questions, replace with:
-        // totalQuestions += questions.filter(q => q.is_required).length;
-        totalQuestions += questions.length;
-        continue;
-      }
-
-      // core_objectives: find the question that drives branches
-      primaryGoalQuestion = questions.find(q => q.code === 'primary_goal') || null;
-    }
-
-    /**
-     * If primary goal question is missing, we cannot calculate dynamic part.
-     * Return progress based on base questions only.
-     */
-    if (!primaryGoalQuestion?.id) {
-      // Count answered questions (distinct question_id) for this user
-      const answeredQuestions = await this.userOnboardingAnswerModel.count({
-        where: { user_id: userId },
-        distinct: true,
-        col: 'question_id',
-      });
-
-      return { progress: toPercent(answeredQuestions, totalQuestions) };
-    }
-
-    /**
-     * 3) Read user's answer for primary_goal.
-     */
-    const primaryGoalAnswer = await this.userOnboardingAnswerModel.findOne({
-      where: { user_id: userId, question_id: primaryGoalQuestion.id },
-      raw: true,
-    });
-
-    /**
-     * 4) Add dynamic question count for core_objectives.
-     *    - If not answered, use fallback (your current rule).
-     *    - If answered, add (1 + branch questions length).
-     */
-    if (!primaryGoalAnswer) {
-      // Your fallback rule: core_objectives totals to 4 questions if not answered yet.
-      totalQuestions += 4;
-    } else {
-      const userResponse = (primaryGoalAnswer as any)?.user_response;
-
-      const branches = (primaryGoalQuestion as any)?.nested_question?.branches;
-
-      // Always count the primary_goal question itself as part of total
-      totalQuestions += 1;
-
-      if (branches && typeof branches === 'object' && typeof userResponse === 'string') {
-        const branchItems = branches[userResponse];
-        if (Array.isArray(branchItems)) {
-          totalQuestions += branchItems.length;
-        }
-      }
-    }
-
-    /**
-     * 5) Count answered questions for this user.
-     *    Use distinct question_id to be safe.
-     */
-    const answeredQuestions = await this.userOnboardingAnswerModel.count({
-      where: { user_id: userId },
-      distinct: true,
-      col: 'question_id',
-    });
-
-    /**
-     * 6) Return percentage.
-     */
-    const progress = toPercent(answeredQuestions, totalQuestions);
-
+    // const progress = await this.aiService.getOnboardingQuestion(getProgressPayload);
+    // call ai for progress against user_id
     return {
-      progress,
-      meta: {
-        answeredQuestions,
-        totalQuestions,
-        hasPrimaryGoalAnswer: Boolean(primaryGoalAnswer),
-      },
+      progress: 33.33,
     };
   }
 
@@ -1056,27 +600,20 @@ export class OnBoardingService {
     this.logger.log({ user_id: userId });
     const rows = await this.userOnboardingAnswerModel.findAll({
       where: { user_id: userId },
-      include: [
-        {
-          model: OnboardingQuestion,
-          as: 'onboarding_question',
-          where: { is_active: true },
-          include: [
-            {
-              model: OnboardingSection,
-              as: 'onboarding_section',
-              attributes: ['code'],
-              where: { is_active: true },
-            },
-          ],
-        },
+      attributes: [
+        'id',
+        ['code', 'question_code'], // alias code → question_code
+        ['prompt', 'question_text'], // alias prompt → question_text
+        'user_response',
+        'created_at',
+        'updated_at',
       ],
-      order: [['display_order', 'ASC']],
+      order: [['created_at', 'ASC']],
       raw: true,
       nest: true,
     });
     if (!rows.length) return [];
-    return this.transformOnboardingAnswers(rows);
+    return rows; //this.transformOnboardingAnswers(rows);
   }
 
   async getOnboardingAnswersDataForAISummary(userId: string) {
@@ -1330,163 +867,163 @@ export class OnBoardingService {
     }
   }
 
-  async script(options: any) {
-    const batchSize = options?.batchSize ?? 20000;
-    const deleteOldRows = options?.deleteOldRows ?? true;
-    const validateQuestionIds = options?.validateQuestionIds ?? false;
-    const dryRun = options?.dryRun ?? false;
+  // async script(options: any) {
+  //   const batchSize = options?.batchSize ?? 20000;
+  //   const deleteOldRows = options?.deleteOldRows ?? true;
+  //   const validateQuestionIds = options?.validateQuestionIds ?? false;
+  //   const dryRun = options?.dryRun ?? false;
 
-    this.logger.log('----- BACKFILL user_onboarding_answer START -----');
-    this.logger.log({ batchSize, deleteOldRows, validateQuestionIds, dryRun });
+  //   this.logger.log('----- BACKFILL user_onboarding_answer START -----');
+  //   this.logger.log({ batchSize, deleteOldRows, validateQuestionIds, dryRun });
 
-    let processedOldRows = 0;
-    let createdNewRows = 0;
-    let skippedOldRows = 0;
+  //   let processedOldRows = 0;
+  //   let createdNewRows = 0;
+  //   let skippedOldRows = 0;
 
-    const oldRows = await this.userOnboardingAnswerModel.findAll({
-      where: {
-        section_id: { [Op.ne]: null },
-        question_id: { [Op.is]: null },
-      },
-      order: [['created_at', 'ASC']],
-    });
+  //   const oldRows = await this.userOnboardingAnswerModel.findAll({
+  //     where: {
+  //       section_id: { [Op.ne]: null },
+  //       question_id: { [Op.is]: null },
+  //     },
+  //     order: [['created_at', 'ASC']],
+  //   });
 
-    await this.sequelize.transaction(async (t: Transaction) => {
-      for (let q of onboarding_questions) {
-        await this.onboardingQuestionModel.update(
-          { display_order: q.display_order },
-          { where: { code: q.code }, transaction: t },
-        );
-      }
+  //   await this.sequelize.transaction(async (t: Transaction) => {
+  //     for (let q of onboarding_questions) {
+  //       await this.onboardingQuestionModel.update(
+  //         { display_order: q.display_order },
+  //         { where: { code: q.code }, transaction: t },
+  //       );
+  //     }
 
-      for (const oldRow of oldRows) {
-        const rawAnswer = oldRow.answer;
+  //     for (const oldRow of oldRows) {
+  //       const rawAnswer = oldRow.answer;
 
-        let arr: any[] = [];
-        try {
-          arr = Array.isArray(rawAnswer)
-            ? rawAnswer
-            : typeof rawAnswer === 'string'
-            ? JSON.parse(rawAnswer)
-            : [];
-        } catch (e) {
-          arr = [];
-        }
+  //       let arr: any[] = [];
+  //       try {
+  //         arr = Array.isArray(rawAnswer)
+  //           ? rawAnswer
+  //           : typeof rawAnswer === 'string'
+  //           ? JSON.parse(rawAnswer)
+  //           : [];
+  //       } catch (e) {
+  //         arr = [];
+  //       }
 
-        if (!Array.isArray(arr) || arr.length === 0) {
-          skippedOldRows++;
-          return;
-        }
+  //       if (!Array.isArray(arr) || arr.length === 0) {
+  //         skippedOldRows++;
+  //         return;
+  //       }
 
-        const questionIds: string[] = arr
-          .map(x => x?.question_id)
-          .filter(Boolean)
-          .map((x: any) => String(x));
+  //       const questionIds: string[] = arr
+  //         .map(x => x?.question_id)
+  //         .filter(Boolean)
+  //         .map((x: any) => String(x));
 
-        if (!questionIds.length) {
-          skippedOldRows++;
-          return;
-        }
+  //       if (!questionIds.length) {
+  //         skippedOldRows++;
+  //         return;
+  //       }
 
-        const questionRows = await this.onboardingQuestionModel.findAll({
-          where: { id: { [Op.in]: questionIds } },
-          attributes: ['id', 'prompt', 'display_order', 'code'],
-          transaction: t,
-          raw: true,
-        });
+  //       const questionRows = await this.onboardingQuestionModel.findAll({
+  //         where: { id: { [Op.in]: questionIds } },
+  //         attributes: ['id', 'prompt', 'display_order', 'code'],
+  //         transaction: t,
+  //         raw: true,
+  //       });
 
-        const qMap = new Map<
-          string,
-          { prompt: string | null; display_order: number | null; code: string | null }
-        >();
+  //       const qMap = new Map<
+  //         string,
+  //         { prompt: string | null; display_order: number | null; code: string | null }
+  //       >();
 
-        for (const q of questionRows) {
-          qMap.set(String(q.id), {
-            prompt: q.prompt ?? null,
-            display_order:
-              q.display_order === undefined || q.display_order === null
-                ? null
-                : Number(q.display_order),
-            code: q.code ?? null,
-          });
-        }
+  //       for (const q of questionRows) {
+  //         qMap.set(String(q.id), {
+  //           prompt: q.prompt ?? null,
+  //           display_order:
+  //             q.display_order === undefined || q.display_order === null
+  //               ? null
+  //               : Number(q.display_order),
+  //           code: q.code ?? null,
+  //         });
+  //       }
 
-        const allowedQuestionIdSet = validateQuestionIds ? new Set(Array.from(qMap.keys())) : null;
+  //       const allowedQuestionIdSet = validateQuestionIds ? new Set(Array.from(qMap.keys())) : null;
 
-        const inserts = arr
-          .map(item => {
-            const qid = item?.question_id ? String(item.question_id) : null;
-            if (!qid) return null;
+  //       const inserts = arr
+  //         .map(item => {
+  //           const qid = item?.question_id ? String(item.question_id) : null;
+  //           if (!qid) return null;
 
-            if (allowedQuestionIdSet && !allowedQuestionIdSet.has(qid)) {
-              return null;
-            }
+  //           if (allowedQuestionIdSet && !allowedQuestionIdSet.has(qid)) {
+  //             return null;
+  //           }
 
-            const qMeta = qMap.get(qid);
+  //           const qMeta = qMap.get(qid);
 
-            const value = item?.answer?.value;
+  //           const value = item?.answer?.value;
 
-            let userResponse: string | null = null;
-            if (value === undefined || value === null) {
-              userResponse = null;
-            } else if (typeof value === 'object') {
-              userResponse = JSON.stringify(value);
-            } else {
-              userResponse = String(value);
-            }
+  //           let userResponse: string | null = null;
+  //           if (value === undefined || value === null) {
+  //             userResponse = null;
+  //           } else if (typeof value === 'object') {
+  //             userResponse = JSON.stringify(value);
+  //           } else {
+  //             userResponse = String(value);
+  //           }
 
-            return {
-              user_id: oldRow.user_id,
-              section_id: oldRow.section_id,
-              question_id: qid,
-              user_response: userResponse,
-              user_input_response: userResponse,
-              prompt: qMeta?.prompt ?? null,
-              display_order: qMeta?.display_order ?? null,
-              code: qMeta?.code ?? null,
-              answer: null,
-            };
-          })
-          .filter(Boolean);
+  //           return {
+  //             user_id: oldRow.user_id,
+  //             section_id: oldRow.section_id,
+  //             question_id: qid,
+  //             user_response: userResponse,
+  //             user_input_response: userResponse,
+  //             prompt: qMeta?.prompt ?? null,
+  //             display_order: qMeta?.display_order ?? null,
+  //             code: qMeta?.code ?? null,
+  //             answer: null,
+  //           };
+  //         })
+  //         .filter(Boolean);
 
-        if (!inserts.length) {
-          skippedOldRows++;
-          return;
-        }
+  //       if (!inserts.length) {
+  //         skippedOldRows++;
+  //         return;
+  //       }
 
-        if (!dryRun) {
-          await this.userOnboardingAnswerModel.bulkCreate(inserts as any[], {
-            transaction: t,
-            validate: false,
-          });
+  //       if (!dryRun) {
+  //         await this.userOnboardingAnswerModel.bulkCreate(inserts as any[], {
+  //           transaction: t,
+  //           validate: false,
+  //         });
 
-          if (deleteOldRows) {
-            await this.userOnboardingAnswerModel.destroy({
-              where: { id: oldRow.id },
-              transaction: t,
-            });
-          }
-        }
+  //         if (deleteOldRows) {
+  //           await this.userOnboardingAnswerModel.destroy({
+  //             where: { id: oldRow.id },
+  //             transaction: t,
+  //           });
+  //         }
+  //       }
 
-        processedOldRows++;
-        createdNewRows += inserts.length;
+  //       processedOldRows++;
+  //       createdNewRows += inserts.length;
 
-        this.logger.log({
-          old_row_id: oldRow.id,
-          user_id: oldRow.user_id,
-          section_id: oldRow.section_id,
-          created_new_rows: inserts.length,
-          dryRun,
-        });
-      }
-    });
+  //       this.logger.log({
+  //         old_row_id: oldRow.id,
+  //         user_id: oldRow.user_id,
+  //         section_id: oldRow.section_id,
+  //         created_new_rows: inserts.length,
+  //         dryRun,
+  //       });
+  //     }
+  //   });
 
-    this.logger.log('----- BACKFILL user_onboarding_answer DONE -----');
+  //   this.logger.log('----- BACKFILL user_onboarding_answer DONE -----');
 
-    return {
-      processedOldRows,
-      createdNewRows,
-      skippedOldRows,
-    };
-  }
+  //   return {
+  //     processedOldRows,
+  //     createdNewRows,
+  //     skippedOldRows,
+  //   };
+  // }
 }

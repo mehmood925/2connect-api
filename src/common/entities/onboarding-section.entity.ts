@@ -59,11 +59,11 @@ export class OnboardingSection extends Model {
   })
   declare questions: OnboardingQuestion[];
 
-  @HasMany(() => UserOnboardingAnswer, {
-    foreignKey: 'section_id',
-    as: 'user_answers',
-  })
-  declare user_answers: UserOnboardingAnswer[];
+  // @HasMany(() => UserOnboardingAnswer, {
+  //   foreignKey: 'section_id',
+  //   as: 'user_answers',
+  // })
+  // declare user_answers: UserOnboardingAnswer[];
 
   @CreatedAt
   @Column({

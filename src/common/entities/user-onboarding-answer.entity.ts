@@ -35,30 +35,30 @@ export class UserOnboardingAnswer extends Model {
   @BelongsTo(() => User)
   declare user: User;
 
-  @ForeignKey(() => OnboardingSection)
-  @Column({
-    type: DataType.UUID,
-    allowNull: true,
-  })
-  declare section_id: string;
+  // @ForeignKey(() => OnboardingSection)
+  // @Column({
+  //   type: DataType.UUID,
+  //   allowNull: true,
+  // })
+  // declare section_id: string;
 
-  @BelongsTo(() => OnboardingSection)
-  declare onboarding_section: OnboardingSection;
+  // @BelongsTo(() => OnboardingSection)
+  // declare onboarding_section: OnboardingSection;
 
-  @Column({
-    type: DataType.JSONB,
-    allowNull: true,
-  })
-  declare answer: Record<string, any>;
+  // @Column({
+  //   type: DataType.JSONB,
+  //   allowNull: true,
+  // })
+  // declare answer: Record<string, any>;
 
-  @ForeignKey(() => OnboardingQuestion)
-  @Column({
-    type: DataType.UUID,
-    allowNull: true,
-  })
-  declare question_id: string;
-  @BelongsTo(() => OnboardingQuestion)
-  declare onboarding_question: OnboardingQuestion;
+  // @ForeignKey(() => OnboardingQuestion)
+  // @Column({
+  //   type: DataType.UUID,
+  //   allowNull: true,
+  // })
+  // declare question_id: string;
+  // @BelongsTo(() => OnboardingQuestion)
+  // declare onboarding_question: OnboardingQuestion;
 
   @Column({
     type: DataType.STRING,
@@ -66,11 +66,11 @@ export class UserOnboardingAnswer extends Model {
   })
   declare user_response: String;
 
-  @Column({
-    type: DataType.STRING,
-    allowNull: true,
-  })
-  declare user_input_response: String;
+  // @Column({
+  //   type: DataType.STRING,
+  //   allowNull: true,
+  // })
+  // declare user_input_response: String;
 
   @Column({
     type: DataType.STRING,
@@ -84,11 +84,11 @@ export class UserOnboardingAnswer extends Model {
   })
   declare code: String;
 
-  @Column({
-    type: DataType.INTEGER,
-    allowNull: true,
-  })
-  declare display_order: number;
+  // @Column({
+  //   type: DataType.INTEGER,
+  //   allowNull: true,
+  // })
+  // declare display_order: number;
 
   @CreatedAt
   @Column({

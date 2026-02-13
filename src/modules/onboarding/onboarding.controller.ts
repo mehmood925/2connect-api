@@ -52,8 +52,12 @@ export class OnBoardingController {
   @UseGuards(AuthGuard('jwt'))
   async getNextOnboardingQuestion(@Request() req, @Res({ passthrough: true }) res: Response) {
     const userId = req?.user?.id as string;
-    const response = await this.onBoardingService.getNextOnboardingQuestion(userId);
-    return response;
+    const response: any = await this.onBoardingService.getNextOnboardingQuestion(userId);
+    return {
+      question_code: response.next_question?.question_code ?? null,
+      question_text: response.next_question?.question_text ?? null,
+      progress: response.progress,
+    };
   }
 
   @Post('upload-resume')
@@ -90,32 +94,14 @@ export class OnBoardingController {
     @Res({ passthrough: true }) res: Response,
   ) {
     const userId = req.user.id;
-    const submitResponse = await this.onBoardingService.submitOnboardingQuestion(userId, dto);
-    if (submitResponse.fallback) {
-      return {
-        submitResponse: {
-          user_response: submitResponse.user_response,
-          user_input_response: submitResponse.user_input_response,
-          is_answer_accepted: false,
-        },
-        nextQuestion: submitResponse.nextQuestion,
-      };
-    }
-    const userResponse = await this.onBoardingService.getUserResponseByQuestionId(
+    let response: any = await this.onBoardingService.submitOnboardingQuestion(userId, dto);
+    const answerId = await this.onBoardingService.getUserResponseByQuestionId(
       userId,
-      dto.question_id,
+      dto.question_code,
     );
-    const nextQuestion = await this.onBoardingService.getNextOnboardingQuestion(userId);
-    return {
-      submitResponse: {
-        onboarding_status: submitResponse.onboarding_status,
-        user_response: submitResponse.user_response,
-        user_input_response: submitResponse.user_input_response,
-        answer_id: userResponse,
-        is_answer_accepted: true,
-      },
-      nextQuestion,
-    };
+    response.submitResponse.answer_id = answerId;
+    //const nextQuestion:any = await this.onBoardingService.getNextOnboardingQuestion(userId);
+    return response;
   }
 
   @Post('reset-data')
@@ -127,44 +113,44 @@ export class OnBoardingController {
     return response;
   }
 
-  @Post('update-question')
-  @HttpCode(200)
-  @UseGuards(AuthGuard('jwt'))
-  async updateOnboardingQuestion(
-    @Request() req,
-    @Body() dto: SubmitOnboardingQuestionDto,
-    @Res({ passthrough: true }) res: Response,
-  ) {
-    const userId = req.user.id;
-    const submitUpdateddResponse: any = await this.onBoardingService.updateOnboardingQuestion(
-      userId,
-      dto,
-    );
-    if (submitUpdateddResponse.fallback) {
-      return {
-        submitResponse: {
-          user_response: submitUpdateddResponse.user_response,
-          user_input_response: submitUpdateddResponse.user_input_response,
-          is_answer_accepted: false,
-        },
-        nextQuestion: submitUpdateddResponse.nextQuestion,
-      };
-    }
-    const userResponse = await this.onBoardingService.getUserResponseByQuestionId(
-      userId,
-      dto.question_id,
-    );
-    const nextQuestion = await this.onBoardingService.getNextOnboardingQuestion(userId);
-    return {
-      submitResponse: {
-        user_response: submitUpdateddResponse.user_response,
-        user_input_response: submitUpdateddResponse.user_input_response,
-        answer_id: userResponse,
-        is_answer_accepted: true,
-      },
-      nextQuestion,
-    };
-  }
+  // @Post('update-question')
+  // @HttpCode(200)
+  // @UseGuards(AuthGuard('jwt'))
+  // async updateOnboardingQuestion(
+  //   @Request() req,
+  //   @Body() dto: SubmitOnboardingQuestionDto,
+  //   @Res({ passthrough: true }) res: Response,
+  // ) {
+  //   const userId = req.user.id;
+  //   const submitUpdateddResponse: any = await this.onBoardingService.updateOnboardingQuestion(
+  //     userId,
+  //     dto,
+  //   );
+  //   if (submitUpdateddResponse.fallback) {
+  //     return {
+  //       submitResponse: {
+  //         user_response: submitUpdateddResponse.user_response,
+  //         user_input_response: submitUpdateddResponse.user_input_response,
+  //         is_answer_accepted: false,
+  //       },
+  //       nextQuestion: submitUpdateddResponse.nextQuestion,
+  //     };
+  //   }
+  //   const userResponse = await this.onBoardingService.getUserResponseByQuestionId(
+  //     userId,
+  //     dto.question_id,
+  //   );
+  //   const nextQuestion = await this.onBoardingService.getNextOnboardingQuestion(userId);
+  //   return {
+  //     submitResponse: {
+  //       user_response: submitUpdateddResponse.user_response,
+  //       user_input_response: submitUpdateddResponse.user_input_response,
+  //       answer_id: userResponse,
+  //       is_answer_accepted: true,
+  //     },
+  //     nextQuestion,
+  //   };
+  // }
 
   @Get('progress')
   @HttpCode(200)
@@ -203,10 +189,10 @@ export class OnBoardingController {
     return response;
   }
 
-  @Post('script')
-  @HttpCode(200)
-  async script(@Request() req, @Res({ passthrough: true }) res: Response) {
-    const response = await this.onBoardingService.script({});
-    return response;
-  }
+  // @Post('script')
+  // @HttpCode(200)
+  // async script(@Request() req, @Res({ passthrough: true }) res: Response) {
+  //   const response = await this.onBoardingService.script({});
+  //   return response;
+  // }
 }

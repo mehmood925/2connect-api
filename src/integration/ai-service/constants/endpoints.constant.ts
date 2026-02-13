@@ -12,6 +12,12 @@ export const AI_SERVICE_ENDPOINTS = {
     FEEDBACK: '/user/feedback',
     MATCH_CYCLE: '/user/run-scheduled-matchmaking',
   },
+  ONBOARDING: {
+    GET_QUESTION: '/onbnoarding/get-question',
+    SUBMIT_QUESTION: '/onbnoarding/submit-question',
+    PROGRESS: '/onbnoarding/progress',
+    RESET: '/onbnoarding/reset',
+  },
   MODIFY_QUESTION: '/modify-question',
   PREDICT_ANSWER: '/predict-answer',
   WEBHOOKS: {

@@ -78,4 +78,32 @@ export class AIServiceFacade {
   async predictAnswer(request: predictAnswerPayload): Promise<PredictAnswerResponseFromAI> {
     return this.userService.predictAnswer(request);
   }
+
+  /**
+   * Submit user feedback for learning
+   */
+  async getOnboardingQuestion(request: any) {
+    return this.userService.getOnboardingQuestion(request);
+  }
+
+  /**
+   * Submit user feedback for learning
+   */
+  async submitOnboardingQuestion(request: any) {
+    return this.userService.submitOnboardingQuestion(request);
+  }
+
+  /**
+   * Submit user feedback for learning
+   */
+  async getOnboardingProgress(request: any) {
+    return this.userService.getOnboardingProgress(request);
+  }
+
+  /**
+   * Submit user feedback for learning
+   */
+  async resetOnboardingData(request: any) {
+    return this.userService.resetOnboardingData(request);
+  }
 }

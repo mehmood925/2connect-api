@@ -44,12 +44,12 @@ export class SubmitOnboardingQuestionDto {
   // section_id: string;
 
   @ApiProperty({ format: 'uuid', example: '33b5d0df-ede2-4f61-845d-c5f78c16e18c' })
-  @IsUUID('4')
-  question_id: string;
+  @IsString()
+  question_code: string;
 
   @ApiProperty({ example: 'ai text' })
   @IsString()
-  ai_text: string;
+  question_text: string;
 
   @ApiProperty({ example: 'answer' })
   //@ApiProperty({ type: () => [AnswerItemDto] })

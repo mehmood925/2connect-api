@@ -237,4 +237,93 @@ export class AIUserService {
       );
     }
   }
+
+  /**
+   * Predict Answer
+   * --------------------
+   */
+  async getOnboardingQuestion(request: any) {
+    try {
+      const response = await this.httpClient.post(
+        AI_SERVICE_ENDPOINTS.ONBOARDING.GET_QUESTION,
+        request,
+      );
+      if (response.Code === 200 && response.Result) {
+        this.logger.log(`Get question call made successfullt`);
+      }
+      this.logger.log({ response_from_get_onboarding_question_ai_response: response });
+      return response;
+    } catch (error: any) {
+      this.logger.error(`Failed to get onboarding question: ${error.message}`, error.stack);
+      throw new InternalServerErrorException(
+        `Failed to get question from AI Service: ${error.message}`,
+      );
+    }
+  }
+
+  /**
+   * Predict Answer
+   * --------------------
+   */
+  async submitOnboardingQuestion(request: any) {
+    try {
+      const response = await this.httpClient.post(
+        AI_SERVICE_ENDPOINTS.ONBOARDING.SUBMIT_QUESTION,
+        request,
+      );
+      if (response.Code === 200 && response.Result) {
+        this.logger.log(`Submit question call made successfullt`);
+      }
+      this.logger.log({ response_from_submit_onboarding_question_ai_response: response });
+      return response;
+    } catch (error: any) {
+      this.logger.error(`Failed to Submit onboarding question: ${error.message}`, error.stack);
+      throw new InternalServerErrorException(
+        `Failed to Submit question to AI Service: ${error.message}`,
+      );
+    }
+  }
+
+  /**
+   * Predict Answer
+   * --------------------
+   */
+  async getOnboardingProgress(request: any) {
+    try {
+      const response = await this.httpClient.post(
+        AI_SERVICE_ENDPOINTS.ONBOARDING.PROGRESS,
+        request,
+      );
+      if (response.Code === 200 && response.Result) {
+        this.logger.log(`Get progress call made successfullt`);
+      }
+      this.logger.log({ response_from_get_progress_ai_response: response });
+      return response;
+    } catch (error: any) {
+      this.logger.error(`Failed to Get progress: ${error.message}`, error.stack);
+      throw new InternalServerErrorException(
+        `Failed to Get progress from AI Service: ${error.message}`,
+      );
+    }
+  }
+
+  /**
+   * Predict Answer
+   * --------------------
+   */
+  async resetOnboardingData(request: any) {
+    try {
+      const response = await this.httpClient.post(AI_SERVICE_ENDPOINTS.ONBOARDING.RESET, request);
+      if (response.Code === 200 && response.Result) {
+        this.logger.log(`Reset onboarding data call made successfullt`);
+      }
+      this.logger.log({ response_from_reset_onboarding_data_ai_response: response });
+      return response;
+    } catch (error: any) {
+      this.logger.error(`Failed to Reset onboarding data ${error.message}`, error.stack);
+      throw new InternalServerErrorException(
+        `Failed to Reset onboarding data from AI Service: ${error.message}`,
+      );
+    }
+  }
 }

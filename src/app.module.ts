@@ -23,6 +23,7 @@ import { SuperAdminModule } from 'src/modules/super-admin/super-admin.module';
 import { AIServiceModule } from 'src/integration/ai-service/ai-service.module';
 import { SchedulerModule } from 'src/modules/scheduler/scheduler.module';
 import { RealtimeModule } from './modules/realtime/realtime.module';
+import { SpeechModule } from './modules/speech/speech.module';
 
 @Module({
   imports: [
@@ -58,6 +59,7 @@ import { RealtimeModule } from './modules/realtime/realtime.module';
     SuperAdminModule,
     SchedulerModule,
     RealtimeModule,
+    SpeechModule,
   ],
   providers: [],
 })
